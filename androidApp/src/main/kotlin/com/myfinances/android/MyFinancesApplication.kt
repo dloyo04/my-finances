@@ -1,0 +1,30 @@
+package com.myfinances.android
+
+import android.app.Application
+import com.myfinances.ledger.di.ledgerAndroidModule
+import com.myfinances.ledger.di.ledgerModule
+import org.koin.android.ext.koin.androidContext
+import org.koin.android.ext.koin.androidLogger
+import org.koin.core.context.startKoin
+import org.koin.core.logger.Level
+
+/**
+ * Application entry point. Initializes Koin for dependency injection.
+ *
+ * In PR-0 this wires the ledger module (DB + stub repository). Additional
+ * capability modules are added as they are implemented in subsequent PRs.
+ */
+class MyFinancesApplication : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        startKoin {
+            androidLogger(Level.ERROR)
+            androidContext(this@MyFinancesApplication)
+            modules(
+                ledgerAndroidModule,
+                ledgerModule,
+            )
+        }
+    }
+}
