@@ -1,0 +1,95 @@
+package com.myfinances.money
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+
+class CurrencyDefinitionTest {
+
+    // --- Lookup by code ---
+
+    @Test
+    fun `forCode USD returns correct definition`() {
+        val def = CurrencyDefinition.forCode("USD")
+        assertNotNull(def)
+        assertEquals("USD", def.code)
+        assertEquals("$", def.symbol)
+        assertEquals(2, def.decimalPlaces)
+        assertEquals("US Dollar", def.displayName)
+    }
+
+    @Test
+    fun `forCode VES returns correct definition`() {
+        val def = CurrencyDefinition.forCode("VES")
+        assertNotNull(def)
+        assertEquals("VES", def.code)
+        assertEquals(2, def.decimalPlaces)
+    }
+
+    @Test
+    fun `forCode EUR returns correct definition`() {
+        val def = CurrencyDefinition.forCode("EUR")
+        assertNotNull(def)
+        assertEquals("EUR", def.code)
+        assertEquals("€", def.symbol)
+    }
+
+    @Test
+    fun `forCode ARS returns correct definition`() {
+        val def = CurrencyDefinition.forCode("ARS")
+        assertNotNull(def)
+        assertEquals("ARS", def.code)
+    }
+
+    @Test
+    fun `forCode BRL returns correct definition`() {
+        val def = CurrencyDefinition.forCode("BRL")
+        assertNotNull(def)
+        assertEquals("BRL", def.code)
+    }
+
+    @Test
+    fun `forCode GBP returns correct definition`() {
+        val def = CurrencyDefinition.forCode("GBP")
+        assertNotNull(def)
+        assertEquals("GBP", def.code)
+        assertEquals("£", def.symbol)
+    }
+
+    @Test
+    fun `forCode unknown throws IllegalArgumentException`() {
+        assertFailsWith<IllegalArgumentException> {
+            CurrencyDefinition.forCode("XYZ")
+        }
+    }
+
+    @Test
+    fun `forCode empty string throws IllegalArgumentException`() {
+        assertFailsWith<IllegalArgumentException> {
+            CurrencyDefinition.forCode("")
+        }
+    }
+
+    // --- BaseCurrencyConfig ---
+
+    @Test
+    fun `default base currency is USD`() {
+        val config = BaseCurrencyConfig()
+        assertEquals(CurrencyCode("USD"), config.baseCurrency)
+    }
+
+    @Test
+    fun `base currency can be changed`() {
+        val config = BaseCurrencyConfig()
+        config.baseCurrency = CurrencyCode("EUR")
+        assertEquals(CurrencyCode("EUR"), config.baseCurrency)
+    }
+
+    @Test
+    fun `default base currency resolves to valid CurrencyDefinition`() {
+        val config = BaseCurrencyConfig()
+        val def = CurrencyDefinition.forCode(config.baseCurrency.value)
+        assertEquals("USD", def.code)
+    }
+}
