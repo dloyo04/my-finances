@@ -1,0 +1,107 @@
+# shared — Agent Guide
+
+Pure Kotlin Multiplatform domain. Every file under `shared/` targets `commonMain` unless explicitly platform-specific. No framework imports in domain classes.
+
+---
+
+## Prime Directive
+
+**Domain code in `shared/` is framework-free.** If you are about to add `import androidx.*`, `import io.insert-koin.*`, or any Room annotation into a file under `domain/`, stop — you are in the wrong layer.
+
+---
+
+## Module Structure
+
+Each subdirectory under `shared/` is a Gradle module with its own `build.gradle.kts`. The layout within each module follows:
+
+```
+shared/<module>/src/
+  commonMain/kotlin/com/myfinances/<module>/
+    domain/          — domain entities, value types, service interfaces, ports
+    data/            — Room entities, DAOs, repository implementations (adapters)
+    di/              — Koin module declarations (wires adapters to ports)
+  commonTest/kotlin/com/myfinances/<module>/
+    domain/          — unit tests for domain layer (kotlin.test only)
+```
+
+## Domain Entities
+
+- All domain entities are `data class` with invariants enforced in `init {}`.
+- Invariants use `require(condition) { "message" }` — they throw `IllegalArgumentException`.
+- Monetary amounts are `Money(amount: BigDecimal, currency: CurrencyCode)` — never `Double`, `Long`, or `Int` for amounts.
+- Timestamps are `kotlinx.datetime.Instant`. Dates (day granularity) are `kotlinx.datetime.LocalDate`.
+- Soft-deletable entities have `val archivedAt: Instant? = null`. Null means active.
+- `isEconomicEvent`, `isLiquid`, and similar derived properties are computed properties (`val x get() = ...`), not stored fields.
+
+## Value Types
+
+- `Money` — `shared/money/src/commonMain/kotlin/com/myfinances/money/Money.kt`
+- `CurrencyCode` — value class wrapping an ISO-4217 string
+- `CurrencyDefinition` — static descriptor (symbol, decimal places, display name)
+
+## Invariant Pattern
+
+```kotlin
+data class Posting(
+    val id: String,
+    val ledgerEntryId: String,
+    val accountId: String,
+    val amount: BigDecimal,
+    val currency: CurrencyCode,
+) {
+    init {
+        require(amount.compareTo(BigDecimal.ZERO) != 0) {
+            "Posting amount must be non-zero (CC-01)"
+        }
+    }
+}
+```
+
+Reference the domain rule code in the require message (e.g. `R-ACC-01`, `R-TXN-06`, `CC-01`).
+
+## Testing Rules
+
+- Tests live in `commonTest` and use `kotlin.test` only — no JUnit, no Robolectric, no Android test runner in `commonTest`.
+- Test names describe behavior: `` `transfer must have exactly 2 postings` ``.
+- Write the failing test BEFORE the production code (TDD).
+- Use `assertFailsWith<IllegalArgumentException> { ... }` to verify `init {}` invariants.
+- Use `compareTo()` for `BigDecimal` / `Money` numeric equality — never string equality.
+
+## Dependency Rules
+
+- `domain/` packages: zero imports from `data/`, `db/`, `di/`, or any framework.
+- `data/` packages: may import `domain/` and Room. Must map to/from domain types — never expose Room entities outside the module.
+- `di/` packages: wire `data/` implementations to `domain/` interfaces via Koin. Do not import UI.
+- No module imports a sibling at the same stack level or above (see root `AGENTS.md` for the full dependency graph).
+
+### Auto-invoke Skills
+
+When performing these actions, ALWAYS invoke the corresponding skill FIRST:
+
+| Action | Skill |
+|--------|-------|
+| Adding a currency field to a domain entity | `myfinances-money` |
+| Adding a database migration | `myfinances-persistence` |
+| Adding a dependency between modules | `myfinances-architecture` |
+| Adding test coverage for a domain entity | `myfinances-testing` |
+| Architecture or layer decision | `myfinances-architecture` |
+| Creating or moving a module | `myfinances-architecture` |
+| Formatting money for display | `myfinances-money` |
+| Implementing a repository | `myfinances-persistence` |
+| Implementing a Room entity or DAO | `myfinances-persistence` |
+| Implementing FX conversion or exchange rate logic | `myfinances-money` |
+| Naming a test function | `myfinances-testing` |
+| Persisting a domain entity with Room | `myfinances-persistence` |
+| Placing a new class in a package | `myfinances-architecture` |
+| TDD red-green-refactor cycle | `myfinances-testing` |
+| Writing a test | `myfinances-testing` |
+| Writing or reading a monetary amount | `myfinances-money` |
+
+---
+
+## Key Files
+
+- `shared/money/src/commonMain/kotlin/com/myfinances/money/Money.kt` — canonical Money type
+- `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/LedgerEntry.kt` — unified economic record, `init {}` invariants
+- `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/Posting.kt` — signed amount posting
+- `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/BalanceService.kt` — derived balance formula
