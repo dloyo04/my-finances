@@ -33,3 +33,7 @@ Thumbs.db
 
 # Misc
 *.log
+
+
+# AI Tools
+.atl/

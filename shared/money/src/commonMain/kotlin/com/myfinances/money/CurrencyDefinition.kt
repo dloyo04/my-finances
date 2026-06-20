@@ -21,7 +21,8 @@ data class CurrencyDefinition(
             put("EUR", CurrencyDefinition("EUR", "€",  2, "Euro"))
             put("ARS", CurrencyDefinition("ARS", "$",  2, "Argentine Peso"))
             put("BRL", CurrencyDefinition("BRL", "R$", 2, "Brazilian Real"))
-            put("GBP", CurrencyDefinition("GBP", "£",  2, "British Pound"))
+            put("GBP",  CurrencyDefinition("GBP",  "£",  2, "British Pound"))
+            put("USDT", CurrencyDefinition("USDT", "₮",  2, "Tether USD"))
         }
 
         /**

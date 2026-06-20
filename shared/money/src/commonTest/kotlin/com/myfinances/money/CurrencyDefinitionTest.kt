@@ -58,6 +58,16 @@ class CurrencyDefinitionTest {
     }
 
     @Test
+    fun `forCode USDT returns correct definition`() {
+        val def = CurrencyDefinition.forCode("USDT")
+        assertNotNull(def)
+        assertEquals("USDT", def.code)
+        assertEquals("₮", def.symbol)
+        assertEquals(2, def.decimalPlaces)
+        assertEquals("Tether USD", def.displayName)
+    }
+
+    @Test
     fun `forCode unknown throws IllegalArgumentException`() {
         assertFailsWith<IllegalArgumentException> {
             CurrencyDefinition.forCode("XYZ")

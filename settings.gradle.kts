@@ -31,6 +31,7 @@ rootProject.name = "MyFinances"
 include(":androidApp")
 include(":shared")
 include(":shared:money")
+include(":shared:exchange")
 include(":shared:ledger")
 include(":shared:categorization")
 include(":shared:sources")
