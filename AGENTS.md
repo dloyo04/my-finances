@@ -79,8 +79,9 @@ chore(build): pin kotlinx-datetime to 0.6.1 in version catalog
 | `myfinances-money` | `Money` type, BigDecimal rules, FX freeze, no silent zero |
 | `myfinances-testing` | TDD cycle, `kotlin.test`, behavior naming, layer test strategy |
 | `myfinances-persistence` | Room-as-adapter, `*Entity` mapping, soft delete, atomic transfers |
-| `myfinances-prs` | Slice boundaries, PR body format, stacked branches, user-merges rule |
+| `myfinances-prs` | Slice boundaries, PR body format, stacked/chained PRs, user-merges rule |
 | `myfinances-commits` | Conventional commits, work-unit granularity, no AI attribution |
+| `myfinances-coroutines` | Suspend/Flow, dispatcher injection, ViewModel state, KMP async |
 
 ### Auto-invoke Skills
 
@@ -93,6 +94,10 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | Adding a dependency between modules | `myfinances-architecture` |
 | Adding test coverage for a domain entity | `myfinances-testing` |
 | After creating/modifying a skill | `skill-sync` |
+| Exposing async data from a repository | `myfinances-coroutines` |
+| Implementing a ViewModel | `myfinances-coroutines` |
+| Injecting or choosing a CoroutineDispatcher | `myfinances-coroutines` |
+| Writing a suspend function or Flow | `myfinances-coroutines` |
 | Architecture or layer decision | `myfinances-architecture` |
 | Committing code | `myfinances-commits` |
 | Creating a pull request | `myfinances-prs` |

@@ -51,12 +51,27 @@ Load this skill when:
 - <anything explicitly deferred to a later slice>
 ```
 
+## Chained PRs (when a slice exceeds the budget)
+
+When a change is too big for one ≤400-line PR, split it into a chain. Two strategies — do NOT mix them within one feature:
+
+- **Stacked-to-main** (default here): each slice can land independently and merges straight to `main` in order. Best for our domain-first → persistence-second → UI flow, where each layer is independently valuable.
+- **Feature-branch-chain**: a draft/no-merge tracker PR accumulates the feature; child PR #1 targets the tracker branch, later children target the immediate parent. Use only when the feature must integrate fully before reaching `main`.
+
+Rules for any chain:
+- Keep each PR reviewable in **≤60 minutes**; one deliverable work unit per PR; tests/docs travel with their unit.
+- Every child PR body states: start, end, prior dependency, follow-up, and out-of-scope.
+- Include a dependency line marking the current PR with `📍`, e.g. `PR-2a ✅ → 📍 PR-2b (this) → PR-2c`.
+- A polluted diff (showing a parent's commits) is a base bug — retarget or rebase until only this work unit appears.
+
 ## Decision Gates
 
 | Situation | Action |
 |-----------|--------|
-| Slice exceeds 400 lines | Split into domain-first + persistence-second PRs, or record `size:exception` |
-| Next slice depends on this unmerged PR | Branch off the current PR branch; state the chain in the body |
+| Slice exceeds 400 lines, each part lands independently | Stacked-to-main chain: domain-first + persistence-second PRs |
+| Slice exceeds 400 lines, must integrate before main | Feature-branch-chain with a draft tracker PR |
+| Generated/vendor/migration diff cannot split cleanly | Record `size:exception` with justification in the body |
+| Next slice depends on this unmerged PR | Branch off the current PR branch; state the chain (with `📍`) in the body |
 | PR is ready but base is not yet merged | Mark PR as draft; undraft after the base merges |
 | User merges the base before the stacked branch | Rebase the stacked branch onto main, force-push, update PR base |
 
