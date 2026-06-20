@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: my-finances
   version: "1.0"
-  scope: [root, shared]
+  scope: [root]
   auto_invoke:
     - "Creating or moving a module"
     - "Adding a dependency between modules"
