@@ -1,0 +1,45 @@
+package com.myfinances.ledger.domain
+
+import com.myfinances.money.CurrencyCode
+import com.myfinances.money.Money
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+
+/**
+ * An account where money SITS (R-ACC-01, R-ACC-02, R-ACC-07).
+ *
+ * Invariants:
+ *  - [name] must be non-empty and non-blank.
+ *  - [openingBalance] must be >= 0 (R-ACC-08).
+ *  - [isLiquid] is DERIVED from [accountType]: all types except
+ *    [AccountType.CREDIT_CARD_RESERVED] are liquid (R-DSH-01).
+ *
+ * v2-readiness fields (R-V2-02):
+ *  - [v2BankInstitutionId] and [v2BankAccountId] are nullable strings, always null in v1.
+ */
+data class Account(
+    val id: String,
+    val name: String,
+    val accountType: AccountType,
+    val currency: CurrencyCode,
+    val openingBalance: Money,
+    val openingDate: LocalDate,
+    val archivedAt: Instant? = null,
+    // v2-readiness fields (R-V2-02)
+    val v2BankInstitutionId: String? = null,
+    val v2BankAccountId: String? = null,
+) {
+    init {
+        require(name.isNotBlank()) { "Account name must not be blank" }
+        require(openingBalance.amount >= com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO) {
+            "Opening balance must be >= 0, got ${openingBalance.amount}"
+        }
+    }
+
+    /**
+     * Whether this account contributes to the dashboard liquid balance.
+     * Derived from [accountType]: CREDIT_CARD_RESERVED = false; all others = true.
+     */
+    val isLiquid: Boolean
+        get() = accountType != AccountType.CREDIT_CARD_RESERVED
+}
