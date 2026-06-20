@@ -20,7 +20,7 @@ androidx-test-core = "1.6.1"
 # BigNum (multiplatform exact-decimal arithmetic)
 bignum = { module = "com.ionspin.kotlin:bignum", version.ref = "bignum" }
 
-# KotlinX
+# Kotlinx DateTime (multiplatform date/time)
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 
 # Kotlin
