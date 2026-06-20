@@ -1,0 +1,102 @@
+---
+name: myfinances-prs
+description: "Trigger: Creating a PR, writing a PR description, stacking branches, slice boundaries. PR workflow rules for my-finances."
+license: Apache-2.0
+metadata:
+  author: my-finances
+  version: "1.0"
+  scope: [root]
+  auto_invoke:
+    - "Creating a pull request"
+    - "Writing a PR title or description"
+    - "Deciding a slice boundary"
+    - "Stacking branches for dependent slices"
+---
+
+## Activation Contract
+
+Load this skill when:
+- Running `gh pr create`.
+- Deciding how large a slice should be.
+- Writing a PR title or body.
+- Planning a branch for the next dependent slice.
+
+## Hard Rules
+
+- One slice = one PR. A slice is the smallest independently reviewable unit of behavior with its own tests.
+- The USER reviews, approves, and merges every PR. The orchestrator ONLY raises the PR (`gh pr create`). Never run `gh pr merge` automatically.
+- PR title is a Conventional Commit: `feat(ledger): add Account domain entity and invariant tests`.
+- PR body MUST include: what changed (bullet list), why it is needed, how to verify (test command or manual steps), and any follow-ups deferred to a later slice.
+- 400-line budget: if a slice will exceed 400 changed lines, split it or record `size:exception` with a justification comment in the PR body.
+- Stacked branches: if a slice B depends on unmerged slice A, branch B off A's branch — not off main. State the dependency chain in the PR body.
+- No AI attribution (`Co-Authored-By`) in PR descriptions or commit messages.
+
+## PR Body Template
+
+```markdown
+## What
+- <bullet: domain entity / behavior / module added or changed>
+- <bullet: tests added>
+
+## Why
+<one sentence: which domain rule or spec requirement this implements>
+
+## Verify
+```bash
+./gradlew :<module>:testDebugUnitTest
+```
+<expected output: N tests, 0 failures>
+
+## Follow-ups
+- <anything explicitly deferred to a later slice>
+```
+
+## Decision Gates
+
+| Situation | Action |
+|-----------|--------|
+| Slice exceeds 400 lines | Split into domain-first + persistence-second PRs, or record `size:exception` |
+| Next slice depends on this unmerged PR | Branch off the current PR branch; state the chain in the body |
+| PR is ready but base is not yet merged | Mark PR as draft; undraft after the base merges |
+| User merges the base before the stacked branch | Rebase the stacked branch onto main, force-push, update PR base |
+
+## Commands
+
+```bash
+# Create a PR (orchestrator usage)
+gh pr create \
+  --title "feat(ledger): add Account domain entity and tests" \
+  --body "$(cat <<'EOF'
+## What
+- Account.kt domain entity with invariants (R-ACC-01, R-ACC-02, R-ACC-07)
+- 13 tests covering valid construction and invalid states
+
+## Why
+Implements R-ACC-* requirements from the ledger spec.
+
+## Verify
+./gradlew :shared:ledger:testDebugUnitTest
+# Expected: 13 tests, 0 failures
+
+## Follow-ups
+- Room persistence for Account deferred to PR-2b
+EOF
+)"
+
+# Check PR status
+gh pr status
+
+# View PR diff
+gh pr diff
+```
+
+## Output Contract
+
+When creating: return the `gh pr create` command with the populated body.
+When reviewing a PR setup: flag missing verification steps, missing follow-up list, and AI attribution.
+
+## References
+
+- **PR workflow decision**: engram topic `infra/pr-workflow`
+- **Work units**: `skills/myfinances-commits/SKILL.md`
+- **comment-writer tone**: global skill `comment-writer`
