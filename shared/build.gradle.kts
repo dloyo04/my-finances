@@ -16,6 +16,7 @@ kotlin {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
+            api(project(":shared:money"))
             api(project(":shared:ledger"))
         }
 
