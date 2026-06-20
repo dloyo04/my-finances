@@ -83,18 +83,18 @@ gh pr create \
   --title "feat(ledger): add Account domain entity and tests" \
   --body "$(cat <<'EOF'
 ## What
-- Account.kt domain entity with invariants (R-ACC-01, R-ACC-02, R-ACC-07)
-- 13 tests covering valid construction and invalid states
+- Account domain entity enforcing a non-empty name and a non-negative opening balance
+- 13 tests covering valid construction and rejected invalid states
 
 ## Why
-Implements R-ACC-* requirements from the ledger spec.
+Accounts are the container money sits in; their invariants must hold before anything books against them.
 
 ## Verify
 ./gradlew :shared:ledger:testDebugUnitTest
 # Expected: 13 tests, 0 failures
 
 ## Follow-ups
-- Room persistence for Account deferred to PR-2b
+- Room persistence for accounts comes in a later slice
 EOF
 )"
 

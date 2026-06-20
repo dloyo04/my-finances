@@ -82,6 +82,7 @@ chore(build): pin kotlinx-datetime to 0.6.1 in version catalog
 | `myfinances-prs` | Slice boundaries, PR body format, stacked/chained PRs, user-merges rule |
 | `myfinances-commits` | Conventional commits, work-unit granularity, no AI attribution |
 | `myfinances-coroutines` | Suspend/Flow, dispatcher injection, ViewModel state, KMP async |
+| `myfinances-comments` | Inline-comment rules (why-not-what, no task IDs) + collaboration tone |
 
 ### Auto-invoke Skills
 
@@ -116,12 +117,30 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | Stacking branches for dependent slices | `myfinances-prs` |
 | TDD red-green-refactor cycle | `myfinances-testing` |
 | Troubleshoot why a skill is missing from AGENTS.md auto-invoke | `skill-sync` |
-| Writing a commit message | `myfinances-commits` |
-| Writing a PR title or description | `myfinances-prs` |
+| Writing any human-facing text (no internal IDs anywhere) | `myfinances-comments` |
+| Writing an inline code comment or KDoc | `myfinances-comments` |
+| Writing an issue title or description | `myfinances-comments` |
+| Replying in a review or thread | `myfinances-comments` |
+| Writing a commit message | `myfinances-commits` + `myfinances-comments` |
+| Writing a PR title or description | `myfinances-prs` + `myfinances-comments` |
 | Writing a test | `myfinances-testing` |
 | Writing or reading a monetary amount | `myfinances-money` |
 
 ---
+
+## Setup
+
+Install these skills into your AI assistant(s). The setup script symlinks `skills/`
+into each assistant's skill directory and derives its config from this AGENTS.md
+(AGENTS.md stays canonical):
+
+```bash
+./skills/setup.sh            # interactive: pick assistants
+./skills/setup.sh --all      # configure all assistants
+./skills/setup.sh --claude   # only Claude Code
+```
+
+On Windows PowerShell: `./skills/setup.ps1` (same flags).
 
 ## Key References
 
