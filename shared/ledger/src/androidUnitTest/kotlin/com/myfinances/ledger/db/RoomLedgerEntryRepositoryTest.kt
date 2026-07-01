@@ -145,4 +145,34 @@ class RoomLedgerEntryRepositoryTest {
         assertNull(repository.getById("entry-2"))
         assertEquals(0, database.postingDao().getByEntry("entry-2").size)
     }
+
+    @Test
+    fun `update replaces the posting set instead of colliding with the old rows`() = runTest {
+        repository.saveEntry(stubTransfer())
+
+        val edited = stubTransfer().copy(
+            postings = listOf(
+                Posting(
+                    id = "post-3",
+                    ledgerEntryId = "entry-1",
+                    accountId = "acc-1",
+                    amount = BigDecimal.parseString("-75.00"),
+                    currency = CurrencyCode("USD"),
+                ),
+                Posting(
+                    id = "post-4",
+                    ledgerEntryId = "entry-1",
+                    accountId = "acc-2",
+                    amount = BigDecimal.parseString("75.00"),
+                    currency = CurrencyCode("USD"),
+                ),
+            ),
+        )
+
+        repository.update(edited)
+
+        val loaded = repository.getById("entry-1")
+        assertEquals(setOf("post-3", "post-4"), loaded?.postings?.map { it.id }?.toSet())
+        assertEquals(2, database.postingDao().getByEntry("entry-1").size)
+    }
 }
