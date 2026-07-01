@@ -33,6 +33,7 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 7. **No cross-capability imports** — `:shared:ledger` must not import `:shared:exchange` or any sibling.
 8. **One slice = one PR** — the USER merges; the orchestrator only raises.
 9. **Conventional commits, no AI attribution** — `feat(ledger): ...`, no `Co-Authored-By`.
+10. **Never bypass the GGA commit guardian** — bypassing the `gga` pre-commit audit (e.g. `git commit --no-verify`, disabling/removing the hook, or editing `.gga` to dodge a review) is EXPLICITLY PROHIBITED without prior authorization from the repo owner. If the guardian blocks a commit, fix the finding or ask — do not route around it.
 
 ## Build & Test Commands
 
@@ -148,3 +149,5 @@ On Windows PowerShell: `./skills/setup.ps1` (same flags).
 - Tech stack: engram `architecture/tech-stack`
 - PR workflow: engram `infra/pr-workflow`
 - Implementation progress: engram `sdd/finance-tracker-v1/apply-progress`
+- Android UI layer rules: `androidApp/AGENTS.md`
+- Shared KMP domain rules: `shared/AGENTS.md`

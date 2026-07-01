@@ -57,7 +57,9 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | Action | Skill |
 |--------|-------|
 | Architecture or layer decision | `myfinances-architecture` |
+| Collecting a Flow / writing a suspend boundary | `myfinances-coroutines` |
 | Formatting money for display | `myfinances-money` |
+| Implementing a ViewModel | `myfinances-coroutines` |
 | Implementing FX conversion or exchange rate logic | `myfinances-money` |
 | Placing a new class in a package | `myfinances-architecture` |
 | Writing or reading a monetary amount | `myfinances-money` |

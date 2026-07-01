@@ -1,0 +1,50 @@
+# Gentleman Guardian Angel Configuration
+# https://github.com/your-org/gga
+
+# AI Provider (required)
+# Options: claude, gemini, codex, opencode, ollama:<model>, lmstudio[:model], github:<model>
+# Examples:
+#   PROVIDER="claude"
+#   PROVIDER="gemini"
+#   PROVIDER="codex"
+#   PROVIDER="opencode"
+#   PROVIDER="opencode:anthropic/claude-opus-4-5"
+#   PROVIDER="ollama:llama3.2"
+#   PROVIDER="ollama:codellama"
+#   PROVIDER="lmstudio"
+#   PROVIDER="lmstudio:qwen2.5-coder-7b-instruct"
+#   PROVIDER="github:gpt-4o"
+#   PROVIDER="github:deepseek-r1"
+PROVIDER="claude"
+
+# File patterns to include in review (comma-separated)
+# Kotlin Multiplatform project: review production Kotlin source only.
+# Limiting to *.kt already excludes JSON schemas, XML resources, *.md skills/docs,
+# *.toml version catalogs and *.properties — no need to list them in EXCLUDE_PATTERNS.
+# Build scripts (*.gradle.kts) and settings are intentionally left out: config, not logic.
+FILE_PATTERNS="*.kt"
+
+# File patterns to exclude from review (comma-separated)
+# Only needs to drop the *.kt files we don't want: tests.
+# - *Test.kt           -> test classes by naming convention (e.g. MoneyTest.kt)
+# - */commonTest/*     -> KMP shared tests
+# - */androidUnitTest/* -> Android JVM unit tests
+# - */*Test/*          -> any other test source set (androidInstrumentedTest, iosTest, ...)
+EXCLUDE_PATTERNS="*Test.kt,*/commonTest/*,*/androidUnitTest/*,*/*Test/*"
+
+# File containing code review rules
+# Default: AGENTS.md
+RULES_FILE="AGENTS.md"
+
+# Strict mode: fail if AI response is ambiguous
+# Default: true
+STRICT_MODE="true"
+
+# Timeout in seconds for AI provider response
+# Default: 300 (5 minutes)
+# Increase for large changesets or slow connections
+TIMEOUT="300"
+
+# Base branch for --pr-mode (auto-detects main/master/develop if empty)
+# Default: auto-detect
+# PR_BASE_BRANCH="main"
