@@ -1,0 +1,153 @@
+# my-finances — Agent Guide
+
+Personal finance tracker. Android-first, offline, single-user. Built with Kotlin Multiplatform + Compose Multiplatform.
+
+---
+
+## Architecture
+
+**Hexagonal + Screaming Architecture.** Modules are named by domain capability, not by technical layer. Dependencies point strictly downward.
+
+```
+:shared:money          — Foundation kernel (BigDecimal Money, CurrencyCode, CurrencyDefinition). Zero deps.
+:shared:exchange       — ExchangeRateSource, ExchangeRateQuote, ExchangeRateService. Depends: :shared:money
+:shared:ledger         — Account, LedgerEntry, Posting, BalanceService, ReconciliationService. Depends: :shared:money
+:shared:categorization — Category hierarchy. Depends: :shared:ledger
+:shared:sources        — IncomeSource, separate-context lenses. Depends: :shared:ledger
+:shared:recurring      — RecurringTemplate, RecurringOccurrence. Depends: :shared:ledger, :shared:categorization, :shared:sources
+:shared:reporting      — Dashboard, P&L, cash-flow, export. Depends: :shared:ledger, :shared:categorization, :shared:sources
+:shared:security       — PIN/biometric gate. Depends: :shared:money (cross-cutting)
+:shared:onboarding     — First-run wizard. Depends: :shared:ledger, :shared:categorization, :shared:sources
+:shared               — Aggregator: re-exports all modules via api(project(...)). No domain logic.
+:androidApp            — Compose Multiplatform UI + Room wiring. Depends: :shared only.
+```
+
+## Golden Rules
+
+1. **No `Double`/`Float` in financial math** — all monetary values are `Money(BigDecimal, CurrencyCode)`.
+2. **Domain entities have zero framework imports** — no Room, no Hilt, no Compose in `commonMain/domain/`.
+3. **Room is an adapter** — `*Entity` mapping types only; never annotate domain classes.
+4. **Test first** — RED → GREEN → REFACTOR; tests ship in the same commit as the code they verify.
+5. **Exchange rates are frozen per transaction** — no retroactive recalculation; `convert()` throws on missing rate.
+6. **Soft delete, never hard delete** — `archivedAt` for any entity referenced by history.
+7. **No cross-capability imports** — `:shared:ledger` must not import `:shared:exchange` or any sibling.
+8. **One slice = one PR** — the USER merges; the orchestrator only raises.
+9. **Conventional commits, no AI attribution** — `feat(ledger): ...`, no `Co-Authored-By`.
+10. **Never bypass the GGA commit guardian** — bypassing the `gga` pre-commit audit (e.g. `git commit --no-verify`, disabling/removing the hook, or editing `.gga` to dodge a review) is EXPLICITLY PROHIBITED without prior authorization from the repo owner. If the guardian blocks a commit, fix the finding or ask — do not route around it.
+
+## Build & Test Commands
+
+```bash
+# Build (check compilation)
+./gradlew :shared:compileDebugKotlinAndroid :androidApp:compileDebugKotlin
+
+# Test a single module
+./gradlew :shared:money:testDebugUnitTest
+./gradlew :shared:ledger:testDebugUnitTest
+./gradlew :shared:exchange:testDebugUnitTest
+
+# Test all shared modules
+./gradlew :shared:testDebugUnitTest
+
+# Full test run
+./gradlew test
+```
+
+## Commit Convention
+
+```
+feat(money): add CurrencyMismatchException for cross-currency add
+fix(ledger): enforce transfer posting cardinality in LedgerEntry.init
+test(exchange): add rateOn edge cases for missing quotes
+chore(build): pin kotlinx-datetime to 0.6.1 in version catalog
+```
+
+- No `Co-Authored-By`. No AI attribution. No task identifiers in messages.
+- Tests committed alongside the behavior they verify — never in a separate commit.
+
+## PR Workflow
+
+- One slice = one PR (`feat(ledger): add Account domain entity and tests`).
+- The USER reviews, approves, and merges every PR. The orchestrator only runs `gh pr create`.
+- Budget: ≤ 400 changed lines per PR. Record `size:exception` in the PR body if unavoidable.
+- Stacked branches: branch B off A when B depends on unmerged A.
+
+## Available Skills
+
+| Skill | What it covers |
+|-------|---------------|
+| `myfinances-architecture` | Module map, dependency direction, layer boundaries |
+| `myfinances-money` | `Money` type, BigDecimal rules, FX freeze, no silent zero |
+| `myfinances-testing` | TDD cycle, `kotlin.test`, behavior naming, layer test strategy |
+| `myfinances-persistence` | Room-as-adapter, `*Entity` mapping, soft delete, atomic transfers |
+| `myfinances-prs` | Slice boundaries, PR body format, stacked/chained PRs, user-merges rule |
+| `myfinances-commits` | Conventional commits, work-unit granularity, no AI attribution |
+| `myfinances-coroutines` | Suspend/Flow, dispatcher injection, ViewModel state, KMP async |
+| `myfinances-comments` | Inline-comment rules (why-not-what, no task IDs) + collaboration tone |
+
+### Auto-invoke Skills
+
+When performing these actions, ALWAYS invoke the corresponding skill FIRST:
+
+| Action | Skill |
+|--------|-------|
+| Adding a currency field to a domain entity | `myfinances-money` |
+| Adding a database migration | `myfinances-persistence` |
+| Adding a dependency between modules | `myfinances-architecture` |
+| Adding test coverage for a domain entity | `myfinances-testing` |
+| After creating/modifying a skill | `skill-sync` |
+| Exposing async data from a repository | `myfinances-coroutines` |
+| Implementing a ViewModel | `myfinances-coroutines` |
+| Injecting or choosing a CoroutineDispatcher | `myfinances-coroutines` |
+| Writing a suspend function or Flow | `myfinances-coroutines` |
+| Architecture or layer decision | `myfinances-architecture` |
+| Committing code | `myfinances-commits` |
+| Creating a pull request | `myfinances-prs` |
+| Creating new skills | `skill-creator` |
+| Creating or moving a module | `myfinances-architecture` |
+| Deciding a slice boundary | `myfinances-prs` |
+| Formatting money for display | `myfinances-money` |
+| Implementing a repository | `myfinances-persistence` |
+| Implementing a Room entity or DAO | `myfinances-persistence` |
+| Implementing FX conversion or exchange rate logic | `myfinances-money` |
+| Naming a test function | `myfinances-testing` |
+| Persisting a domain entity with Room | `myfinances-persistence` |
+| Placing a new class in a package | `myfinances-architecture` |
+| Regenerate AGENTS.md Auto-invoke tables | `skill-sync` |
+| Splitting a change into work-unit commits | `myfinances-commits` |
+| Stacking branches for dependent slices | `myfinances-prs` |
+| TDD red-green-refactor cycle | `myfinances-testing` |
+| Troubleshoot why a skill is missing from AGENTS.md auto-invoke | `skill-sync` |
+| Writing any human-facing text (no internal IDs anywhere) | `myfinances-comments` |
+| Writing an inline code comment or KDoc | `myfinances-comments` |
+| Writing an issue title or description | `myfinances-comments` |
+| Replying in a review or thread | `myfinances-comments` |
+| Writing a commit message | `myfinances-commits` + `myfinances-comments` |
+| Writing a PR title or description | `myfinances-prs` + `myfinances-comments` |
+| Writing a test | `myfinances-testing` |
+| Writing or reading a monetary amount | `myfinances-money` |
+
+---
+
+## Setup
+
+Install these skills into your AI assistant(s). The setup script symlinks `skills/`
+into each assistant's skill directory and derives its config from this AGENTS.md
+(AGENTS.md stays canonical):
+
+```bash
+./skills/setup.sh            # interactive: pick assistants
+./skills/setup.sh --all      # configure all assistants
+./skills/setup.sh --claude   # only Claude Code
+```
+
+On Windows PowerShell: `./skills/setup.ps1` (same flags).
+
+## Key References
+
+- Architecture decisions: engram `sdd/finance-tracker-v1/design`
+- Tech stack: engram `architecture/tech-stack`
+- PR workflow: engram `infra/pr-workflow`
+- Implementation progress: engram `sdd/finance-tracker-v1/apply-progress`
+- Android UI layer rules: `androidApp/AGENTS.md`
+- Shared KMP domain rules: `shared/AGENTS.md`
