@@ -3,8 +3,10 @@ name: {skill-name}
 description: "Trigger: {when to load}. {what it does}."
 license: Apache-2.0
 metadata:
-  author: gentleman-programming
+  author: {your-name}
   version: "1.0"
+  scope: [root]
+  auto_invoke: "{Trigger sentence}"
 ---
 
 ## Activation Contract

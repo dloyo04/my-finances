@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: afv-clone
   version: "1.0"
-  scope: [root, skills]
+  scope: [root]
   auto_invoke:
     - "After creating/modifying a skill"
     - "Regenerate AGENTS.md Auto-invoke tables"

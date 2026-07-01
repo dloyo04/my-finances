@@ -126,7 +126,7 @@ setup_symlink() {
     local target="$1"
     
     if [ -L "$target" ]; then
-        rm -f "$target" 2>/dev/null || rmdir "$target" 2>/dev/null || unlink "$target"
+        rm -f "$target"
     elif [ -d "$target" ]; then
         mv "$target" "${target}.backup.$(date +%s)"
     fi
@@ -158,10 +158,8 @@ setup_opencode() {
     
     setup_symlink "$target"
     # Ensure .opencode/.gitignore exists with skills/ entry so git ignores the symlink
-    if [ -f "$REPO_ROOT/.opencode/.gitignore" ]; then
-        if ! grep -qF "skills" "$REPO_ROOT/.opencode/.gitignore" 2>/dev/null; then
-            echo "skills" >> "$REPO_ROOT/.opencode/.gitignore"
-        fi
+    if ! grep -qF "skills" "$REPO_ROOT/.opencode/.gitignore" 2>/dev/null; then
+        echo "skills" >> "$REPO_ROOT/.opencode/.gitignore"
     fi
     echo -e "${GREEN}  ✓ .opencode/skills -> skills/${NC}"
 }
@@ -304,12 +302,12 @@ update_gitignore() {
     if [ -f "$gitignore_path" ]; then
         local added=()
         for entry in "${entries[@]}"; do
-            if [ "$entry" = "# AI Assistant Directories" ] || ! grep -qF "$entry" "$gitignore_path" 2>/dev/null; then
+            if ! grep -qF "$entry" "$gitignore_path" 2>/dev/null; then
                 added+=("$entry")
             fi
         done
         
-        if [ ${#added[@]} -gt 1 ]; then
+        if [ ${#added[@]} -gt 0 ]; then
             printf '%s\n' "${added[@]}" >> "$gitignore_path"
             echo -e "${GREEN}  ✓ Updated .gitignore with AI assistant entries${NC}"
         else

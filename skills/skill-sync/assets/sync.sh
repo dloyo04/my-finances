@@ -35,7 +35,7 @@ while [[ $# -gt 0 ]]; do
             echo ""
             echo "Options:"
             echo "  --dry-run    Show what would change without modifying files"
-            echo "  --scope      Only sync specific scope (root, composeApp, app, iosApp, skills)"
+            echo "  --scope      Only sync specific scope (root, androidApp, shared, composeApp, app, iosApp, skills)"
             exit 0
             ;;
         *)
@@ -49,12 +49,14 @@ done
 get_agents_path() {
     local scope="$1"
     case "$scope" in
-        root)       echo "$REPO_ROOT/AGENTS.md" ;;
-        composeApp) echo "$REPO_ROOT/composeApp/AGENTS.md" ;;
-        app)        echo "$REPO_ROOT/app/AGENTS.md" ;;
-        iosApp)     echo "$REPO_ROOT/iosApp/AGENTS.md" ;;
-        skills)     echo "$REPO_ROOT/skills/AGENTS.md" ;;
-        *)          echo "" ;;
+        root)        echo "$REPO_ROOT/AGENTS.md" ;;
+        androidApp)  echo "$REPO_ROOT/androidApp/AGENTS.md" ;;
+        shared)      echo "$REPO_ROOT/shared/AGENTS.md" ;;
+        composeApp)  echo "$REPO_ROOT/composeApp/AGENTS.md" ;;
+        app)         echo "$REPO_ROOT/app/AGENTS.md" ;;
+        iosApp)      echo "$REPO_ROOT/iosApp/AGENTS.md" ;;
+        skills)      echo "$REPO_ROOT/skills/AGENTS.md" ;;
+        *)           echo "" ;;
     esac
 }
 

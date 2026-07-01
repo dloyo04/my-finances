@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$validScopes = @('root', 'composeApp', 'app', 'iosApp', 'skills')
+$validScopes = @('root', 'androidApp', 'shared', 'composeApp', 'app', 'iosApp', 'skills')
 if ($Scope -and $Scope -notin $validScopes) {
     throw "Unknown scope '$Scope'. Valid scopes: $($validScopes -join ', ')"
 }
@@ -28,6 +28,8 @@ function Write-Success($message) {
 function Get-AgentsPath([string]$repoRoot, [string]$scopeName) {
     switch ($scopeName) {
         'root' { return [System.IO.Path]::Combine($repoRoot, 'AGENTS.md') }
+        'androidApp' { return [System.IO.Path]::Combine($repoRoot, 'androidApp', 'AGENTS.md') }
+        'shared' { return [System.IO.Path]::Combine($repoRoot, 'shared', 'AGENTS.md') }
         'composeApp' { return [System.IO.Path]::Combine($repoRoot, 'composeApp', 'AGENTS.md') }
         'app' { return [System.IO.Path]::Combine($repoRoot, 'app', 'AGENTS.md') }
         'iosApp' { return [System.IO.Path]::Combine($repoRoot, 'iosApp', 'AGENTS.md') }
@@ -224,7 +226,7 @@ function New-AutoInvokeSection {
     }
 
     foreach ($row in ($rows | Sort-Object Action, Skill)) {
-        $sectionLines.Add(("| $($row.Action) | ``$($row.Skill)`` |" -replace '``', '`'))
+        $sectionLines.Add("| $($row.Action) | ``$($row.Skill)`` |")
     }
 
     return ($sectionLines -join $Newline)

@@ -32,69 +32,68 @@ setup_test_env() {
     TEST_DIR=$(mktemp -d)
 
     # Create mock repo structure
-    mkdir -p "$TEST_DIR/skills/mock-ui-skill"
-    mkdir -p "$TEST_DIR/skills/mock-api-skill"
-    mkdir -p "$TEST_DIR/skills/mock-sdk-skill"
+    mkdir -p "$TEST_DIR/skills/mock-androidapp-skill"
+    mkdir -p "$TEST_DIR/skills/mock-shared-skill"
+    mkdir -p "$TEST_DIR/skills/mock-skills-skill"
     mkdir -p "$TEST_DIR/skills/mock-root-skill"
     mkdir -p "$TEST_DIR/skills/mock-no-metadata"
     mkdir -p "$TEST_DIR/skills/skill-sync/assets"
-    mkdir -p "$TEST_DIR/ui"
-    mkdir -p "$TEST_DIR/api"
-    mkdir -p "$TEST_DIR/prowler"
+    mkdir -p "$TEST_DIR/androidApp"
+    mkdir -p "$TEST_DIR/shared"
 
     # Create mock SKILL.md files with metadata
-    cat > "$TEST_DIR/skills/mock-ui-skill/SKILL.md" << 'EOF'
+    cat > "$TEST_DIR/skills/mock-androidapp-skill/SKILL.md" << 'EOF'
 ---
-name: mock-ui-skill
+name: mock-androidapp-skill
 description: >
-  Mock UI skill for testing.
-  Trigger: When testing UI.
+  Mock androidApp skill for testing.
+  Trigger: When testing androidApp.
 license: Apache-2.0
 metadata:
   author: test
   version: "1.0"
-  scope: [ui]
-  auto_invoke: "Testing UI components"
+  scope: [androidApp]
+  auto_invoke: "Testing androidApp components"
 allowed-tools: Read
 ---
 
-# Mock UI Skill
+# Mock AndroidApp Skill
 EOF
 
-    cat > "$TEST_DIR/skills/mock-api-skill/SKILL.md" << 'EOF'
+    cat > "$TEST_DIR/skills/mock-shared-skill/SKILL.md" << 'EOF'
 ---
-name: mock-api-skill
+name: mock-shared-skill
 description: >
-  Mock API skill for testing.
-  Trigger: When testing API.
+  Mock shared skill for testing.
+  Trigger: When testing shared.
 license: Apache-2.0
 metadata:
   author: test
   version: "1.0"
-  scope: [api]
-  auto_invoke: "Testing API endpoints"
+  scope: [shared]
+  auto_invoke: "Testing shared domain"
 allowed-tools: Read
 ---
 
-# Mock API Skill
+# Mock Shared Skill
 EOF
 
-    cat > "$TEST_DIR/skills/mock-sdk-skill/SKILL.md" << 'EOF'
+    cat > "$TEST_DIR/skills/mock-skills-skill/SKILL.md" << 'EOF'
 ---
-name: mock-sdk-skill
+name: mock-skills-skill
 description: >
-  Mock SDK skill for testing.
-  Trigger: When testing SDK.
+  Mock skills skill for testing.
+  Trigger: When testing skills.
 license: Apache-2.0
 metadata:
   author: test
   version: "1.0"
-  scope: [sdk]
-  auto_invoke: "Testing SDK checks"
+  scope: [skills]
+  auto_invoke: "Testing skills sync"
 allowed-tools: Read
 ---
 
-# Mock SDK Skill
+# Mock Skills Skill
 EOF
 
     cat > "$TEST_DIR/skills/mock-root-skill/SKILL.md" << 'EOF'
@@ -143,37 +142,37 @@ EOF
 This is the root agents file.
 EOF
 
-    cat > "$TEST_DIR/ui/AGENTS.md" << 'EOF'
-# UI AGENTS
+    cat > "$TEST_DIR/androidApp/AGENTS.md" << 'EOF'
+# androidApp AGENTS
 
 > **Skills Reference**: For detailed patterns, use these skills:
-> - [`mock-ui-skill`](../skills/mock-ui-skill/SKILL.md)
+> - [`mock-androidapp-skill`](../skills/mock-androidapp-skill/SKILL.md)
 
 ## CRITICAL RULES
 
-UI rules here.
+androidApp rules here.
 EOF
 
-    cat > "$TEST_DIR/api/AGENTS.md" << 'EOF'
-# API AGENTS
+    cat > "$TEST_DIR/shared/AGENTS.md" << 'EOF'
+# shared AGENTS
 
 > **Skills Reference**: For detailed patterns, use these skills:
-> - [`mock-api-skill`](../skills/mock-api-skill/SKILL.md)
+> - [`mock-shared-skill`](../skills/mock-shared-skill/SKILL.md)
 
 ## CRITICAL RULES
 
-API rules here.
+shared rules here.
 EOF
 
-    cat > "$TEST_DIR/prowler/AGENTS.md" << 'EOF'
-# SDK AGENTS
+    cat > "$TEST_DIR/skills/AGENTS.md" << 'EOF'
+# skills AGENTS
 
 > **Skills Reference**: For detailed patterns, use these skills:
-> - [`mock-sdk-skill`](../skills/mock-sdk-skill/SKILL.md)
+> - [`mock-skills-skill`](mock-skills-skill/SKILL.md)
 
 ## Project Overview
 
-SDK overview here.
+skills overview here.
 EOF
 
     # Copy sync.sh to test dir
@@ -272,15 +271,15 @@ test_flag_dryrun_shows_changes() {
 
 test_flag_dryrun_no_file_changes() {
     run_sync --dry-run > /dev/null
-    assert_file_not_contains "$TEST_DIR/ui/AGENTS.md" "### Auto-invoke Skills" \
+    assert_file_not_contains "$TEST_DIR/androidApp/AGENTS.md" "### Auto-invoke Skills" \
         "AGENTS.md should not be modified in dry run"
 }
 
 test_flag_scope_filters_correctly() {
     local output
-    output=$(run_sync --scope ui)
-    assert_contains "$output" "Processing: ui" "Should process ui scope" && \
-    assert_not_contains "$output" "Processing: api" "Should not process api scope"
+    output=$(run_sync --scope androidApp)
+    assert_contains "$output" "Processing: androidApp" "Should process androidApp scope" && \
+    assert_not_contains "$output" "Processing: shared" "Should not process shared scope"
 }
 
 # =============================================================================
@@ -290,18 +289,18 @@ test_flag_scope_filters_correctly() {
 test_metadata_extracts_scope() {
     local output
     output=$(run_sync --dry-run)
-    assert_contains "$output" "Processing: ui" "Should detect ui scope" && \
-    assert_contains "$output" "Processing: api" "Should detect api scope" && \
-    assert_contains "$output" "Processing: sdk" "Should detect sdk scope" && \
+    assert_contains "$output" "Processing: androidApp" "Should detect androidApp scope" && \
+    assert_contains "$output" "Processing: shared" "Should detect shared scope" && \
+    assert_contains "$output" "Processing: skills" "Should detect skills scope" && \
     assert_contains "$output" "Processing: root" "Should detect root scope"
 }
 
 test_metadata_extracts_auto_invoke() {
     local output
     output=$(run_sync --dry-run)
-    assert_contains "$output" "Testing UI components" "Should extract UI auto_invoke" && \
-    assert_contains "$output" "Testing API endpoints" "Should extract API auto_invoke" && \
-    assert_contains "$output" "Testing SDK checks" "Should extract SDK auto_invoke"
+    assert_contains "$output" "Testing androidApp components" "Should extract androidApp auto_invoke" && \
+    assert_contains "$output" "Testing shared domain" "Should extract shared auto_invoke" && \
+    assert_contains "$output" "Testing skills sync" "Should extract skills auto_invoke"
 }
 
 test_metadata_missing_reports_skills() {
@@ -326,34 +325,34 @@ test_metadata_skips_without_scope_in_processing() {
 
 test_generate_creates_table() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "### Auto-invoke Skills" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "### Auto-invoke Skills" \
         "Should create Auto-invoke section" && \
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "| Action | Skill |" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "| Action | Skill |" \
         "Should create table header"
 }
 
-test_generate_correct_skill_in_ui() {
+test_generate_correct_skill_in_androidapp() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "mock-ui-skill" \
-        "UI AGENTS should contain mock-ui-skill" && \
-    assert_file_not_contains "$TEST_DIR/ui/AGENTS.md" "mock-api-skill" \
-        "UI AGENTS should not contain mock-api-skill"
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "mock-androidapp-skill" \
+        "androidApp AGENTS should contain mock-androidapp-skill" && \
+    assert_file_not_contains "$TEST_DIR/androidApp/AGENTS.md" "mock-shared-skill" \
+        "androidApp AGENTS should not contain mock-shared-skill"
 }
 
-test_generate_correct_skill_in_api() {
+test_generate_correct_skill_in_shared() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/api/AGENTS.md" "mock-api-skill" \
-        "API AGENTS should contain mock-api-skill" && \
-    assert_file_not_contains "$TEST_DIR/api/AGENTS.md" "mock-ui-skill" \
-        "API AGENTS should not contain mock-ui-skill"
+    assert_file_contains "$TEST_DIR/shared/AGENTS.md" "mock-shared-skill" \
+        "shared AGENTS should contain mock-shared-skill" && \
+    assert_file_not_contains "$TEST_DIR/shared/AGENTS.md" "mock-androidapp-skill" \
+        "shared AGENTS should not contain mock-androidapp-skill"
 }
 
-test_generate_correct_skill_in_sdk() {
+test_generate_correct_skill_in_skills() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/prowler/AGENTS.md" "mock-sdk-skill" \
-        "SDK AGENTS should contain mock-sdk-skill" && \
-    assert_file_not_contains "$TEST_DIR/prowler/AGENTS.md" "mock-ui-skill" \
-        "SDK AGENTS should not contain mock-ui-skill"
+    assert_file_contains "$TEST_DIR/skills/AGENTS.md" "mock-skills-skill" \
+        "skills AGENTS should contain mock-skills-skill" && \
+    assert_file_not_contains "$TEST_DIR/skills/AGENTS.md" "mock-androidapp-skill" \
+        "skills AGENTS should not contain mock-androidapp-skill"
 }
 
 test_generate_correct_skill_in_root() {
@@ -366,21 +365,21 @@ test_generate_correct_skill_in_root() {
 
 test_generate_includes_action_text() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "Testing UI components" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "Testing androidApp components" \
         "Should include auto_invoke action text"
 }
 
 test_generate_splits_multi_action_auto_invoke_list() {
-    # Change UI skill to use list auto_invoke (two actions)
-    cat > "$TEST_DIR/skills/mock-ui-skill/SKILL.md" << 'EOF'
+    # Change androidApp skill to use list auto_invoke (two actions)
+    cat > "$TEST_DIR/skills/mock-androidapp-skill/SKILL.md" << 'EOF'
 ---
-name: mock-ui-skill
-description: Mock UI skill with multi-action auto_invoke list.
+name: mock-androidapp-skill
+description: Mock androidApp skill with multi-action auto_invoke list.
 license: Apache-2.0
 metadata:
   author: test
   version: "1.0"
-  scope: [ui]
+  scope: [androidApp]
   auto_invoke:
     - "Action B"
     - "Action A"
@@ -391,23 +390,23 @@ EOF
     run_sync > /dev/null
 
     # Both actions should produce rows
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "| Action A | \`mock-ui-skill\` |" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "| Action A | \`mock-androidapp-skill\` |" \
         "Should create row for Action A" && \
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "| Action B | \`mock-ui-skill\` |" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "| Action B | \`mock-androidapp-skill\` |" \
         "Should create row for Action B"
 }
 
 test_generate_orders_rows_by_action_then_skill() {
     # Two skills, intentionally out-of-order actions, same scope
-    cat > "$TEST_DIR/skills/mock-ui-skill/SKILL.md" << 'EOF'
+    cat > "$TEST_DIR/skills/mock-androidapp-skill/SKILL.md" << 'EOF'
 ---
-name: mock-ui-skill
-description: Mock UI skill.
+name: mock-androidapp-skill
+description: Mock androidApp skill.
 license: Apache-2.0
 metadata:
   author: test
   version: "1.0"
-  scope: [ui]
+  scope: [androidApp]
   auto_invoke:
     - "Z action"
     - "A action"
@@ -415,16 +414,16 @@ allowed-tools: Read
 ---
 EOF
 
-    mkdir -p "$TEST_DIR/skills/mock-ui-skill-2"
-    cat > "$TEST_DIR/skills/mock-ui-skill-2/SKILL.md" << 'EOF'
+    mkdir -p "$TEST_DIR/skills/mock-androidapp-skill-2"
+    cat > "$TEST_DIR/skills/mock-androidapp-skill-2/SKILL.md" << 'EOF'
 ---
-name: mock-ui-skill-2
-description: Second UI skill.
+name: mock-androidapp-skill-2
+description: Second androidApp skill.
 license: Apache-2.0
 metadata:
   author: test
   version: "1.0"
-  scope: [ui]
+  scope: [androidApp]
   auto_invoke: "A action"
 allowed-tools: Read
 ---
@@ -439,7 +438,7 @@ EOF
         in_table && /^---$/ { next }
         in_table && /^\|/ { print }
         in_table && !/^\|/ { exit }
-    ' "$TEST_DIR/ui/AGENTS.md")
+    ' "$TEST_DIR/androidApp/AGENTS.md")
 
     local first_a_index first_z_index
     first_a_index=$(echo "$table_segment" | awk '/\| A action \|/ { print NR; exit }')
@@ -455,19 +454,19 @@ EOF
 
 test_update_preserves_header() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "# UI AGENTS" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "# androidApp AGENTS" \
         "Should preserve original header"
 }
 
 test_update_preserves_skills_reference() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "Skills Reference" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "Skills Reference" \
         "Should preserve Skills Reference section"
 }
 
 test_update_preserves_content_after() {
     run_sync > /dev/null
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "## CRITICAL RULES" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "## CRITICAL RULES" \
         "Should preserve content after Auto-invoke section"
 }
 
@@ -475,16 +474,16 @@ test_update_replaces_existing_section() {
     # First run creates section
     run_sync > /dev/null
 
-    # Modify a skill's auto_invoke (portable: BSD/GNU sed)
-    # macOS/BSD sed needs -i '' (separate arg). GNU sed accepts it too.
-    sed -i '' 's/Testing UI components/Modified UI action/' "$TEST_DIR/skills/mock-ui-skill/SKILL.md"
+    # Modify a skill's auto_invoke (portable: -i.bak works on both BSD/macOS and GNU sed)
+    sed -i.bak 's/Testing androidApp components/Modified androidApp action/' "$TEST_DIR/skills/mock-androidapp-skill/SKILL.md" && \
+        rm -f "$TEST_DIR/skills/mock-androidapp-skill/SKILL.md.bak"
 
     # Second run should replace
     run_sync > /dev/null
 
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "Modified UI action" \
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "Modified androidApp action" \
         "Should update with new auto_invoke text" && \
-    assert_file_not_contains "$TEST_DIR/ui/AGENTS.md" "Testing UI components" \
+    assert_file_not_contains "$TEST_DIR/androidApp/AGENTS.md" "Testing androidApp components" \
         "Should remove old auto_invoke text"
 }
 
@@ -495,11 +494,11 @@ test_update_replaces_existing_section() {
 test_idempotent_multiple_runs() {
     run_sync > /dev/null
     local first_content
-    first_content=$(cat "$TEST_DIR/ui/AGENTS.md")
+    first_content=$(cat "$TEST_DIR/androidApp/AGENTS.md")
 
     run_sync > /dev/null
     local second_content
-    second_content=$(cat "$TEST_DIR/ui/AGENTS.md")
+    second_content=$(cat "$TEST_DIR/androidApp/AGENTS.md")
 
     assert_equals "$first_content" "$second_content" \
         "Multiple runs should produce identical output"
@@ -511,7 +510,7 @@ test_idempotent_no_duplicate_sections() {
     run_sync > /dev/null
 
     local count
-    count=$(grep -c "### Auto-invoke Skills" "$TEST_DIR/ui/AGENTS.md")
+    count=$(grep -c "### Auto-invoke Skills" "$TEST_DIR/androidApp/AGENTS.md")
     assert_equals "1" "$count" "Should have exactly one Auto-invoke section"
 }
 
@@ -521,15 +520,15 @@ test_idempotent_no_duplicate_sections() {
 
 test_multiscope_skill_appears_in_multiple() {
     # Create a skill with multiple scopes
-    cat > "$TEST_DIR/skills/mock-ui-skill/SKILL.md" << 'EOF'
+    cat > "$TEST_DIR/skills/mock-androidapp-skill/SKILL.md" << 'EOF'
 ---
-name: mock-ui-skill
+name: mock-androidapp-skill
 description: Mock skill with multiple scopes.
 license: Apache-2.0
 metadata:
   author: test
   version: "1.0"
-  scope: [ui, api]
+  scope: [androidApp, shared]
   auto_invoke: "Multi-scope action"
 allowed-tools: Read
 ---
@@ -537,10 +536,10 @@ EOF
 
     run_sync > /dev/null
 
-    assert_file_contains "$TEST_DIR/ui/AGENTS.md" "mock-ui-skill" \
-        "Multi-scope skill should appear in UI" && \
-    assert_file_contains "$TEST_DIR/api/AGENTS.md" "mock-ui-skill" \
-        "Multi-scope skill should appear in API"
+    assert_file_contains "$TEST_DIR/androidApp/AGENTS.md" "mock-androidapp-skill" \
+        "Multi-scope skill should appear in androidApp" && \
+    assert_file_contains "$TEST_DIR/shared/AGENTS.md" "mock-androidapp-skill" \
+        "Multi-scope skill should appear in shared"
 }
 
 # =============================================================================

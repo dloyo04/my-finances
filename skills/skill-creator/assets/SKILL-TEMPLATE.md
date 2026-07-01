@@ -3,7 +3,7 @@ name: {skill-name}
 description: "Trigger: {When the AI should load this skill}. {Brief description of what this skill does}."
 license: Apache-2.0
 metadata:
-  author: afv-clone
+  author: {your-name}
   version: "1.0"
   scope: [root]
   auto_invoke: "{Trigger sentence}"

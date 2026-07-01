@@ -193,12 +193,12 @@ function Update-Gitignore {
         $added = @()
         
         foreach ($entry in $entries) {
-            if ($entry -eq '# AI Assistant Directories' -or $content -notmatch [regex]::Escape($entry)) {
+            if ($content -notmatch [regex]::Escape($entry)) {
                 $added += $entry
             }
         }
         
-        if ($added.Count -gt 1) {
+        if ($added.Count -gt 0) {
             Add-Content $gitignorePath -Value "`n$([string]::Join("`n", $added))"
             Write-Host "  [OK] Updated .gitignore with AI assistant entries" -ForegroundColor Green
         } else {
