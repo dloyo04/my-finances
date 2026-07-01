@@ -1,0 +1,72 @@
+package com.myfinances.ledger.usecase
+
+import com.myfinances.ledger.domain.Account
+import com.myfinances.ledger.domain.LedgerEntry
+import com.myfinances.ledger.repository.AccountRepository
+import com.myfinances.ledger.repository.LedgerEntryRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.Clock
+
+/**
+ * In-memory fake of [AccountRepository] for use-case unit tests.
+ *
+ * A hand-written fake, not a mocking framework, per project test conventions.
+ */
+class FakeAccountRepository(
+    initialAccounts: List<Account> = emptyList(),
+) : AccountRepository {
+
+    private val accounts = linkedMapOf<String, Account>().apply {
+        initialAccounts.forEach { put(it.id, it) }
+    }
+
+    override suspend fun create(account: Account) {
+        accounts[account.id] = account
+    }
+
+    override suspend fun archive(id: String) {
+        val existing = accounts[id] ?: return
+        accounts[id] = existing.copy(archivedAt = Clock.System.now())
+    }
+
+    override suspend fun getActive(): List<Account> =
+        accounts.values.filter { it.archivedAt == null }
+
+    override suspend fun getAll(): List<Account> =
+        accounts.values.toList()
+
+    override suspend fun getById(id: String): Account? = accounts[id]
+}
+
+/**
+ * In-memory fake of [LedgerEntryRepository] for use-case unit tests.
+ */
+class FakeLedgerEntryRepository(
+    initialEntries: List<LedgerEntry> = emptyList(),
+) : LedgerEntryRepository {
+
+    private val entries = linkedMapOf<String, LedgerEntry>().apply {
+        initialEntries.forEach { put(it.id, it) }
+    }
+
+    override suspend fun saveEntry(entry: LedgerEntry) {
+        entries[entry.id] = entry
+    }
+
+    override suspend fun update(entry: LedgerEntry) {
+        entries[entry.id] = entry
+    }
+
+    override suspend fun softDelete(id: String) {
+        val existing = entries[id] ?: return
+        entries[id] = existing.copy(archivedAt = Clock.System.now())
+    }
+
+    override suspend fun getById(id: String): LedgerEntry? = entries[id]
+
+    override fun getByAccount(accountId: String): Flow<List<LedgerEntry>> =
+        flowOf(entries.values.filter { entry -> entry.postings.any { it.accountId == accountId } })
+
+    override fun getAll(): Flow<List<LedgerEntry>> = flowOf(entries.values.toList())
+}
