@@ -1,6 +1,7 @@
 package com.myfinances.ledger.usecase
 
 import com.myfinances.ledger.repository.AccountRepository
+import kotlinx.coroutines.flow.first
 
 /**
  * Archives (soft-deletes) an account, enforcing that at least one active account must
@@ -19,7 +20,7 @@ class ArchiveAccountUseCase(
     }
 
     suspend operator fun invoke(accountId: String): Result {
-        val active = accountRepository.getActive()
+        val active = accountRepository.getActive().first()
         val isTheLastActiveAccount = active.size <= 1 && active.any { it.id == accountId }
         if (isTheLastActiveAccount) {
             return Result.CannotArchiveLastActiveAccount

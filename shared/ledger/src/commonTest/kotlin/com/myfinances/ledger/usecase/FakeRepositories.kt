@@ -30,11 +30,11 @@ class FakeAccountRepository(
         accounts[id] = existing.copy(archivedAt = Clock.System.now())
     }
 
-    override suspend fun getActive(): List<Account> =
-        accounts.values.filter { it.archivedAt == null }
+    override fun getActive(): Flow<List<Account>> =
+        flowOf(accounts.values.filter { it.archivedAt == null })
 
-    override suspend fun getAll(): List<Account> =
-        accounts.values.toList()
+    override fun getAll(): Flow<List<Account>> =
+        flowOf(accounts.values.toList())
 
     override suspend fun getById(id: String): Account? = accounts[id]
 }
