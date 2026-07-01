@@ -1,0 +1,40 @@
+package com.myfinances.ledger.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Room data access object for [LedgerEntryEntity].
+ *
+ * [getByAccount] joins against [PostingEntity] because the account each entry affects
+ * is recorded on its postings, not on the entry itself (an entry can touch two accounts
+ * for a transfer).
+ */
+@Dao
+interface LedgerEntryDao {
+
+    @Insert
+    suspend fun insert(entry: LedgerEntryEntity)
+
+    @Update
+    suspend fun update(entry: LedgerEntryEntity)
+
+    @Query("SELECT * FROM ledger_entries WHERE id = :id")
+    suspend fun getById(id: String): LedgerEntryEntity?
+
+    @Query("SELECT * FROM ledger_entries ORDER BY occurredAt DESC")
+    fun getAll(): Flow<List<LedgerEntryEntity>>
+
+    @Query(
+        """
+        SELECT DISTINCT le.* FROM ledger_entries le
+        INNER JOIN postings p ON p.ledgerEntryId = le.id
+        WHERE p.accountId = :accountId
+        ORDER BY le.occurredAt DESC
+        """
+    )
+    fun getByAccount(accountId: String): Flow<List<LedgerEntryEntity>>
+}
