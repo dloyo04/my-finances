@@ -42,7 +42,7 @@ abstract class LedgerWriteDao {
     @Insert
     abstract suspend fun insertPostings(postings: List<PostingEntity>)
 
-    @Query("DELETE FROM postings WHERE ledgerEntryId = :ledgerEntryId")
+    @Query("DELETE FROM postings WHERE ledger_entry_id = :ledgerEntryId")
     abstract suspend fun deletePostingsForEntry(ledgerEntryId: String)
 
     @Transaction
