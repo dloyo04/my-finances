@@ -43,6 +43,14 @@ Load this skill when:
 | Cross-capability communication needed | Route through a use-case or port in the higher-level module that owns the concern |
 | Unsure which module owns a concept | Ask: "which capability verb owns this?" — the answer is the module name |
 
+## Execution Steps
+
+1. Identify the domain capability the new concept belongs to (e.g. "recurring" not "scheduler").
+2. Check the Module Map to confirm no existing module already owns it before creating a new one.
+3. Verify the dependency direction: the new module may only import modules below it in the stack.
+4. Place domain types in `commonMain/domain/`, adapters in `data/` or `db/`, Koin wiring in `di/`.
+5. Confirm UI code (`androidApp`) imports only the `:shared` aggregator, never a specific submodule.
+
 ## Module Map
 
 ```

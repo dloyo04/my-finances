@@ -25,7 +25,7 @@ Load this skill when:
 - Valid types: `feat`, `fix`, `test`, `refactor`, `chore`, `docs`, `perf`.
 - Scope is the Gradle module or domain area: `money`, `ledger`, `exchange`, `persistence`, `skills`, `build`.
 - Commit at WORK-UNIT granularity: one deliverable behavior per commit. Tests belong in the same commit as the code they verify — NEVER in a separate "add tests" commit.
-- The commit message describes the OUTCOME, not the file list. "add Account domain entity with R-ACC invariants" — not "add Account.kt and AccountTest.kt".
+- The commit message describes the OUTCOME, not the file list. "add Account domain entity with archive and currency invariants" — not "add Account.kt and AccountTest.kt".
 - NO `Co-Authored-By` lines. NO AI attribution of any kind.
 - Keep each commit self-contained: the repo must build and tests must pass after applying only that commit.
 
@@ -42,7 +42,7 @@ Before committing:
 
 | Weak | Work-unit |
 |------|-----------|
-| `add domain files` | `feat(ledger): add Account entity with archive invariant (R-ACC-01)` |
+| `add domain files` | `feat(ledger): add Account entity enforcing the archive invariant` |
 | `add tests` | Tests committed alongside the entity they verify |
 | `wip` | Not acceptable — commit only complete, passing units |
 | `fix stuff` | `fix(money): throw CurrencyMismatchException on cross-currency add` |
@@ -57,8 +57,16 @@ git diff --cached --stat
 git log --oneline -5
 
 # Commit with conventional message
-git commit -m "feat(ledger): add BalanceService with posting-sum formula (R2)"
+git commit -m "feat(ledger): add BalanceService deriving balance from posting sum"
 ```
+
+## Execution Steps
+
+1. Confirm the diff has a single clear purpose before staging; split if it mixes concerns.
+2. Stage production code and its tests together — never leave tests for a separate commit.
+3. Run `./gradlew :<module>:testDebugUnitTest` and confirm all tests pass on this commit alone.
+4. Write the subject line: `<type>(<scope>): <imperative outcome>` under 72 characters, no task IDs.
+5. Run `git commit -m "..."` with the exact command produced; verify with `git log --oneline -1`.
 
 ## Output Contract
 

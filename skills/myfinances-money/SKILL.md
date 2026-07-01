@@ -23,13 +23,13 @@ Load this skill when:
 
 ## Hard Rules
 
-- NEVER use `Double`, `Float`, or any binary floating-point type for a monetary amount — this is a correctness rule (R1), not a style preference.
+- NEVER use `Double`, `Float`, or any binary floating-point type for a monetary amount — this is a correctness rule, not a style preference.
 - ALL monetary values are `Money(amount: BigDecimal, currency: CurrencyCode)` from `:shared:money`. Use `BigDecimal` from `com.ionspin.kotlin:bignum` (already a transitive dependency via `:shared:money`).
 - `Money` arithmetic: `+` and `-` require matching `currency` and throw `CurrencyMismatchException` on mismatch. Cross-currency arithmetic is always an error — convert first, then add.
 - Exchange rates are FROZEN per transaction at the moment the entry is created. `ExchangeRateService.convert()` throws `NoRateAvailableException` when no quote exists on or before the requested date — it NEVER returns zero silently.
-- Historical rates are NEVER recalculated retroactively. Changing today's rate must not alter the consolidated figures of any past entry (R5).
+- Historical rates are NEVER recalculated retroactively. Changing today's rate must not alter the consolidated figures of any past entry.
 - Rounding happens ONLY at display time using `Money.roundToDisplay()` (half-even, 2dp). Persist the full-precision `BigDecimal`; never persist a rounded value as truth.
-- `BigDecimal.compareTo()` for numeric equality in tests — `toStringExpanded()` does not pad trailing zeros, so string comparison will produce false negatives (e.g. `5120` vs `5120.00000000`).
+- `BigDecimal.compareTo()` for numeric equality in tests — `toStringExpanded()` preserves stored scale instead of normalizing it, so two numerically equal values can render differently (e.g. `5120` vs `5120.00000000`), making string comparison unreliable.
 - `USDT` is a distinct currency from `USD` in `CurrencyDefinition.CATALOG`. Never treat them as interchangeable.
 
 ## Decision Gates
@@ -42,6 +42,14 @@ Load this skill when:
 | Need to display an amount | Call `money.toDisplayString()` or `money.roundToDisplay()` — never format `BigDecimal` directly |
 | Need to store a rate with a transaction | Freeze `rate` and `sourceId` on the `LedgerEntry` at creation time |
 
+## Execution Steps
+
+1. Replace any `Double`, `Float`, `Long`, or `Int` amount field with `Money(amount: BigDecimal, currency: CurrencyCode)`.
+2. For arithmetic, verify both operands share the same currency; if not, call `ExchangeRateService.convert()` first.
+3. For display, call `money.toDisplayString()` or `money.roundToDisplay()` — never format `BigDecimal` directly.
+4. For tests, use `BigDecimal.parseString("51.20")` and compare with `compareTo()`, never `==` or string equality.
+5. Confirm the rate is frozen at entry-creation time — no retroactive recalculation.
+
 ## Output Contract
 
 When reviewing: flag every `Double`/`Float` used for money and every silent fallback on missing rates.
@@ -52,4 +60,4 @@ When writing code: domain entities use `Money`; display code uses `toDisplayStri
 - **Money type**: `shared/money/src/commonMain/kotlin/com/myfinances/money/Money.kt`
 - **Currency catalog**: `shared/money/src/commonMain/kotlin/com/myfinances/money/CurrencyDefinition.kt`
 - **Exchange service design**: engram topic `sdd/finance-tracker-v1/spec-exchange-rates`
-- **Domain invariants R1, R5**: engram topic `sdd/finance-tracker-v1/design` §2
+- **Money domain invariants**: engram topic `sdd/finance-tracker-v1/design` §2

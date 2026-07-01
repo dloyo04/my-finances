@@ -51,13 +51,13 @@ data class Posting(
 ) {
     init {
         require(amount.compareTo(BigDecimal.ZERO) != 0) {
-            "Posting amount must be non-zero (CC-01)"
+            "Posting amount must not be zero"
         }
     }
 }
 ```
 
-Reference the domain rule code in the require message (e.g. `R-ACC-01`, `R-TXN-06`, `CC-01`).
+Write a plain-language reason in the `require` message that explains the domain invariant, not a code reference (e.g. `"Posting amount must not be zero"`, `"Account name must not be blank"`).
 
 ## Testing Rules
 

@@ -77,6 +77,14 @@ Good approach overall. I'd split the validation out of the UI wiring into its ow
 That narrows the reviewer's focus and makes rollback cleaner if the integration fails.
 ```
 
+## Execution Steps
+
+1. Identify the surface: source comment, commit message, PR/issue text, or review reply.
+2. Remove any task, requirement, or process identifier (T-xxx, PR-2b, R-ACC-01, slice N) — replace with a plain-language description of the rule or change.
+3. For inline comments: state WHY the code does what it does, not what it does; prefer self-documenting names over comments.
+4. For commit/PR/issue text: describe what changed and why in words; if a rule matters, explain the rule, do not cite its code.
+5. For review replies: lead with the actionable point, give the technical reason, propose the concrete next action.
+
 ## Output Contract
 
 When reviewing comments: flag task/process identifiers in source, comments that restate the code, commented-out code, em dashes in collaboration comments, and language mismatches with the thread.

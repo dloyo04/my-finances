@@ -24,7 +24,7 @@ Load this skill when:
 ## Hard Rules
 
 - **Inject dispatchers, never hardcode.** Pass a `CoroutineDispatcher` via constructor. NEVER call `withContext(Dispatchers.IO)` with a hardcoded dispatcher inside a class — it is untestable.
-- **KMP commonMain has NO `Dispatchers.IO`.** It is JVM/Android-only. In `commonMain` default an injected dispatcher to `Dispatchers.Default`, or provide the IO dispatcher via `expect`/`actual` / DI. The Android wiring supplies `Dispatchers.IO`.
+- **Inject `Dispatchers.IO` via DI, never hardcode it in `commonMain`.** `Dispatchers.IO` exists in `commonMain` since kotlinx-coroutines 1.7 (this project uses 1.9.0), but injecting it keeps the class testable. Default to `Dispatchers.Default` in `commonMain` constructors; the Android Koin module supplies `Dispatchers.IO` at runtime.
 - **One-shot = `suspend`, stream = `Flow`.** Repository reads that change over time expose `Flow`; single reads/writes expose `suspend`. Make them main-safe with `flowOn(dispatcher)` / `withContext(dispatcher)` inside the implementation.
 - **Never expose mutable streams.** Keep `MutableStateFlow`/`MutableSharedFlow` private; expose `StateFlow`/`Flow` via `.asStateFlow()`.
 - **ViewModels expose state, not suspend.** The View observes `StateFlow`/`SharedFlow`; the ViewModel launches work in `viewModelScope`. Never expose `suspend` from a ViewModel to the UI.
@@ -67,6 +67,14 @@ fun loads_active_accounts() = runTest {
     // ... advanceUntilIdle(); assert
 }
 ```
+
+## Execution Steps
+
+1. Inject `CoroutineDispatcher` via constructor with a default of `Dispatchers.Default` in `commonMain`; the Android DI module supplies `Dispatchers.IO`.
+2. Expose reactive data as `Flow`; expose one-shot reads/writes as `suspend` functions; apply `flowOn(dispatcher)` or `withContext(dispatcher)` inside the implementation.
+3. In the ViewModel, keep all state in `private val _state: MutableStateFlow<UiState>`; expose via `.asStateFlow()`.
+4. Collect flows in `androidApp` using `collectAsStateWithLifecycle()` or `repeatOnLifecycle(STARTED)` — never bare `lifecycleScope.launch`.
+5. In tests, inject `StandardTestDispatcher(testScheduler)` and call `advanceUntilIdle()` to drive virtual time.
 
 ## Output Contract
 

@@ -61,7 +61,7 @@ When a change is too big for one ≤400-line PR, split it into a chain. Two stra
 Rules for any chain:
 - Keep each PR reviewable in **≤60 minutes**; one deliverable work unit per PR; tests/docs travel with their unit.
 - Every child PR body states: start, end, prior dependency, follow-up, and out-of-scope.
-- Include a dependency line marking the current PR with `📍`, e.g. `PR-2a ✅ → 📍 PR-2b (this) → PR-2c`.
+- Include a dependency line marking the current PR with `📍`, e.g. `domain-layer ✅ → 📍 persistence-layer (this) → ui-layer`.
 - A polluted diff (showing a parent's commits) is a base bug — retarget or rebase until only this work unit appears.
 
 ## Decision Gates
@@ -74,6 +74,14 @@ Rules for any chain:
 | Next slice depends on this unmerged PR | Branch off the current PR branch; state the chain (with `📍`) in the body |
 | PR is ready but base is not yet merged | Mark PR as draft; undraft after the base merges |
 | User merges the base before the stacked branch | Rebase the stacked branch onto main, force-push, update PR base |
+
+## Execution Steps
+
+1. Confirm the slice has a single deliverable unit with its own passing tests before raising a PR.
+2. Write the PR title as a Conventional Commit subject line describing the outcome in plain language.
+3. Fill the PR body: What (bullet list), Why (one sentence), Verify (exact test command + expected output), Follow-ups.
+4. If the diff will exceed 400 lines, split into a chain or document `size:exception` with justification.
+5. Run `gh pr create` with the populated title and body; never run `gh pr merge`.
 
 ## Commands
 

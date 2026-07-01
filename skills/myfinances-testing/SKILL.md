@@ -82,6 +82,14 @@ class LedgerEntryTest {
 | Test is getting long | Split into focused tests per invariant or behavior |
 | Writing a use-case test that needs a port | Use a hand-written fake (a simple in-memory implementation), not a mocking framework |
 
+## Execution Steps
+
+1. Write the failing test first (RED): name it in plain language describing the behavior and scenario.
+2. Implement the smallest correct production code that makes it pass (GREEN) — no speculative logic.
+3. Refactor only when tests are green; re-run after each change to stay green.
+4. Keep all domain tests in `commonTest` using `kotlin.test` — no JUnit or Android test APIs.
+5. Run `./gradlew :<module>:testDebugUnitTest` before committing to confirm no regressions.
+
 ## Commands
 
 ```bash
@@ -107,4 +115,4 @@ When writing: return the test class with behavior-named functions and the corres
 
 - **LedgerEntry invariants**: `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/LedgerEntry.kt`
 - **Money invariants**: `shared/money/src/commonMain/kotlin/com/myfinances/money/Money.kt`
-- **Domain design invariants R1–R12**: engram topic `sdd/finance-tracker-v1/design` §2
+- **Domain design invariants**: engram topic `sdd/finance-tracker-v1/design` §2

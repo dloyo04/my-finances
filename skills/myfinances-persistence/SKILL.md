@@ -27,10 +27,10 @@ Load this skill when:
 - Create SEPARATE mapping types for Room: `AccountEntity`, `LedgerEntryEntity`, `PostingEntity`. Map to/from domain in the repository implementation.
 - Repository INTERFACES (ports) live in `commonMain/domain/`. Room-backed implementations live in `data/` or a platform-specific source set.
 - Transfers are persisted ATOMICALLY: `LedgerEntry` + both `Posting` rows in a single `@Transaction`. Never persist half a transfer.
-- Use SOFT DELETE (set `archivedAt`) for Accounts, Categories, IncomeSources, RecurringTemplates — never hard-delete a record that any `LedgerEntry` or `Posting` references (R7).
+- Use SOFT DELETE (set `archivedAt`) for Accounts, Categories, IncomeSources, RecurringTemplates — never hard-delete a record that any `LedgerEntry` or `Posting` references.
 - All dependency versions come from `gradle/libs.versions.toml` (version catalog). Never hardcode a version string in `build.gradle.kts`.
 - `AppDatabase` is declared in `commonMain` with `@ConstructedBy(AppDatabase.Companion::class)` and `RoomDatabaseConstructor`. Platform wiring uses `BundledSQLiteDriver`.
-- Remove `SchemaVersionEntity` bootstrap placeholder before wiring real `@Database` entities (planned in PR-2b).
+- Remove `SchemaVersionEntity` bootstrap placeholder before wiring the first real `@Database` entity.
 
 ## Decision Gates
 
@@ -40,7 +40,19 @@ Load this skill when:
 | Transfer (2 postings) needs saving | Wrap in `@Transaction` function in the DAO or repository |
 | Need to "delete" a referenced entity | Set `archivedAt = Clock.System.now()` — never `DELETE FROM` |
 | New Room dependency needed | Add to `gradle/libs.versions.toml` first, then reference `libs.*` in `build.gradle.kts` |
-| Balance caching strategy | Cache is acceptable if reproducible from postings (R2); the cache is NEVER the source of truth |
+| Balance caching strategy | Cache is acceptable if reproducible from postings; the cache is NEVER the source of truth |
+
+## Execution Steps
+
+1. Create a `*Entity` class in `data/` with Room annotations — never annotate the domain entity directly.
+2. Write mapper functions (`toDomain()` / `toEntity()`) in the same `data/` package to convert between layers.
+3. Implement the repository in `data/` against the port interface defined in `domain/`.
+4. Wrap multi-row writes (e.g. LedgerEntry + Postings) in a `@Transaction` DAO function.
+5. Add or update the Room schema migration in `AppDatabase` and verify with `./gradlew :<module>:testDebugUnitTest`.
+
+## BigDecimal Storage
+
+`com.ionspin.kotlin.bignum.decimal.BigDecimal` (the domain type) cannot be stored in a Room column directly. Persist it as a `String` using `toStringExpanded()` and restore it with `BigDecimal.parseString(...)` in the mapper. Never round or truncate — store the full-precision string.
 
 ## Mapping Pattern
 
@@ -71,6 +83,6 @@ When writing: return the `*Entity`, the mapper, and the repository implementatio
 
 - **AppDatabase (bootstrap)**: `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/db/AppDatabase.kt`
 - **Domain entities**: `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/`
-- **Domain design R7 (soft delete)**: engram topic `sdd/finance-tracker-v1/design` §2
-- **Apply progress (PR-0 Room wiring)**: engram topic `sdd/finance-tracker-v1/apply-progress`
+- **Domain design — soft delete rule**: engram topic `sdd/finance-tracker-v1/design` §2
+- **Apply progress — Room wiring**: engram topic `sdd/finance-tracker-v1/apply-progress`
 - **Version catalog**: `gradle/libs.versions.toml`
