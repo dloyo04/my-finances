@@ -23,6 +23,6 @@ interface AccountDao {
     @Query("SELECT * FROM accounts")
     suspend fun getAll(): List<AccountEntity>
 
-    @Query("SELECT * FROM accounts WHERE archivedAt IS NULL")
+    @Query("SELECT * FROM accounts WHERE archived_at IS NULL")
     suspend fun getActive(): List<AccountEntity>
 }

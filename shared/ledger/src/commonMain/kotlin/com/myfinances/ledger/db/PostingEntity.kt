@@ -1,5 +1,6 @@
 package com.myfinances.ledger.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -15,12 +16,12 @@ import androidx.room.PrimaryKey
  */
 @Entity(
     tableName = "postings",
-    indices = [Index("ledgerEntryId"), Index("accountId")],
+    indices = [Index("ledger_entry_id"), Index("account_id")],
 )
 data class PostingEntity(
     @PrimaryKey val id: String,
-    val ledgerEntryId: String,
-    val accountId: String,
+    @ColumnInfo(name = "ledger_entry_id") val ledgerEntryId: String,
+    @ColumnInfo(name = "account_id") val accountId: String,
     val amount: String,
-    val currencyCode: String,
+    @ColumnInfo(name = "currency_code") val currencyCode: String,
 )

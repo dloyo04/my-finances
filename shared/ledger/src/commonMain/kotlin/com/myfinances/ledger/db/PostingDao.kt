@@ -13,9 +13,9 @@ interface PostingDao {
     @Insert
     suspend fun insert(posting: PostingEntity)
 
-    @Query("SELECT * FROM postings WHERE ledgerEntryId = :ledgerEntryId")
+    @Query("SELECT * FROM postings WHERE ledger_entry_id = :ledgerEntryId")
     suspend fun getByEntry(ledgerEntryId: String): List<PostingEntity>
 
-    @Query("SELECT * FROM postings WHERE accountId = :accountId")
+    @Query("SELECT * FROM postings WHERE account_id = :accountId")
     suspend fun getByAccount(accountId: String): List<PostingEntity>
 }

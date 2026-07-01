@@ -25,15 +25,15 @@ interface LedgerEntryDao {
     @Query("SELECT * FROM ledger_entries WHERE id = :id")
     suspend fun getById(id: String): LedgerEntryEntity?
 
-    @Query("SELECT * FROM ledger_entries ORDER BY occurredAt DESC")
+    @Query("SELECT * FROM ledger_entries ORDER BY occurred_at DESC")
     fun getAll(): Flow<List<LedgerEntryEntity>>
 
     @Query(
         """
         SELECT DISTINCT le.* FROM ledger_entries le
-        INNER JOIN postings p ON p.ledgerEntryId = le.id
-        WHERE p.accountId = :accountId
-        ORDER BY le.occurredAt DESC
+        INNER JOIN postings p ON p.ledger_entry_id = le.id
+        WHERE p.account_id = :accountId
+        ORDER BY le.occurred_at DESC
         """
     )
     fun getByAccount(accountId: String): Flow<List<LedgerEntryEntity>>

@@ -17,12 +17,12 @@ import androidx.room.PrimaryKey
 data class AccountEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val accountType: String,
-    val currencyCode: String,
-    val openingBalanceAmount: String,
-    val openingBalanceCurrencyCode: String,
-    val openingDate: String,
-    val archivedAt: Long?,
+    @ColumnInfo(name = "account_type") val accountType: String,
+    @ColumnInfo(name = "currency_code") val currencyCode: String,
+    @ColumnInfo(name = "opening_balance_amount") val openingBalanceAmount: String,
+    @ColumnInfo(name = "opening_balance_currency_code") val openingBalanceCurrencyCode: String,
+    @ColumnInfo(name = "opening_date") val openingDate: String,
+    @ColumnInfo(name = "archived_at") val archivedAt: Long?,
     @ColumnInfo(name = "v2_bank_institution_id") val v2BankInstitutionId: String?,
     @ColumnInfo(name = "v2_bank_account_id") val v2BankAccountId: String?,
 )

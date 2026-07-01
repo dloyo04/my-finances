@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "dc1916ab6e23a0118bbae9f4aec10c0d",
+    "identityHash": "da9a8389ca2d560878df3ea7a161818f",
     "entities": [
       {
         "tableName": "accounts",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `accountType` TEXT NOT NULL, `currencyCode` TEXT NOT NULL, `openingBalanceAmount` TEXT NOT NULL, `openingBalanceCurrencyCode` TEXT NOT NULL, `openingDate` TEXT NOT NULL, `archivedAt` INTEGER, `v2_bank_institution_id` TEXT, `v2_bank_account_id` TEXT, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `account_type` TEXT NOT NULL, `currency_code` TEXT NOT NULL, `opening_balance_amount` TEXT NOT NULL, `opening_balance_currency_code` TEXT NOT NULL, `opening_date` TEXT NOT NULL, `archived_at` INTEGER, `v2_bank_institution_id` TEXT, `v2_bank_account_id` TEXT, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -22,37 +22,37 @@
           },
           {
             "fieldPath": "accountType",
-            "columnName": "accountType",
+            "columnName": "account_type",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "currencyCode",
-            "columnName": "currencyCode",
+            "columnName": "currency_code",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "openingBalanceAmount",
-            "columnName": "openingBalanceAmount",
+            "columnName": "opening_balance_amount",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "openingBalanceCurrencyCode",
-            "columnName": "openingBalanceCurrencyCode",
+            "columnName": "opening_balance_currency_code",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "openingDate",
-            "columnName": "openingDate",
+            "columnName": "opening_date",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "archivedAt",
-            "columnName": "archivedAt",
+            "columnName": "archived_at",
             "affinity": "INTEGER"
           },
           {
@@ -75,7 +75,7 @@
       },
       {
         "tableName": "ledger_entries",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `entryType` TEXT NOT NULL, `occurredAt` INTEGER NOT NULL, `recordedAt` INTEGER NOT NULL, `payee` TEXT, `note` TEXT, `categoryId` TEXT, `incomeSourceId` TEXT, `v2_external_id` TEXT, `reconciliation_status` TEXT NOT NULL, `source_of_entry` TEXT NOT NULL, `recurringOccurrenceId` TEXT, `archivedAt` INTEGER, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `entry_type` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, `recorded_at` INTEGER NOT NULL, `payee` TEXT, `note` TEXT, `category_id` TEXT, `income_source_id` TEXT, `v2_external_id` TEXT, `reconciliation_status` TEXT NOT NULL, `source_of_entry` TEXT NOT NULL, `recurring_occurrence_id` TEXT, `archived_at` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -85,19 +85,19 @@
           },
           {
             "fieldPath": "entryType",
-            "columnName": "entryType",
+            "columnName": "entry_type",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "occurredAt",
-            "columnName": "occurredAt",
+            "columnName": "occurred_at",
             "affinity": "INTEGER",
             "notNull": true
           },
           {
             "fieldPath": "recordedAt",
-            "columnName": "recordedAt",
+            "columnName": "recorded_at",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -113,12 +113,12 @@
           },
           {
             "fieldPath": "categoryId",
-            "columnName": "categoryId",
+            "columnName": "category_id",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "incomeSourceId",
-            "columnName": "incomeSourceId",
+            "columnName": "income_source_id",
             "affinity": "TEXT"
           },
           {
@@ -140,12 +140,12 @@
           },
           {
             "fieldPath": "recurringOccurrenceId",
-            "columnName": "recurringOccurrenceId",
+            "columnName": "recurring_occurrence_id",
             "affinity": "TEXT"
           },
           {
             "fieldPath": "archivedAt",
-            "columnName": "archivedAt",
+            "columnName": "archived_at",
             "affinity": "INTEGER"
           }
         ],
@@ -158,7 +158,7 @@
       },
       {
         "tableName": "postings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `ledgerEntryId` TEXT NOT NULL, `accountId` TEXT NOT NULL, `amount` TEXT NOT NULL, `currencyCode` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `ledger_entry_id` TEXT NOT NULL, `account_id` TEXT NOT NULL, `amount` TEXT NOT NULL, `currency_code` TEXT NOT NULL, PRIMARY KEY(`id`))",
         "fields": [
           {
             "fieldPath": "id",
@@ -168,13 +168,13 @@
           },
           {
             "fieldPath": "ledgerEntryId",
-            "columnName": "ledgerEntryId",
+            "columnName": "ledger_entry_id",
             "affinity": "TEXT",
             "notNull": true
           },
           {
             "fieldPath": "accountId",
-            "columnName": "accountId",
+            "columnName": "account_id",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -186,7 +186,7 @@
           },
           {
             "fieldPath": "currencyCode",
-            "columnName": "currencyCode",
+            "columnName": "currency_code",
             "affinity": "TEXT",
             "notNull": true
           }
@@ -199,29 +199,29 @@
         },
         "indices": [
           {
-            "name": "index_postings_ledgerEntryId",
+            "name": "index_postings_ledger_entry_id",
             "unique": false,
             "columnNames": [
-              "ledgerEntryId"
+              "ledger_entry_id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_postings_ledgerEntryId` ON `${TABLE_NAME}` (`ledgerEntryId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_postings_ledger_entry_id` ON `${TABLE_NAME}` (`ledger_entry_id`)"
           },
           {
-            "name": "index_postings_accountId",
+            "name": "index_postings_account_id",
             "unique": false,
             "columnNames": [
-              "accountId"
+              "account_id"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_postings_accountId` ON `${TABLE_NAME}` (`accountId`)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_postings_account_id` ON `${TABLE_NAME}` (`account_id`)"
           }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'dc1916ab6e23a0118bbae9f4aec10c0d')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'da9a8389ca2d560878df3ea7a161818f')"
     ]
   }
 }

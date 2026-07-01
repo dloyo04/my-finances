@@ -17,16 +17,16 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "ledger_entries")
 data class LedgerEntryEntity(
     @PrimaryKey val id: String,
-    val entryType: String,
-    val occurredAt: Long,
-    val recordedAt: Long,
+    @ColumnInfo(name = "entry_type") val entryType: String,
+    @ColumnInfo(name = "occurred_at") val occurredAt: Long,
+    @ColumnInfo(name = "recorded_at") val recordedAt: Long,
     val payee: String?,
     val note: String?,
-    val categoryId: String?,
-    val incomeSourceId: String?,
+    @ColumnInfo(name = "category_id") val categoryId: String?,
+    @ColumnInfo(name = "income_source_id") val incomeSourceId: String?,
     @ColumnInfo(name = "v2_external_id") val v2ExternalId: String?,
     @ColumnInfo(name = "reconciliation_status") val reconciliationStatus: String,
     @ColumnInfo(name = "source_of_entry") val sourceOfEntry: String,
-    val recurringOccurrenceId: String?,
-    val archivedAt: Long?,
+    @ColumnInfo(name = "recurring_occurrence_id") val recurringOccurrenceId: String?,
+    @ColumnInfo(name = "archived_at") val archivedAt: Long?,
 )
