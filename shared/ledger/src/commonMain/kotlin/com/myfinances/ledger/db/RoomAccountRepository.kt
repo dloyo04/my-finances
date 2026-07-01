@@ -2,6 +2,8 @@ package com.myfinances.ledger.db
 
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.repository.AccountRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Clock
 
 /**
@@ -24,11 +26,11 @@ class RoomAccountRepository(
         accountDao.update(existing.copy(archivedAt = Clock.System.now().toEpochMilliseconds()))
     }
 
-    override suspend fun getActive(): List<Account> =
-        accountDao.getActive().map { it.toDomain() }
+    override fun getActive(): Flow<List<Account>> =
+        accountDao.getActive().map { accounts -> accounts.map { it.toDomain() } }
 
-    override suspend fun getAll(): List<Account> =
-        accountDao.getAll().map { it.toDomain() }
+    override fun getAll(): Flow<List<Account>> =
+        accountDao.getAll().map { accounts -> accounts.map { it.toDomain() } }
 
     override suspend fun getById(id: String): Account? =
         accountDao.getById(id)?.toDomain()

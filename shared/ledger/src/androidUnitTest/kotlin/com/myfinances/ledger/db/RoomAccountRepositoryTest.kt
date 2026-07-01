@@ -9,6 +9,7 @@ import com.myfinances.ledger.domain.AccountType
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import org.junit.After
@@ -85,8 +86,8 @@ class RoomAccountRepositoryTest {
 
         repository.archive("acc-1")
 
-        val active = repository.getActive()
-        val all = repository.getAll()
+        val active = repository.getActive().first()
+        val all = repository.getAll().first()
         assertTrue(active.none { it.id == "acc-1" })
         assertEquals(1, all.size)
         assertEquals("acc-1", all.first().id)
@@ -99,8 +100,8 @@ class RoomAccountRepositoryTest {
         repository.create(stubAccount(id = "acc-2"))
         repository.archive("acc-2")
 
-        val active = repository.getActive()
-        val all = repository.getAll()
+        val active = repository.getActive().first()
+        val all = repository.getAll().first()
 
         assertEquals(listOf("acc-1"), active.map { it.id })
         assertEquals(setOf("acc-1", "acc-2"), all.map { it.id }.toSet())
