@@ -34,6 +34,11 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 sqlite-bundled = { module = "androidx.sqlite:sqlite-bundled", version.ref = "sqlite-bundled" }
+# Used only in Robolectric unit tests: the bundled native SQLite driver ships one native
+# library per platform and Gradle resolves the Android variant for androidUnitTest, which
+# has no host (Windows/Linux/macOS) binary. The framework driver runs against Robolectric's
+# shadowed android.database.sqlite APIs instead, so it needs no native library at all.
+sqlite-framework = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite-bundled" }
 
 # Koin
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }

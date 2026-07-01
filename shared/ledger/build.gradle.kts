@@ -41,6 +41,7 @@ kotlin {
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.robolectric)
             implementation(libs.androidx.test.core)
+            implementation(libs.sqlite.framework)
         }
     }
 }

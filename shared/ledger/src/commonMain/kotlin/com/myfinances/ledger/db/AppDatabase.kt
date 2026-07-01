@@ -8,14 +8,23 @@ import androidx.room.RoomDatabaseConstructor
 /**
  * Main Room database for the ledger module.
  *
- * version = 1: initial schema. Schema migrations should be additive (v2-readiness columns
- * are included as nullable from the start per the design's R-V2-04 requirement).
- *
- * entities is empty in PR-0 — actual entities are added in PR-2 (T-024).
+ * version = 1: initial schema. Schema migrations should be additive going forward
+ * (v2-readiness columns are included as nullable from the start on each entity).
  */
-@Database(entities = [SchemaVersionEntity::class], version = 1)
+@Database(
+    entities = [
+        AccountEntity::class,
+        LedgerEntryEntity::class,
+        PostingEntity::class,
+    ],
+    version = 1,
+)
 @ConstructedBy(AppDatabaseConstructor::class)
-abstract class AppDatabase : RoomDatabase()
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun accountDao(): AccountDao
+    abstract fun ledgerEntryDao(): LedgerEntryDao
+    abstract fun postingDao(): PostingDao
+}
 
 /**
  * Generated companion for [AppDatabase]. Room uses this to create the database
