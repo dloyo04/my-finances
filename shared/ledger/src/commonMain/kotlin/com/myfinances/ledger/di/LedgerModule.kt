@@ -1,18 +1,26 @@
 package com.myfinances.ledger.di
 
-import com.myfinances.ledger.repository.LedgerRepository
-import com.myfinances.ledger.repository.StubLedgerRepository
+import com.myfinances.ledger.db.AppDatabase
+import com.myfinances.ledger.db.RoomAccountRepository
+import com.myfinances.ledger.db.RoomLedgerEntryRepository
+import com.myfinances.ledger.repository.AccountRepository
+import com.myfinances.ledger.repository.LedgerEntryRepository
 import org.koin.dsl.module
 
 /**
  * Koin module for the ledger capability.
  *
- * In PR-0 this wires a [StubLedgerRepository] so the DI graph can be validated
- * before the real Room entities are implemented in PR-2 (T-024..T-026).
- *
- * The AppDatabase singleton is provided by the platform-specific factory
- * (see androidMain AppDatabaseFactory) and injected by the Android-level module.
+ * Wires the Room-backed repository adapters against the [AppDatabase] singleton, which
+ * is provided by the platform-specific factory (see androidMain `ledgerAndroidModule`).
  */
 val ledgerModule = module {
-    single<LedgerRepository> { StubLedgerRepository() }
+    single<AccountRepository> { RoomAccountRepository(get<AppDatabase>().accountDao()) }
+    single<LedgerEntryRepository> {
+        val database = get<AppDatabase>()
+        RoomLedgerEntryRepository(
+            ledgerEntryDao = database.ledgerEntryDao(),
+            postingDao = database.postingDao(),
+            ledgerWriteDao = database.ledgerWriteDao(),
+        )
+    }
 }

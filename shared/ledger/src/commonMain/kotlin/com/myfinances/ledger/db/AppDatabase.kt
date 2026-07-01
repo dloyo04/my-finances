@@ -24,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
     abstract fun ledgerEntryDao(): LedgerEntryDao
     abstract fun postingDao(): PostingDao
+    abstract fun ledgerWriteDao(): LedgerWriteDao
 }
 
 /**

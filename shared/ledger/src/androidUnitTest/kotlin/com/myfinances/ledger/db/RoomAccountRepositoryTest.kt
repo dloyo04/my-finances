@@ -1,0 +1,109 @@
+package com.myfinances.ledger.db
+
+import androidx.room.Room
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.test.core.app.ApplicationProvider
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.myfinances.ledger.domain.Account
+import com.myfinances.ledger.domain.AccountType
+import com.myfinances.money.CurrencyCode
+import com.myfinances.money.Money
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Integration tests for [RoomAccountRepository] against an in-memory Room database.
+ *
+ * Covers both the domain/entity mapping and the create -> get -> archive lifecycle.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class RoomAccountRepositoryTest {
+
+    private lateinit var database: AppDatabase
+    private lateinit var repository: RoomAccountRepository
+
+    @Before
+    fun setUp() {
+        database = Room.inMemoryDatabaseBuilder(
+            context = ApplicationProvider.getApplicationContext(),
+            klass = AppDatabase::class.java,
+        )
+            .setDriver(AndroidSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Unconfined)
+            .build()
+        repository = RoomAccountRepository(database.accountDao())
+    }
+
+    @After
+    fun tearDown() {
+        if (::database.isInitialized && database.isOpen) {
+            database.close()
+        }
+    }
+
+    private fun stubAccount(id: String = "acc-1") = Account(
+        id = id,
+        name = "Wallet",
+        accountType = AccountType.CASH,
+        currency = CurrencyCode("USD"),
+        openingBalance = Money(BigDecimal.parseString("100.00"), CurrencyCode("USD")),
+        openingDate = LocalDate(2026, 1, 1),
+    )
+
+    @Test
+    fun `create then getById returns the same account`() = runTest {
+        repository.create(stubAccount())
+
+        val loaded = repository.getById("acc-1")
+
+        assertEquals("Wallet", loaded?.name)
+        assertEquals(AccountType.CASH, loaded?.accountType)
+        assertEquals(CurrencyCode("USD"), loaded?.currency)
+        assertTrue(loaded!!.openingBalance.amount.compareTo(BigDecimal.parseString("100.00")) == 0)
+        assertNull(loaded.archivedAt)
+    }
+
+    @Test
+    fun `getById returns null when no account with that id exists`() = runTest {
+        assertNull(repository.getById("missing"))
+    }
+
+    @Test
+    fun `archive removes the account from getActive but keeps it in getAll`() = runTest {
+        repository.create(stubAccount())
+
+        repository.archive("acc-1")
+
+        val active = repository.getActive().first()
+        val all = repository.getAll().first()
+        assertTrue(active.none { it.id == "acc-1" })
+        assertEquals(1, all.size)
+        assertEquals("acc-1", all.first().id)
+        assertTrue(all.first().archivedAt != null)
+    }
+
+    @Test
+    fun `getActive and getAll reflect multiple accounts correctly`() = runTest {
+        repository.create(stubAccount(id = "acc-1"))
+        repository.create(stubAccount(id = "acc-2"))
+        repository.archive("acc-2")
+
+        val active = repository.getActive().first()
+        val all = repository.getAll().first()
+
+        assertEquals(listOf("acc-1"), active.map { it.id })
+        assertEquals(setOf("acc-1", "acc-2"), all.map { it.id }.toSet())
+    }
+}
