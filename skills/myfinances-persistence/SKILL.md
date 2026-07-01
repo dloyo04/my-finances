@@ -28,6 +28,7 @@ Load this skill when:
 - Repository INTERFACES (ports) live in `commonMain/domain/`. Room-backed implementations live in `data/` or a platform-specific source set.
 - Transfers are persisted ATOMICALLY: `LedgerEntry` + both `Posting` rows in a single `@Transaction`. Never persist half a transfer.
 - Use SOFT DELETE (set `archivedAt`) for Accounts, Categories, IncomeSources, RecurringTemplates — never hard-delete a record that any `LedgerEntry` or `Posting` references.
+- Column names are `snake_case`. Apply `@ColumnInfo(name = "…")` on every property whose name is not already all-lowercase (single lowercase words like `id`, `name`, `amount` need no annotation). Keep raw-SQL column references in `@Query`/`@Index` in `snake_case` too. This matches the CSV export column contract and decouples column names from Kotlin property renames.
 - All dependency versions come from `gradle/libs.versions.toml` (version catalog). Never hardcode a version string in `build.gradle.kts`.
 - `AppDatabase` is declared in `commonMain` with `@ConstructedBy(AppDatabase.Companion::class)` and `RoomDatabaseConstructor`. Platform wiring uses `BundledSQLiteDriver`.
 - Remove `SchemaVersionEntity` bootstrap placeholder before wiring the first real `@Database` entity.
@@ -39,6 +40,8 @@ Load this skill when:
 | Domain entity needs persistence | Create a `*Entity` mapping type with Room annotations; map to/from domain in the repo |
 | Transfer (2 postings) needs saving | Wrap in `@Transaction` function in the DAO or repository |
 | Need to "delete" a referenced entity | Set `archivedAt = Clock.System.now()` — never `DELETE FROM` |
+| Naming a Room column | `snake_case` via `@ColumnInfo(name = "…")` unless the property is already a single lowercase word |
+| Read that the UI observes (lists that change) | Expose `Flow<List<…>>`, not a one-shot `suspend` list; use `.first()` where a snapshot is needed |
 | New Room dependency needed | Add to `gradle/libs.versions.toml` first, then reference `libs.*` in `build.gradle.kts` |
 | Balance caching strategy | Cache is acceptable if reproducible from postings; the cache is NEVER the source of truth |
 
@@ -65,8 +68,8 @@ data class Account(val id: String, val name: String, val currency: CurrencyCode,
 data class AccountEntity(
     @PrimaryKey val id: String,
     val name: String,
-    val currencyCode: String,
-    val archivedAt: Long?,
+    @ColumnInfo(name = "currency_code") val currencyCode: String,
+    @ColumnInfo(name = "archived_at") val archivedAt: Long?,
 )
 
 // data/AccountMapper.kt

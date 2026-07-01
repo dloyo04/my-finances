@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -107,7 +108,7 @@ class AccountDaoTest {
         dao.insert(stubAccount(id = "acc-1"))
         dao.insert(stubAccount(id = "acc-2", archivedAt = 1_000L))
 
-        val all = dao.getAll()
+        val all = dao.getAll().first()
 
         assertEquals(2, all.size)
     }
@@ -117,7 +118,7 @@ class AccountDaoTest {
         dao.insert(stubAccount(id = "acc-1"))
         dao.insert(stubAccount(id = "acc-2", archivedAt = 1_000L))
 
-        val active = dao.getActive()
+        val active = dao.getActive().first()
 
         assertEquals(1, active.size)
         assertEquals("acc-1", active.first().id)
