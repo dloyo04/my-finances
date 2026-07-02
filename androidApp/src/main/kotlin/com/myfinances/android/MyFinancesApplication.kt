@@ -5,6 +5,8 @@ import com.myfinances.categorization.di.categorizationAndroidModule
 import com.myfinances.categorization.di.categorizationModule
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
+import com.myfinances.sources.di.sourcesAndroidModule
+import com.myfinances.sources.di.sourcesModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -27,6 +29,8 @@ class MyFinancesApplication : Application() {
                 ledgerModule,
                 categorizationAndroidModule,
                 categorizationModule,
+                sourcesAndroidModule,
+                sourcesModule,
             )
         }
     }
