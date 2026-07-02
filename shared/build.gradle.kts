@@ -18,6 +18,7 @@ kotlin {
             implementation(libs.koin.core)
             api(project(":shared:money"))
             api(project(":shared:ledger"))
+            api(project(":shared:categorization"))
         }
 
         commonTest.dependencies {
