@@ -1,6 +1,8 @@
 package com.myfinances.android
 
 import android.app.Application
+import com.myfinances.categorization.di.categorizationAndroidModule
+import com.myfinances.categorization.di.categorizationModule
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
 import org.koin.android.ext.koin.androidContext
@@ -11,8 +13,7 @@ import org.koin.core.logger.Level
 /**
  * Application entry point. Initializes Koin for dependency injection.
  *
- * In PR-0 this wires the ledger module (DB + stub repository). Additional
- * capability modules are added as they are implemented in subsequent PRs.
+ * Wires each capability module (DI + platform bindings) as it is implemented.
  */
 class MyFinancesApplication : Application() {
 
@@ -24,6 +25,8 @@ class MyFinancesApplication : Application() {
             modules(
                 ledgerAndroidModule,
                 ledgerModule,
+                categorizationAndroidModule,
+                categorizationModule,
             )
         }
     }
