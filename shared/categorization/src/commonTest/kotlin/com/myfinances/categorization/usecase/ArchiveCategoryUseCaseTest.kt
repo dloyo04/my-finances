@@ -2,9 +2,9 @@ package com.myfinances.categorization.usecase
 
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -17,9 +17,20 @@ class ArchiveCategoryUseCaseTest {
         )
         val useCase = ArchiveCategoryUseCase(repository)
 
-        useCase("cat-food")
+        val result = useCase("cat-food")
 
+        assertEquals(ArchiveCategoryUseCase.Result.Archived, result)
         assertNotNull(repository.getById("cat-food")?.archivedAt)
+    }
+
+    @Test
+    fun `archiving a nonexistent category returns CategoryNotFound`() = runTest {
+        val repository = FakeCategoryRepository()
+        val useCase = ArchiveCategoryUseCase(repository)
+
+        val result = useCase("missing")
+
+        assertEquals(ArchiveCategoryUseCase.Result.CategoryNotFound, result)
     }
 
     @Test

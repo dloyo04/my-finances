@@ -20,6 +20,10 @@ class RoomCategoryRepository(
         categoryDao.insert(category.toEntity())
     }
 
+    override suspend fun createAll(categories: List<Category>) {
+        categoryDao.insertAll(categories.map { it.toEntity() })
+    }
+
     override suspend fun update(category: Category) {
         categoryDao.update(category.toEntity())
     }

@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class CreateCategoryUseCaseTest {
 
@@ -56,5 +57,33 @@ class CreateCategoryUseCaseTest {
         val result = useCase(id = "cat-x", name = "X", parentId = "missing", kind = CategoryKind.EXPENSE)
 
         assertEquals(CreateCategoryUseCase.Result.ParentNotFound, result)
+    }
+
+    @Test
+    fun `creating a blank name returns BlankName without throwing`() = runTest {
+        val (useCase, repository) = useCase()
+
+        val result = useCase(id = "cat-x", name = "   ", parentId = null, kind = CategoryKind.EXPENSE)
+
+        assertEquals(CreateCategoryUseCase.Result.BlankName, result)
+        assertTrue(repository.getAll().first().isEmpty())
+    }
+
+    @Test
+    fun `creating under an archived parent is rejected`() = runTest {
+        val (useCase, _) = useCase(
+            listOf(
+                Category(
+                    id = "cat-food",
+                    name = "Food",
+                    kind = CategoryKind.EXPENSE,
+                    archivedAt = kotlinx.datetime.Instant.DISTANT_PAST,
+                ),
+            ),
+        )
+
+        val result = useCase(id = "cat-food-x", name = "Groceries", parentId = "cat-food", kind = CategoryKind.EXPENSE)
+
+        assertEquals(CreateCategoryUseCase.Result.ArchivedParent, result)
     }
 }

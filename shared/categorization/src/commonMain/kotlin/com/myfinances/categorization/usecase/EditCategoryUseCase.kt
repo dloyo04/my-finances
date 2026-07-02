@@ -32,6 +32,12 @@ class EditCategoryUseCase(
 
         /** The move would make the category its own ancestor. */
         data object CyclicParent : Result()
+
+        /** The proposed name is blank (empty or whitespace only). */
+        data object BlankName : Result()
+
+        /** The proposed parent exists but is archived, so it cannot take the category. */
+        data object ArchivedParent : Result()
     }
 
     suspend operator fun invoke(
@@ -51,10 +57,13 @@ class EditCategoryUseCase(
                 parentId = parentId,
             )
         } else {
+            // reparenting: validate the destination against the NEW name too, so a
+            // simultaneous rename+reparent cannot slip a colliding name past the check
             categoryTreeService.validateMove(
                 existing = existing,
                 categoryId = categoryId,
                 newParentId = parentId,
+                name = name,
             )
         }
 
@@ -67,6 +76,8 @@ class EditCategoryUseCase(
             CategoryTreeResult.MaxDepthExceeded -> Result.MaxDepthExceeded
             CategoryTreeResult.ParentNotFound -> Result.ParentNotFound
             CategoryTreeResult.CyclicParent -> Result.CyclicParent
+            CategoryTreeResult.BlankName -> Result.BlankName
+            CategoryTreeResult.ArchivedParent -> Result.ArchivedParent
         }
     }
 }

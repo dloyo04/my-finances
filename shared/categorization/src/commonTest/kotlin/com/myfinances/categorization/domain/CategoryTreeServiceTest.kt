@@ -273,4 +273,103 @@ class CategoryTreeServiceTest {
 
         assertEquals(CategoryTreeResult.Valid, result)
     }
+
+    // --- blank name -------------------------------------------------------
+
+    @Test
+    fun `creating a blank name is rejected`() {
+        val result = service.validateCreate(existing = emptyList(), name = "   ", parentId = null)
+
+        assertEquals(CategoryTreeResult.BlankName, result)
+    }
+
+    @Test
+    fun `moving with a blank new name is rejected`() {
+        val existing = listOf(category(id = "cat-food", name = "Food"))
+
+        val result = service.validateMove(
+            existing = existing,
+            categoryId = "cat-food",
+            newParentId = null,
+            name = "  ",
+        )
+
+        assertEquals(CategoryTreeResult.BlankName, result)
+    }
+
+    // --- archived parent --------------------------------------------------
+
+    @Test
+    fun `creating under an archived parent is rejected`() {
+        val existing = listOf(
+            category(id = "cat-food", name = "Food", archivedAt = kotlinx.datetime.Instant.DISTANT_PAST),
+        )
+
+        val result = service.validateCreate(existing, name = "Groceries", parentId = "cat-food")
+
+        assertEquals(CategoryTreeResult.ArchivedParent, result)
+    }
+
+    @Test
+    fun `moving under an archived parent is rejected`() {
+        val existing = listOf(
+            category(id = "cat-food", name = "Food", archivedAt = kotlinx.datetime.Instant.DISTANT_PAST),
+            category(id = "cat-transport", name = "Transportation"),
+        )
+
+        val result = service.validateMove(existing, categoryId = "cat-transport", newParentId = "cat-food")
+
+        assertEquals(CategoryTreeResult.ArchivedParent, result)
+    }
+
+    // --- move: sibling-name at destination --------------------------------
+
+    @Test
+    fun `moving into a parent whose active child already has the name is rejected`() {
+        val existing = listOf(
+            category(id = "cat-food", name = "Food"),
+            category(id = "cat-food-other", name = "Other", parentId = "cat-food"),
+            category(id = "cat-transport", name = "Transportation"),
+            category(id = "cat-transport-other", name = "Other", parentId = "cat-transport"),
+        )
+
+        // moving "Other" out of Transportation into Food, which already has an active "Other"
+        val result = service.validateMove(existing, categoryId = "cat-transport-other", newParentId = "cat-food")
+
+        assertEquals(CategoryTreeResult.DuplicateSiblingName, result)
+    }
+
+    @Test
+    fun `moving into a parent whose only same-name child is archived is valid`() {
+        val existing = listOf(
+            category(id = "cat-food", name = "Food"),
+            category(id = "cat-food-other", name = "Other", parentId = "cat-food", archivedAt = kotlinx.datetime.Instant.DISTANT_PAST),
+            category(id = "cat-transport", name = "Transportation"),
+            category(id = "cat-transport-other", name = "Other", parentId = "cat-transport"),
+        )
+
+        val result = service.validateMove(existing, categoryId = "cat-transport-other", newParentId = "cat-food")
+
+        assertEquals(CategoryTreeResult.Valid, result)
+    }
+
+    @Test
+    fun `renaming while moving validates the new name against the destination siblings`() {
+        val existing = listOf(
+            category(id = "cat-food", name = "Food"),
+            category(id = "cat-food-groceries", name = "Groceries", parentId = "cat-food"),
+            category(id = "cat-transport", name = "Transportation"),
+            category(id = "cat-transport-fuel", name = "Fuel", parentId = "cat-transport"),
+        )
+
+        // move "Fuel" under "Food" AND rename it to "Groceries" — collides with Food's child
+        val result = service.validateMove(
+            existing = existing,
+            categoryId = "cat-transport-fuel",
+            newParentId = "cat-food",
+            name = "Groceries",
+        )
+
+        assertEquals(CategoryTreeResult.DuplicateSiblingName, result)
+    }
 }

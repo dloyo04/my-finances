@@ -28,6 +28,12 @@ class CreateCategoryUseCase(
 
         /** The referenced parent does not exist. */
         data object ParentNotFound : Result()
+
+        /** The proposed name is blank (empty or whitespace only). */
+        data object BlankName : Result()
+
+        /** The referenced parent exists but is archived, so it cannot take new children. */
+        data object ArchivedParent : Result()
     }
 
     suspend operator fun invoke(
@@ -47,7 +53,10 @@ class CreateCategoryUseCase(
             CategoryTreeResult.DuplicateSiblingName -> Result.DuplicateSiblingName
             CategoryTreeResult.MaxDepthExceeded -> Result.MaxDepthExceeded
             CategoryTreeResult.ParentNotFound -> Result.ParentNotFound
-            CategoryTreeResult.CyclicParent -> Result.ParentNotFound
+            CategoryTreeResult.BlankName -> Result.BlankName
+            CategoryTreeResult.ArchivedParent -> Result.ArchivedParent
+            // validateCreate only reports cycles on a move; a create can never produce one
+            CategoryTreeResult.CyclicParent -> error("validateCreate never returns CyclicParent")
         }
     }
 }

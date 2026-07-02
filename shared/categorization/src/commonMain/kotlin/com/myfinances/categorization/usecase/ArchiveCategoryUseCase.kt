@@ -12,7 +12,18 @@ import com.myfinances.categorization.repository.CategoryRepository
 class ArchiveCategoryUseCase(
     private val categoryRepository: CategoryRepository,
 ) {
-    suspend operator fun invoke(categoryId: String) {
+
+    sealed class Result {
+        /** The category was archived. */
+        data object Archived : Result()
+
+        /** No category exists with the given id. */
+        data object CategoryNotFound : Result()
+    }
+
+    suspend operator fun invoke(categoryId: String): Result {
+        categoryRepository.getById(categoryId) ?: return Result.CategoryNotFound
         categoryRepository.archive(categoryId)
+        return Result.Archived
     }
 }

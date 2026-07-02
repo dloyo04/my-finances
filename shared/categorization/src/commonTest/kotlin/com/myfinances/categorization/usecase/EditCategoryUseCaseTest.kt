@@ -79,4 +79,33 @@ class EditCategoryUseCaseTest {
 
         assertEquals(EditCategoryUseCase.Result.CategoryNotFound, result)
     }
+
+    @Test
+    fun `renaming to a blank name is rejected and does not change the category`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(Category(id = "cat-food", name = "Food", kind = CategoryKind.EXPENSE)),
+        )
+
+        val result = useCase(categoryId = "cat-food", name = "  ", parentId = null)
+
+        assertEquals(EditCategoryUseCase.Result.BlankName, result)
+        assertEquals("Food", repository.getById("cat-food")?.name)
+    }
+
+    @Test
+    fun `renaming while reparenting into a colliding destination name is rejected`() = runTest {
+        val (useCase, _) = useCase(
+            listOf(
+                Category(id = "cat-food", name = "Food", kind = CategoryKind.EXPENSE),
+                Category(id = "cat-food-groceries", name = "Groceries", parentId = "cat-food", kind = CategoryKind.EXPENSE),
+                Category(id = "cat-transport", name = "Transportation", kind = CategoryKind.EXPENSE),
+                Category(id = "cat-transport-fuel", name = "Fuel", parentId = "cat-transport", kind = CategoryKind.EXPENSE),
+            ),
+        )
+
+        // move "Fuel" under "Food" and rename it "Groceries" — collides with Food's child
+        val result = useCase(categoryId = "cat-transport-fuel", name = "Groceries", parentId = "cat-food")
+
+        assertEquals(EditCategoryUseCase.Result.DuplicateSiblingName, result)
+    }
 }

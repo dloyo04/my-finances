@@ -18,6 +18,10 @@ interface CategoryDao {
     @Insert
     suspend fun insert(category: CategoryEntity)
 
+    /** Room runs a multi-row insert inside a single transaction, so seeding is atomic. */
+    @Insert
+    suspend fun insertAll(categories: List<CategoryEntity>)
+
     @Update
     suspend fun update(category: CategoryEntity)
 
@@ -29,7 +33,4 @@ interface CategoryDao {
 
     @Query("SELECT * FROM categories WHERE archived_at IS NULL")
     fun getActive(): Flow<List<CategoryEntity>>
-
-    @Query("SELECT * FROM categories WHERE parent_id = :parentId")
-    fun getChildren(parentId: String): Flow<List<CategoryEntity>>
 }

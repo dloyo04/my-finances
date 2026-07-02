@@ -23,6 +23,10 @@ class FakeCategoryRepository(
         categories[category.id] = category
     }
 
+    override suspend fun createAll(categories: List<Category>) {
+        categories.forEach { this.categories[it.id] = it }
+    }
+
     override suspend fun update(category: Category) {
         categories[category.id] = category
     }

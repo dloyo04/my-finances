@@ -14,6 +14,9 @@ interface CategoryRepository {
     /** Persists a new category. */
     suspend fun create(category: Category)
 
+    /** Persists multiple categories atomically — all rows are inserted or none are. */
+    suspend fun createAll(categories: List<Category>)
+
     /** Persists changes to an existing category (rename, reparent, reorder, restyle). */
     suspend fun update(category: Category)
 

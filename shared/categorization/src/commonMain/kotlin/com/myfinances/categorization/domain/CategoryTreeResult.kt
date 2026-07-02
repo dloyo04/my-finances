@@ -18,4 +18,10 @@ sealed class CategoryTreeResult {
 
     /** Reparenting would make the category its own ancestor. */
     data object CyclicParent : CategoryTreeResult()
+
+    /** The proposed name is blank (empty or whitespace only). */
+    data object BlankName : CategoryTreeResult()
+
+    /** The referenced parent exists but is archived, so it cannot take new children. */
+    data object ArchivedParent : CategoryTreeResult()
 }
