@@ -11,6 +11,7 @@ import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
 import com.myfinances.recurring.di.recurringAndroidModule
 import com.myfinances.recurring.di.recurringModule
+import com.myfinances.reporting.di.reportingModule
 import com.myfinances.sources.di.sourcesAndroidModule
 import com.myfinances.sources.di.sourcesModule
 import org.koin.android.ext.koin.androidContext
@@ -42,6 +43,7 @@ class MyFinancesApplication : Application() {
                 exchangeModule,
                 recurringAndroidModule,
                 recurringModule,
+                reportingModule,
             )
         }
 
