@@ -7,6 +7,8 @@ import com.myfinances.exchange.di.exchangeAndroidModule
 import com.myfinances.exchange.di.exchangeModule
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
+import com.myfinances.recurring.di.recurringAndroidModule
+import com.myfinances.recurring.di.recurringModule
 import com.myfinances.sources.di.sourcesAndroidModule
 import com.myfinances.sources.di.sourcesModule
 import org.koin.android.ext.koin.androidContext
@@ -35,6 +37,8 @@ class MyFinancesApplication : Application() {
                 sourcesModule,
                 exchangeAndroidModule,
                 exchangeModule,
+                recurringAndroidModule,
+                recurringModule,
             )
         }
     }

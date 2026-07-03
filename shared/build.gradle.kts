@@ -21,6 +21,7 @@ kotlin {
             api(project(":shared:categorization"))
             api(project(":shared:sources"))
             api(project(":shared:exchange"))
+            api(project(":shared:recurring"))
         }
 
         commonTest.dependencies {
