@@ -5,6 +5,8 @@ import com.myfinances.categorization.di.categorizationAndroidModule
 import com.myfinances.categorization.di.categorizationModule
 import com.myfinances.exchange.di.exchangeAndroidModule
 import com.myfinances.exchange.di.exchangeModule
+import com.myfinances.exchange.sync.ConnectivityRestoredSyncTrigger
+import com.myfinances.exchange.usecase.ScheduleExchangeRateSyncUseCase
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
 import com.myfinances.recurring.di.recurringAndroidModule
@@ -13,6 +15,7 @@ import com.myfinances.sources.di.sourcesAndroidModule
 import com.myfinances.sources.di.sourcesModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
 
@@ -41,5 +44,11 @@ class MyFinancesApplication : Application() {
                 recurringModule,
             )
         }
+
+        // Schedule the periodic exchange-rate sync and start the connectivity-restored
+        // trigger — best-effort background sync, never blocks app startup.
+        val koin = GlobalContext.get()
+        koin.get<ScheduleExchangeRateSyncUseCase>().invoke()
+        koin.get<ConnectivityRestoredSyncTrigger>().start()
     }
 }
