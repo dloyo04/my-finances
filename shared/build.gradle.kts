@@ -20,6 +20,7 @@ kotlin {
             api(project(":shared:ledger"))
             api(project(":shared:categorization"))
             api(project(":shared:sources"))
+            api(project(":shared:exchange"))
         }
 
         commonTest.dependencies {
