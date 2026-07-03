@@ -3,6 +3,7 @@ package com.myfinances.reporting.domain
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
+import com.myfinances.exchange.domain.ExchangeRateQuote
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -14,17 +15,26 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProfitAndLossServiceTest {
 
     private val usd = CurrencyCode("USD")
+    private val ves = CurrencyCode("VES")
     private val from = LocalDate(2026, 1, 1)
     private val to = LocalDate(2026, 1, 31)
 
-    private fun entry(id: String, type: EntryType, amount: String, occurredAt: LocalDate, categoryId: String? = null) = LedgerEntry(
+    private fun entry(
+        id: String,
+        type: EntryType,
+        amount: String,
+        occurredAt: LocalDate,
+        categoryId: String? = null,
+        currency: CurrencyCode = usd,
+    ) = LedgerEntry(
         id = id,
         entryType = type,
-        postings = listOf(Posting(id = "$id-p", ledgerEntryId = id, accountId = "acc-1", amount = BigDecimal.parseString(amount), currency = usd)),
+        postings = listOf(Posting(id = "$id-p", ledgerEntryId = id, accountId = "acc-1", amount = BigDecimal.parseString(amount), currency = currency)),
         occurredAt = Instant.parse("${occurredAt}T00:00:00Z"),
         recordedAt = Instant.parse("2026-01-01T00:00:00Z"),
         categoryId = categoryId,
@@ -35,7 +45,7 @@ class ProfitAndLossServiceTest {
 
     @Test
     fun `summarize computes income, expenses, and net`() {
-        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
         val entries = listOf(
             entry("e1", EntryType.INCOME, "1000", LocalDate(2026, 1, 5)),
             entry("e2", EntryType.EXPENSE, "-400", LocalDate(2026, 1, 10)),
@@ -50,7 +60,7 @@ class ProfitAndLossServiceTest {
 
     @Test
     fun `summarize rolls up expense amounts from child to parent category`() {
-        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
         val categories = listOf(
             category("food", "Food"),
             category("food-groceries", "Groceries", parentId = "food"),
@@ -74,7 +84,7 @@ class ProfitAndLossServiceTest {
 
     @Test
     fun `summarize separates income categories from expense categories`() {
-        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
         val categories = listOf(
             category("salary", "Salary", kind = CategoryKind.INCOME),
             category("food", "Food", kind = CategoryKind.EXPENSE),
@@ -94,7 +104,7 @@ class ProfitAndLossServiceTest {
 
     @Test
     fun `compare computes net change and percent between two periods`() {
-        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
         val current = service.summarize(
             listOf(entry("e1", EntryType.INCOME, "1100", LocalDate(2026, 2, 5))),
             emptyList(),
@@ -118,7 +128,7 @@ class ProfitAndLossServiceTest {
 
     @Test
     fun `compare returns null percent when previous net is zero`() {
-        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
         val current = service.summarize(listOf(entry("e1", EntryType.INCOME, "100", LocalDate(2026, 1, 5))), emptyList(), from, to, usd)
         val previous = service.summarize(emptyList(), emptyList(), from, to, usd)
 
@@ -129,7 +139,7 @@ class ProfitAndLossServiceTest {
 
     @Test
     fun `previousMonthRange returns the immediately preceding calendar month`() {
-        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
 
         val (start, end) = service.previousMonthRange(LocalDate(2026, 3, 15))
 
@@ -139,7 +149,7 @@ class ProfitAndLossServiceTest {
 
     @Test
     fun `previousYearRange shifts both bounds back one year`() {
-        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
 
         val (start, end) = service.previousYearRange(LocalDate(2026, 1, 1), LocalDate(2026, 1, 31))
 
@@ -150,10 +160,48 @@ class ProfitAndLossServiceTest {
     @Test
     fun `getProfitAndLoss delegates to repositories`() = runTest {
         val ledgerEntryRepository = FakeLedgerEntryRepository(listOf(entry("e1", EntryType.INCOME, "500", LocalDate(2026, 1, 5))))
-        val service = ProfitAndLossService(ledgerEntryRepository, FakeCategoryRepository())
+        val service = ProfitAndLossService(ledgerEntryRepository, FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
 
-        val report = service.getProfitAndLoss(from, to, usd)
+        val report = service.getProfitAndLoss(from, to, usd, sourceId = "paralelo")
 
         assertEquals(Money(BigDecimal.parseString("500"), usd), report.totalIncome)
+    }
+
+    @Test
+    fun `summarize converts entries in another currency into the reporting currency`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
+        val quotes = listOf(
+            ExchangeRateQuote(
+                id = "q1",
+                sourceId = "paralelo",
+                baseCurrency = usd,
+                quoteCurrency = ves,
+                rate = BigDecimal.parseString("50"),
+                effectiveDate = LocalDate(2026, 1, 1),
+            ),
+        )
+        val entries = listOf(
+            entry("e1", EntryType.INCOME, "1000", LocalDate(2026, 1, 5)),
+            entry("e2", EntryType.INCOME, "50000", LocalDate(2026, 1, 6), currency = ves), // -> 1000 USD
+        )
+
+        val report = service.summarize(entries, emptyList(), from, to, usd, quotes, sourceId = "paralelo")
+
+        assertEquals(Money(BigDecimal.parseString("2000"), usd), report.totalIncome)
+        assertTrue(report.skippedEntryIds.isEmpty())
+    }
+
+    @Test
+    fun `summarize excludes entries with no available rate and records their id`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository(), FakeExchangeRateQuoteRepository())
+        val entries = listOf(
+            entry("e1", EntryType.INCOME, "1000", LocalDate(2026, 1, 5)),
+            entry("e2", EntryType.INCOME, "50000", LocalDate(2026, 1, 6), currency = ves), // no quote supplied
+        )
+
+        val report = service.summarize(entries, emptyList(), from, to, usd, quotes = emptyList(), sourceId = "paralelo")
+
+        assertEquals(Money(BigDecimal.parseString("1000"), usd), report.totalIncome)
+        assertEquals(listOf("e2"), report.skippedEntryIds)
     }
 }

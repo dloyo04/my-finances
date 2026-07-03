@@ -18,6 +18,7 @@ kotlin {
             api(project(":shared:ledger"))
             api(project(":shared:categorization"))
             api(project(":shared:sources"))
+            api(project(":shared:exchange"))
             api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)

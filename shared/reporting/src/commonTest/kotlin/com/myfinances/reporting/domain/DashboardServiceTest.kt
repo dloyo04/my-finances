@@ -1,6 +1,7 @@
 package com.myfinances.reporting.domain
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.myfinances.exchange.domain.ExchangeRateQuote
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.AccountType
 import com.myfinances.ledger.domain.EntryType
@@ -13,10 +14,12 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class DashboardServiceTest {
 
     private val usd = CurrencyCode("USD")
+    private val ves = CurrencyCode("VES")
     private val from = LocalDate(2026, 1, 1)
     private val to = LocalDate(2026, 1, 31)
 
@@ -36,10 +39,11 @@ class DashboardServiceTest {
         amount: String,
         occurredAt: LocalDate,
         categoryId: String? = null,
+        currency: CurrencyCode = usd,
     ) = LedgerEntry(
         id = id,
         entryType = type,
-        postings = listOf(Posting(id = "$id-p", ledgerEntryId = id, accountId = accountId, amount = BigDecimal.parseString(amount), currency = usd)),
+        postings = listOf(Posting(id = "$id-p", ledgerEntryId = id, accountId = accountId, amount = BigDecimal.parseString(amount), currency = currency)),
         occurredAt = occurredAt.let { Instant.parse("${it}T00:00:00Z") },
         recordedAt = Instant.parse("2026-01-01T00:00:00Z"),
         categoryId = categoryId,
@@ -47,7 +51,7 @@ class DashboardServiceTest {
 
     @Test
     fun `summarize computes income, expenses, and net savings for the period`() {
-        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository(), FakeExchangeRateQuoteRepository())
         val account = account("acc-1", "Checking", "0")
         val entries = listOf(
             entry("e1", EntryType.INCOME, "acc-1", "1000", LocalDate(2026, 1, 5)),
@@ -64,7 +68,7 @@ class DashboardServiceTest {
 
     @Test
     fun `summarize computes per-account and total balance`() {
-        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository(), FakeExchangeRateQuoteRepository())
         val checking = account("acc-1", "Checking", "500")
         val savings = account("acc-2", "Savings", "1000")
         val entries = listOf(
@@ -81,7 +85,7 @@ class DashboardServiceTest {
 
     @Test
     fun `summarize excludes non-liquid accounts from cash flow`() {
-        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository(), FakeExchangeRateQuoteRepository())
         val liquid = account("acc-1", "Checking", "0")
         val reserved = account("acc-2", "Reserved", "0", type = AccountType.CREDIT_CARD_RESERVED)
         val entries = listOf(
@@ -96,7 +100,7 @@ class DashboardServiceTest {
 
     @Test
     fun `summarize excludes archived entries`() {
-        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository(), FakeExchangeRateQuoteRepository())
         val account = account("acc-1", "Checking", "0")
         val entries = listOf(
             entry("e1", EntryType.INCOME, "acc-1", "100", LocalDate(2026, 1, 5)).copy(archivedAt = Instant.parse("2026-01-06T00:00:00Z")),
@@ -114,10 +118,51 @@ class DashboardServiceTest {
         val ledgerEntryRepository = FakeLedgerEntryRepository(
             listOf(entry("e1", EntryType.INCOME, "acc-1", "500", LocalDate(2026, 1, 5))),
         )
-        val service = DashboardService(accountRepository, ledgerEntryRepository)
+        val service = DashboardService(accountRepository, ledgerEntryRepository, FakeExchangeRateQuoteRepository())
 
-        val summary = service.getDashboardSummary(from, to, usd)
+        val summary = service.getDashboardSummary(from, to, usd, sourceId = "paralelo")
 
         assertEquals(Money(BigDecimal.parseString("500"), usd), summary.totalIncome)
+    }
+
+    @Test
+    fun `summarize converts entries in another currency into the reporting currency`() {
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository(), FakeExchangeRateQuoteRepository())
+        val quotes = listOf(
+            ExchangeRateQuote(
+                id = "q1",
+                sourceId = "paralelo",
+                baseCurrency = usd,
+                quoteCurrency = ves,
+                rate = BigDecimal.parseString("50"),
+                effectiveDate = LocalDate(2026, 1, 1),
+            ),
+        )
+        val account = account("acc-1", "Checking", "0")
+        val entries = listOf(
+            entry("e1", EntryType.INCOME, "acc-1", "100", LocalDate(2026, 1, 5)), // USD, unchanged
+            entry("e2", EntryType.INCOME, "acc-1", "5000", LocalDate(2026, 1, 6), currency = ves), // VES -> USD/50
+        )
+
+        val summary = service.summarize(listOf(account), entries, from, to, usd, quotes, sourceId = "paralelo")
+
+        // 100 USD + (5000 VES / 50) = 100 + 100 = 200 USD, blended into a single total.
+        assertEquals(Money(BigDecimal.parseString("200"), usd), summary.totalIncome)
+        assertTrue(summary.skippedEntryIds.isEmpty())
+    }
+
+    @Test
+    fun `summarize excludes entries with no available rate and records their id`() {
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository(), FakeExchangeRateQuoteRepository())
+        val account = account("acc-1", "Checking", "0")
+        val entries = listOf(
+            entry("e1", EntryType.INCOME, "acc-1", "100", LocalDate(2026, 1, 5)),
+            entry("e2", EntryType.INCOME, "acc-1", "5000", LocalDate(2026, 1, 6), currency = ves), // no quote supplied
+        )
+
+        val summary = service.summarize(listOf(account), entries, from, to, usd, quotes = emptyList(), sourceId = "paralelo")
+
+        assertEquals(Money(BigDecimal.parseString("100"), usd), summary.totalIncome)
+        assertEquals(listOf("e2"), summary.skippedEntryIds)
     }
 }

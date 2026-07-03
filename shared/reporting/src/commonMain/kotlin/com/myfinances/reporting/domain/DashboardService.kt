@@ -1,5 +1,9 @@
 package com.myfinances.reporting.domain
 
+import com.myfinances.exchange.domain.ExchangeRateQuote
+import com.myfinances.exchange.domain.ExchangeRateService
+import com.myfinances.exchange.domain.NoRateAvailableException
+import com.myfinances.exchange.repository.ExchangeRateQuoteRepository
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.BalanceService
 import com.myfinances.ledger.domain.LedgerEntry
@@ -15,35 +19,45 @@ import kotlinx.datetime.toLocalDateTime
 
 /**
  * Reporting is purely derived / read-only: it never writes to `:shared:ledger`'s
- * repositories and owns no database of its own. [accountRepository] and [ledgerEntryRepository]
- * are read-only ports supplied via constructor; [summarize] is the pure, I/O-free aggregation
- * step, unit-testable directly without a database (mirrors `ExchangeRateService`'s pattern).
+ * repositories and owns no database of its own. [accountRepository], [ledgerEntryRepository],
+ * and [exchangeRateQuoteRepository] are read-only ports supplied via constructor; [summarize]
+ * is the pure, I/O-free aggregation step, unit-testable directly without a database (mirrors
+ * `ExchangeRateService`'s pattern).
  */
 class DashboardService(
     private val accountRepository: AccountRepository,
     private val ledgerEntryRepository: LedgerEntryRepository,
+    private val exchangeRateQuoteRepository: ExchangeRateQuoteRepository,
     private val balanceService: BalanceService = BalanceService(),
+    private val exchangeRateService: ExchangeRateService = ExchangeRateService(),
 ) {
 
     /**
      * Builds the full dashboard snapshot for [from]..[to], in [reportingCurrency].
      *
-     * Income/expense/cashflow totals only include entries whose single economic posting is
-     * denominated in [reportingCurrency] — no cross-currency conversion happens here.
+     * Entries/balances in a different currency are converted using rates from [sourceId].
      */
     suspend fun getDashboardSummary(
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        sourceId: String,
     ): DashboardSummary {
         val accounts = accountRepository.getAll().first()
         val entries = ledgerEntryRepository.getAll().first()
-        return summarize(accounts, entries, from, to, reportingCurrency)
+        val quotes = exchangeRateQuoteRepository.getAllQuotes().first()
+        return summarize(accounts, entries, from, to, reportingCurrency, quotes, sourceId)
     }
 
     /**
-     * Pure aggregation: given already-fetched [accounts] and [entries], derives the dashboard
-     * snapshot for [from]..[to]. No I/O — safe to unit test with in-memory fixtures.
+     * Pure aggregation: given already-fetched [accounts], [entries], and [quotes], derives the
+     * dashboard snapshot for [from]..[to]. No I/O — safe to unit test with in-memory fixtures.
+     *
+     * Entries/balances denominated in another currency are converted into [reportingCurrency]
+     * via [ExchangeRateService.convert] (using [sourceId] and each item's own date). When no
+     * quote is available for a given pair/date, that entry or account balance is excluded from
+     * the affected total and its id is recorded in [DashboardSummary.skippedEntryIds] /
+     * [DashboardSummary.skippedAccountIds] — never silently zeroed, never crashes the report.
      */
     fun summarize(
         accounts: List<Account>,
@@ -51,6 +65,8 @@ class DashboardService(
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        quotes: List<ExchangeRateQuote> = emptyList(),
+        sourceId: String = "",
     ): DashboardSummary {
         val liveAccounts = accounts.filter { it.archivedAt == null }
         val postingsWithFlag = entries.flatMap { entry ->
@@ -65,39 +81,71 @@ class DashboardService(
             )
         }
 
-        val totalBalance = accountBalances
-            .filter { it.balance.currency == reportingCurrency }
-            .fold(Money.zero(reportingCurrency)) { acc, ab -> acc + ab.balance }
+        val skippedAccountIds = mutableListOf<String>()
+        val totalBalance = accountBalances.fold(Money.zero(reportingCurrency)) { acc, ab ->
+            val converted = convertOrTrack(ab.balance, reportingCurrency, quotes, sourceId, to) { skippedAccountIds += ab.accountId }
+            if (converted != null) acc + converted else acc
+        }
 
         val periodEconomicEntries = entries.filter { entry ->
             entry.archivedAt == null &&
                 entry.isEconomicEvent &&
-                entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to } &&
-                entry.postings.single().currency == reportingCurrency
+                entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to }
         }
+
+        val skippedEntryIds = mutableListOf<String>()
 
         val totalIncome = periodEconomicEntries
             .filter { it.entryType == com.myfinances.ledger.domain.EntryType.INCOME }
-            .fold(Money.zero(reportingCurrency)) { acc, entry -> acc + Money(entry.postings.single().amount, reportingCurrency) }
+            .fold(Money.zero(reportingCurrency)) { acc, entry ->
+                val posting = entry.postings.single()
+                val converted = convertOrTrack(
+                    Money(posting.amount, posting.currency),
+                    reportingCurrency,
+                    quotes,
+                    sourceId,
+                    entry.occurredAt.toLocalDateTime(TimeZone.UTC).date,
+                ) { skippedEntryIds += entry.id }
+                if (converted != null) acc + converted else acc
+            }
 
         val totalExpenses = periodEconomicEntries
             .filter { it.entryType == com.myfinances.ledger.domain.EntryType.EXPENSE }
-            .fold(Money.zero(reportingCurrency)) { acc, entry -> acc + Money(entry.postings.single().amount.abs(), reportingCurrency) }
+            .fold(Money.zero(reportingCurrency)) { acc, entry ->
+                val posting = entry.postings.single()
+                val converted = convertOrTrack(
+                    Money(posting.amount.abs(), posting.currency),
+                    reportingCurrency,
+                    quotes,
+                    sourceId,
+                    entry.occurredAt.toLocalDateTime(TimeZone.UTC).date,
+                ) { skippedEntryIds += entry.id }
+                if (converted != null) acc + converted else acc
+            }
 
         val netSavings = totalIncome - totalExpenses
 
         // Cash flow: net change across every posting (economic or not) touching a liquid
-        // account, in [reportingCurrency], within the period — i.e. actual money movement,
-        // not just income/expense classification.
+        // account, converted into [reportingCurrency], within the period — i.e. actual money
+        // movement, not just income/expense classification.
         val liquidAccountIds = liveAccounts.filter { it.isLiquid }.map { it.id }.toSet()
         val cashFlow = entries
             .filter { entry ->
                 entry.archivedAt == null &&
                     entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to }
             }
-            .flatMap { it.postings }
-            .filter { it.accountId in liquidAccountIds && it.currency == reportingCurrency }
-            .fold(Money.zero(reportingCurrency)) { acc, posting -> acc + Money(posting.amount, reportingCurrency) }
+            .flatMap { entry -> entry.postings.map { entry to it } }
+            .filter { (_, posting) -> posting.accountId in liquidAccountIds }
+            .fold(Money.zero(reportingCurrency)) { acc, (entry, posting) ->
+                val converted = convertOrTrack(
+                    Money(posting.amount, posting.currency),
+                    reportingCurrency,
+                    quotes,
+                    sourceId,
+                    entry.occurredAt.toLocalDateTime(TimeZone.UTC).date,
+                ) { skippedEntryIds += entry.id }
+                if (converted != null) acc + converted else acc
+            }
 
         return DashboardSummary(
             from = from,
@@ -109,6 +157,31 @@ class DashboardService(
             accountBalances = accountBalances,
             totalBalance = totalBalance,
             cashFlow = cashFlow,
+            skippedEntryIds = skippedEntryIds.distinct(),
+            skippedAccountIds = skippedAccountIds.distinct(),
         )
+    }
+
+    /**
+     * Returns [money] converted to [targetCurrency] on [onDate], or `null` (invoking
+     * [onMissingRate]) if [money] is already in [targetCurrency] but no quote exists to convert
+     * it. Pure — no logging side effects; [onMissingRate] only mutates a caller-owned tracking
+     * list.
+     */
+    private fun convertOrTrack(
+        money: Money,
+        targetCurrency: CurrencyCode,
+        quotes: List<ExchangeRateQuote>,
+        sourceId: String,
+        onDate: LocalDate,
+        onMissingRate: () -> Unit,
+    ): Money? {
+        if (money.currency == targetCurrency) return money
+        return try {
+            exchangeRateService.convert(quotes, money, targetCurrency, sourceId, onDate)
+        } catch (e: NoRateAvailableException) {
+            onMissingRate()
+            null
+        }
     }
 }

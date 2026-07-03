@@ -6,6 +6,10 @@ import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.categorization.repository.CategoryRepository
+import com.myfinances.exchange.domain.ExchangeRateQuote
+import com.myfinances.exchange.domain.ExchangeRateService
+import com.myfinances.exchange.domain.NoRateAvailableException
+import com.myfinances.exchange.repository.ExchangeRateQuoteRepository
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.repository.LedgerEntryRepository
@@ -28,6 +32,8 @@ import kotlinx.datetime.toLocalDateTime
 class ProfitAndLossService(
     private val ledgerEntryRepository: LedgerEntryRepository,
     private val categoryRepository: CategoryRepository,
+    private val exchangeRateQuoteRepository: ExchangeRateQuoteRepository,
+    private val exchangeRateService: ExchangeRateService = ExchangeRateService(),
 ) {
 
     private companion object {
@@ -35,39 +41,73 @@ class ProfitAndLossService(
         val HUNDRED: BigDecimal = BigDecimal.fromInt(100)
     }
 
-    /** Builds the P&L for [from]..[to], in [reportingCurrency]. */
+    /** Builds the P&L for [from]..[to], in [reportingCurrency], converting via [sourceId]. */
     suspend fun getProfitAndLoss(
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        sourceId: String,
     ): ProfitAndLossReport {
         val entries = ledgerEntryRepository.getAll().first()
         val categories = categoryRepository.getAll().first()
-        return summarize(entries, categories, from, to, reportingCurrency)
+        val quotes = exchangeRateQuoteRepository.getAllQuotes().first()
+        return summarize(entries, categories, from, to, reportingCurrency, quotes, sourceId)
     }
 
-    /** Pure aggregation — no I/O, unit-testable directly. */
+    /**
+     * Pure aggregation — no I/O, unit-testable directly.
+     *
+     * Entries denominated in another currency are converted into [reportingCurrency] via
+     * [ExchangeRateService.convert] using [sourceId]; an entry whose rate is unavailable is
+     * excluded from every total (including its category breakdown) and its id recorded in
+     * [ProfitAndLossReport.skippedEntryIds] instead of silently zeroed or crashing the report.
+     */
     fun summarize(
         entries: List<LedgerEntry>,
         categories: List<Category>,
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        quotes: List<ExchangeRateQuote> = emptyList(),
+        sourceId: String = "",
     ): ProfitAndLossReport {
         val periodEntries = entries.filter { entry ->
             entry.archivedAt == null &&
                 entry.isEconomicEvent &&
-                entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to } &&
-                entry.postings.single().currency == reportingCurrency
+                entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to }
         }
 
-        val incomeEntries = periodEntries.filter { it.entryType == EntryType.INCOME }
-        val expenseEntries = periodEntries.filter { it.entryType == EntryType.EXPENSE }
+        val skippedEntryIds = mutableListOf<String>()
+
+        fun convertedAmountOf(entry: LedgerEntry): Money? {
+            val posting = entry.postings.single()
+            val money = Money(posting.amount, posting.currency)
+            if (money.currency == reportingCurrency) return money
+            return try {
+                exchangeRateService.convert(
+                    quotes,
+                    money,
+                    reportingCurrency,
+                    sourceId,
+                    entry.occurredAt.toLocalDateTime(TimeZone.UTC).date,
+                )
+            } catch (e: NoRateAvailableException) {
+                skippedEntryIds += entry.id
+                null
+            }
+        }
+
+        val convertedEntries = periodEntries.mapNotNull { entry ->
+            convertedAmountOf(entry)?.let { entry to it }
+        }
+
+        val incomeEntries = convertedEntries.filter { (entry, _) -> entry.entryType == EntryType.INCOME }
+        val expenseEntries = convertedEntries.filter { (entry, _) -> entry.entryType == EntryType.EXPENSE }
 
         val totalIncome = incomeEntries
-            .fold(Money.zero(reportingCurrency)) { acc, entry -> acc + Money(entry.postings.single().amount, reportingCurrency) }
+            .fold(Money.zero(reportingCurrency)) { acc, (_, money) -> acc + money }
         val totalExpenses = expenseEntries
-            .fold(Money.zero(reportingCurrency)) { acc, entry -> acc + Money(entry.postings.single().amount.abs(), reportingCurrency) }
+            .fold(Money.zero(reportingCurrency)) { acc, (_, money) -> acc + Money(money.amount.abs(), reportingCurrency) }
 
         val incomeByCategory = buildCategoryBreakdown(
             incomeEntries,
@@ -90,6 +130,7 @@ class ProfitAndLossService(
             net = totalIncome - totalExpenses,
             incomeByCategory = incomeByCategory,
             expensesByCategory = expensesByCategory,
+            skippedEntryIds = skippedEntryIds.distinct(),
         )
     }
 
@@ -141,13 +182,13 @@ class ProfitAndLossService(
     }
 
     private fun buildCategoryBreakdown(
-        entries: List<LedgerEntry>,
+        entries: List<Pair<LedgerEntry, Money>>,
         categories: List<Category>,
         reportingCurrency: CurrencyCode,
         useAbsoluteValue: Boolean,
     ): List<CategoryBreakdownEntry> {
         val directAmounts = entries
-            .mapNotNull { entry -> entry.categoryId?.let { it to entry.postings.single().amount } }
+            .mapNotNull { (entry, money) -> entry.categoryId?.let { it to money.amount } }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, amounts) ->
                 val sum = amounts.fold(BigDecimal.ZERO) { acc, amount -> acc.add(amount) }

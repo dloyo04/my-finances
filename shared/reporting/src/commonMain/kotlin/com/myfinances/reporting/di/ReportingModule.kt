@@ -10,13 +10,26 @@ import org.koin.dsl.module
  * Koin module for the reporting capability.
  *
  * Reporting is purely derived — it wires against `:shared:ledger`, `:shared:categorization`,
- * and `:shared:sources`' EXISTING repository ports (via `ledgerModule`/`categorizationModule`/
- * `sourcesModule`, which must also be loaded) and owns no database or platform bindings of its
- * own, so there is no `reportingAndroidModule` counterpart.
+ * `:shared:sources`, and `:shared:exchange`'s EXISTING repository/service ports (via
+ * `ledgerModule`/`categorizationModule`/`sourcesModule`/`exchangeModule`, all of which must also
+ * be loaded) and owns no database or platform bindings of its own, so there is no
+ * `reportingAndroidModule` counterpart.
  */
 val reportingModule = module {
-    single { DashboardService(accountRepository = get(), ledgerEntryRepository = get()) }
-    single { ProfitAndLossService(ledgerEntryRepository = get(), categoryRepository = get()) }
-    single { CashFlowService(ledgerEntryRepository = get()) }
+    single {
+        DashboardService(
+            accountRepository = get(),
+            ledgerEntryRepository = get(),
+            exchangeRateQuoteRepository = get(),
+        )
+    }
+    single {
+        ProfitAndLossService(
+            ledgerEntryRepository = get(),
+            categoryRepository = get(),
+            exchangeRateQuoteRepository = get(),
+        )
+    }
+    single { CashFlowService(ledgerEntryRepository = get(), exchangeRateQuoteRepository = get()) }
     single { ReportExportService() }
 }
