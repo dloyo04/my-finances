@@ -14,12 +14,18 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project(":shared:money"))
+            api(project(":shared:ledger"))
+            api(project(":shared:categorization"))
+            api(project(":shared:sources"))
+            api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
         }
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
 
         getByName("androidUnitTest").dependencies {
