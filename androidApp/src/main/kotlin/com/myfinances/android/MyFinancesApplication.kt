@@ -3,6 +3,8 @@ package com.myfinances.android
 import android.app.Application
 import com.myfinances.categorization.di.categorizationAndroidModule
 import com.myfinances.categorization.di.categorizationModule
+import com.myfinances.exchange.di.exchangeAndroidModule
+import com.myfinances.exchange.di.exchangeModule
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
 import com.myfinances.sources.di.sourcesAndroidModule
@@ -31,6 +33,8 @@ class MyFinancesApplication : Application() {
                 categorizationModule,
                 sourcesAndroidModule,
                 sourcesModule,
+                exchangeAndroidModule,
+                exchangeModule,
             )
         }
     }
