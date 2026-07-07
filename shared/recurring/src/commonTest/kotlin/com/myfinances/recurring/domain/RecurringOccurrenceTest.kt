@@ -9,6 +9,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class RecurringOccurrenceTest {
 
@@ -91,5 +92,23 @@ class RecurringOccurrenceTest {
 
         assertEquals(RecurringOccurrenceStatus.SKIPPED, skipped.status)
         assertEquals("insufficient funds", skipped.notes)
+     }
+
+    @Test
+    fun `generate with mismatched templateId throws IllegalArgumentException`() {
+        val occurrence = RecurringOccurrence(
+            id = "occ-1",
+            templateId = "tpl-1",
+            scheduledDate = LocalDate(2026, 1, 1),
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            occurrence.generate(
+                template = expenseTemplate().copy(id = "tpl-mismatch"),
+                ledgerEntryId = "entry-1",
+                postingId = "post-1",
+                occurredAt = now,
+            )
+        }
     }
 }

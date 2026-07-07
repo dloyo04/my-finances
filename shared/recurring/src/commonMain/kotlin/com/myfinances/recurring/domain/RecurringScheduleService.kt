@@ -40,15 +40,19 @@ class RecurringScheduleService {
         }
 
     /**
-     * Generates one [GeneratedRecurrence] per template in [dueTemplates] — the occurrence
-     * due on or before [asOf].
+     * Generates one [GeneratedRecurrence] per template in [dueTemplates].
      *
-     * Only the single most-overdue occurrence per template is generated per call (no
-     * catch-up loop over every missed date); a template far behind schedule catches up
-     * one step per processing run, which also rules out any unbounded date-math loop.
+     * Per template, every scheduled date between its current position and [asOf] is
+     * computed ([dueDatesUntil]) — there can be more than one if the template went
+     * unprocessed for several periods (e.g. the app wasn't opened for a few days). Only the
+     * LATEST of those dates is materialized as a [com.myfinances.ledger.domain.LedgerEntry]
+     * (never more than one entry per template per call); every earlier date in that same
+     * gap is recorded as [GeneratedRecurrence.missedOccurrences] with
+     * [RecurringOccurrenceStatus.MISSED] instead of being silently skipped over, so the user
+     * keeps visibility into charges the app didn't track while it wasn't running.
      *
-     * [idFactory] mints ids for both the new [RecurringOccurrence] and its generated
-     * [com.myfinances.ledger.domain.LedgerEntry] / posting — called 3 times per due template.
+     * [idFactory] mints ids for the new [RecurringOccurrence], each MISSED occurrence, and
+     * the generated [com.myfinances.ledger.domain.LedgerEntry] / posting.
      */
     fun generateBatch(
         dueTemplates: List<RecurringTemplate>,
@@ -56,7 +60,17 @@ class RecurringScheduleService {
         occurredAt: Instant,
         idFactory: () -> String,
     ): List<GeneratedRecurrence> = dueTemplates.map { template ->
-        val scheduledDate = calculateNextOccurrence(template)
+        val dueDates = dueDatesUntil(template, asOf)
+        val scheduledDate = dueDates.last()
+        val missedOccurrences = dueDates.dropLast(1).map { missedDate ->
+            RecurringOccurrence(
+                id = idFactory(),
+                templateId = template.id,
+                scheduledDate = missedDate,
+                status = RecurringOccurrenceStatus.MISSED,
+            )
+        }
+
         val occurrence = RecurringOccurrence(
             id = idFactory(),
             templateId = template.id,
@@ -74,7 +88,31 @@ class RecurringScheduleService {
         )
         val updatedTemplate = advanceTemplate(template, scheduledDate)
 
-        GeneratedRecurrence(occurrence = generatedOccurrence, entry = entry, updatedTemplate = updatedTemplate)
+        GeneratedRecurrence(
+            occurrence = generatedOccurrence,
+            entry = entry,
+            updatedTemplate = updatedTemplate,
+            missedOccurrences = missedOccurrences,
+        )
+    }
+
+    /**
+     * Every scheduled date for [template], in chronological order, strictly after its
+     * current position (i.e. every result of repeatedly applying [advance]) up to and
+     * including [asOf]. Always returns at least one date — callers only reach this once
+     * [getDueOccurrences] / [calculateNextOccurrence] already confirmed the template is due.
+     *
+     * Bounded by [asOf], so this never loops unboundedly regardless of how long a template
+     * has gone unprocessed.
+     */
+    private fun dueDatesUntil(template: RecurringTemplate, asOf: LocalDate): List<LocalDate> {
+        val dates = mutableListOf<LocalDate>()
+        var next = calculateNextOccurrence(template)
+        while (next <= asOf) {
+            dates += next
+            next = advance(next, template.frequency)
+        }
+        return dates
     }
 
     /**

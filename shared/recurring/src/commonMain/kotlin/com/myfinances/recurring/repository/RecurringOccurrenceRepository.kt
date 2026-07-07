@@ -2,6 +2,7 @@ package com.myfinances.recurring.repository
 
 import com.myfinances.recurring.domain.RecurringOccurrence
 import kotlinx.coroutines.flow.Flow
+import kotlinx.datetime.LocalDate
 
 /**
  * Port (interface) for persisting and retrieving [RecurringOccurrence] records.
@@ -22,4 +23,13 @@ interface RecurringOccurrenceRepository {
 
     /** Reactive stream of every occurrence generated for [templateId], most recent first. */
     fun getByTemplate(templateId: String): Flow<List<RecurringOccurrence>>
+
+    /**
+     * The occurrence already recorded for [templateId] on [scheduledDate], if any.
+     *
+     * Used as an idempotency check before generating a new occurrence/ledger entry for
+     * a given template+date: if one is already recorded, a prior run got far enough to
+     * persist it, and re-processing that same date must not create a duplicate.
+     */
+    suspend fun findByTemplateAndDate(templateId: String, scheduledDate: LocalDate): RecurringOccurrence?
 }
