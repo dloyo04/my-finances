@@ -1,6 +1,8 @@
 package com.myfinances.android
 
 import android.app.Application
+import com.myfinances.budgets.di.budgetsAndroidModule
+import com.myfinances.budgets.di.budgetsModule
 import com.myfinances.categorization.di.categorizationAndroidModule
 import com.myfinances.categorization.di.categorizationModule
 import com.myfinances.exchange.di.exchangeAndroidModule
@@ -44,6 +46,8 @@ class MyFinancesApplication : Application() {
                 recurringAndroidModule,
                 recurringModule,
                 reportingModule,
+                budgetsAndroidModule,
+                budgetsModule,
             )
         }
 
