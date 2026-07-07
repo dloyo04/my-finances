@@ -14,6 +14,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ProfitAndLossServiceTest {
 
@@ -155,5 +156,45 @@ class ProfitAndLossServiceTest {
         val report = service.getProfitAndLoss(from, to, usd)
 
         assertEquals(Money(BigDecimal.parseString("500"), usd), report.totalIncome)
+    }
+
+    @Test
+    fun `previousYearRange clamps Feb 29 to Feb 28 in non-leap year`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val (start, end) = service.previousYearRange(LocalDate(2024, 2, 29), LocalDate(2024, 2, 29))
+        assertEquals(LocalDate(2023, 2, 28), start)
+        assertEquals(LocalDate(2023, 2, 28), end)
+    }
+
+    @Test
+    fun `category with kind BOTH appears in both income and expense breakdowns`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val cat = category("cat-both", "Both", kind = CategoryKind.BOTH)
+        val entries = listOf(
+            entry("e1", EntryType.INCOME, "100", LocalDate(2026, 1, 5), "cat-both"),
+            entry("e2", EntryType.EXPENSE, "-50", LocalDate(2026, 1, 10), "cat-both"),
+        )
+        val report = service.summarize(entries, listOf(cat), from, to, usd)
+
+        val incomeBreakdown = report.incomeByCategory.singleOrNull { it.categoryId == "cat-both" }
+        val expenseBreakdown = report.expensesByCategory.singleOrNull { it.categoryId == "cat-both" }
+
+        assertEquals(Money(BigDecimal.parseString("100"), usd), incomeBreakdown?.amount)
+        assertEquals(Money(BigDecimal.parseString("50"), usd), expenseBreakdown?.amount)
+    }
+
+    @Test
+    fun `entries without categoryId contribute to totals but not to category breakdown`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val entries = listOf(
+            entry("e1", EntryType.INCOME, "100", LocalDate(2026, 1, 5), null),
+            entry("e2", EntryType.EXPENSE, "-50", LocalDate(2026, 1, 10), null),
+        )
+        val report = service.summarize(entries, emptyList(), from, to, usd)
+
+        assertEquals(Money(BigDecimal.parseString("100"), usd), report.totalIncome)
+        assertEquals(Money(BigDecimal.parseString("50"), usd), report.totalExpenses)
+        assertTrue(report.incomeByCategory.isEmpty())
+        assertTrue(report.expensesByCategory.isEmpty())
     }
 }

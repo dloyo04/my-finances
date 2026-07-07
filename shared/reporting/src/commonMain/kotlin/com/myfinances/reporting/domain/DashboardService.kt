@@ -69,12 +69,7 @@ class DashboardService(
             .filter { it.balance.currency == reportingCurrency }
             .fold(Money.zero(reportingCurrency)) { acc, ab -> acc + ab.balance }
 
-        val periodEconomicEntries = entries.filter { entry ->
-            entry.archivedAt == null &&
-                entry.isEconomicEvent &&
-                entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to } &&
-                entry.postings.single().currency == reportingCurrency
-        }
+        val periodEconomicEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency) }
 
         val totalIncome = periodEconomicEntries
             .filter { it.entryType == com.myfinances.ledger.domain.EntryType.INCOME }

@@ -54,12 +54,7 @@ class ProfitAndLossService(
         to: LocalDate,
         reportingCurrency: CurrencyCode,
     ): ProfitAndLossReport {
-        val periodEntries = entries.filter { entry ->
-            entry.archivedAt == null &&
-                entry.isEconomicEvent &&
-                entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to } &&
-                entry.postings.single().currency == reportingCurrency
-        }
+        val periodEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency) }
 
         val incomeEntries = periodEntries.filter { it.entryType == EntryType.INCOME }
         val expenseEntries = periodEntries.filter { it.entryType == EntryType.EXPENSE }
