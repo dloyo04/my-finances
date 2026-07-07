@@ -29,5 +29,11 @@ class FakeAccountRepository(
 
     override fun getAll(): Flow<List<Account>> = flowOf(accounts.values.toList())
 
+    override suspend fun update(account: Account) {
+        if (accounts.containsKey(account.id)) {
+            accounts[account.id] = account
+        }
+    }
+
     override suspend fun getById(id: String): Account? = accounts[id]
 }
