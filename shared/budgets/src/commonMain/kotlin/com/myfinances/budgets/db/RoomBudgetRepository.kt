@@ -11,8 +11,14 @@ import kotlinx.datetime.LocalDate
  *
  * [create] does not catch constraint violations — [BudgetDao.insert] declares no
  * `onConflict` strategy, so a collision on the unique (category_id, month) index throws
- * and propagates to the caller. This is the DB-level guard against two concurrent creates
- * for the same (categoryId, month) both succeeding.
+ * `androidx.sqlite.SQLiteException` and propagates to the caller. This is the DB-level guard
+ * against two concurrent creates for the same (categoryId, month) both succeeding.
+ *
+ * Test-fidelity note: `com.myfinances.budgets.domain.FakeBudgetRepository` (commonTest)
+ * mimics this same collision guard but throws its own `FakeDuplicateKeyException` instead of
+ * `androidx.sqlite.SQLiteException`, because the latter's constructor is
+ * `@RestrictTo(LIBRARY_GROUP)` and isn't meant to be thrown by code outside androidx.sqlite.
+ * Don't treat the Fake's exception type as this class's real contract.
  */
 class RoomBudgetRepository(
     private val budgetDao: BudgetDao,
