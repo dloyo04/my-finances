@@ -108,4 +108,21 @@ class EditCategoryUseCaseTest {
 
         assertEquals(EditCategoryUseCase.Result.DuplicateSiblingName, result)
     }
+
+    @Test
+    fun `editing category kind changes the kind`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(Category(id = "cat-food", name = "Food", kind = CategoryKind.EXPENSE)),
+        )
+
+        val result = useCase(
+            categoryId = "cat-food",
+            name = "Food",
+            parentId = null,
+            kind = CategoryKind.INCOME,
+        )
+
+        assertEquals(EditCategoryUseCase.Result.Updated, result)
+        assertEquals(CategoryKind.INCOME, repository.getById("cat-food")?.kind)
+    }
 }

@@ -34,6 +34,9 @@ class CreateCategoryUseCase(
 
         /** The referenced parent exists but is archived, so it cannot take new children. */
         data object ArchivedParent : Result()
+
+        /** The category ID starts with a reserved system prefix. */
+        data object ReservedIdPrefix : Result()
     }
 
     suspend operator fun invoke(
@@ -42,6 +45,9 @@ class CreateCategoryUseCase(
         parentId: String?,
         kind: CategoryKind,
     ): Result {
+        if (id.startsWith("cat-")) {
+            return Result.ReservedIdPrefix
+        }
         val existing = categoryRepository.getAll().first()
 
         return when (categoryTreeService.validateCreate(existing, name, parentId)) {

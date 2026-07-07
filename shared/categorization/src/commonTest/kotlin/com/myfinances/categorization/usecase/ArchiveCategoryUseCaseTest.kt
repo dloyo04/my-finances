@@ -13,7 +13,10 @@ class ArchiveCategoryUseCaseTest {
     @Test
     fun `archiving a category soft-deletes it`() = runTest {
         val repository = FakeCategoryRepository(
-            listOf(Category(id = "cat-food", name = "Food", kind = CategoryKind.EXPENSE)),
+            listOf(
+                Category(id = "cat-food", name = "Food", kind = CategoryKind.EXPENSE),
+                Category(id = "cat-other", name = "Other", kind = CategoryKind.EXPENSE),
+            ),
         )
         val useCase = ArchiveCategoryUseCase(repository)
 
@@ -38,6 +41,7 @@ class ArchiveCategoryUseCaseTest {
         val repository = FakeCategoryRepository(
             listOf(
                 Category(id = "cat-food", name = "Food", kind = CategoryKind.EXPENSE),
+                Category(id = "cat-other", name = "Other", kind = CategoryKind.EXPENSE),
                 Category(id = "cat-food-groceries", name = "Groceries", parentId = "cat-food", kind = CategoryKind.EXPENSE),
             ),
         )
@@ -48,5 +52,17 @@ class ArchiveCategoryUseCaseTest {
         val child = repository.getById("cat-food-groceries")
         assertNull(child?.archivedAt)
         assertNotNull(child?.parentId)
+    }
+
+    @Test
+    fun `archiving the last active category of a kind is rejected`() = runTest {
+        val repository = FakeCategoryRepository(
+            listOf(Category(id = "cat-food", name = "Food", kind = CategoryKind.EXPENSE)),
+        )
+        val useCase = ArchiveCategoryUseCase(repository)
+
+        val result = useCase("cat-food")
+
+        assertEquals(ArchiveCategoryUseCase.Result.CannotArchiveLastActiveCategoryOfKind, result)
     }
 }
