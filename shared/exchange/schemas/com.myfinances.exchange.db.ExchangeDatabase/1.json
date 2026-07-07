@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "53734c28aadd6e0a6f21d8d7ae91a1c4",
+    "identityHash": "259bb5ccface940c60fc9ade115a6478",
     "entities": [
       {
         "tableName": "exchange_rate_sources",
@@ -40,7 +40,7 @@
       },
       {
         "tableName": "exchange_rate_quotes",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source_id` TEXT NOT NULL, `base_currency` TEXT NOT NULL, `quote_currency` TEXT NOT NULL, `rate` TEXT NOT NULL, `effective_date` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `source_id` TEXT NOT NULL, `base_currency` TEXT NOT NULL, `quote_currency` TEXT NOT NULL, `rate` TEXT NOT NULL, `effective_date` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`source_id`) REFERENCES `exchange_rate_sources`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
         "fields": [
           {
             "fieldPath": "id",
@@ -98,12 +98,25 @@
             "orders": [],
             "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_exchange_rate_quotes_source_id_base_currency_quote_currency_effective_date` ON `${TABLE_NAME}` (`source_id`, `base_currency`, `quote_currency`, `effective_date`)"
           }
+        ],
+        "foreignKeys": [
+          {
+            "table": "exchange_rate_sources",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "source_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '53734c28aadd6e0a6f21d8d7ae91a1c4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '259bb5ccface940c60fc9ade115a6478')"
     ]
   }
 }

@@ -2,6 +2,7 @@ package com.myfinances.exchange.db
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -24,6 +25,14 @@ import androidx.room.PrimaryKey
         Index(
             value = ["source_id", "base_currency", "quote_currency", "effective_date"],
             unique = true,
+        ),
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = ExchangeRateSourceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["source_id"],
+            onDelete = ForeignKey.NO_ACTION,
         ),
     ],
 )

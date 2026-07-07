@@ -8,6 +8,7 @@ import com.myfinances.exchange.domain.ExchangeRateQuote
 import com.myfinances.money.CurrencyCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import org.junit.After
@@ -45,6 +46,13 @@ class RoomExchangeRateQuoteRepositoryTest {
             .setDriver(AndroidSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.Unconfined)
             .build()
+
+        val sourceDao = database.exchangeRateSourceDao()
+        runBlocking {
+            sourceDao.insert(ExchangeRateSourceEntity(id = "bcv", name = "BCV", note = "Official", archivedAt = null))
+            sourceDao.insert(ExchangeRateSourceEntity(id = "paralelo", name = "Paralelo", note = "Unofficial", archivedAt = null))
+        }
+
         repository = RoomExchangeRateQuoteRepository(database.exchangeRateQuoteDao())
     }
 
