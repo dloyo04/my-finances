@@ -9,6 +9,7 @@ import com.myfinances.ledger.domain.AccountType
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -105,5 +106,38 @@ class RoomAccountRepositoryTest {
 
         assertEquals(listOf("acc-1"), active.map { it.id })
         assertEquals(setOf("acc-1", "acc-2"), all.map { it.id }.toSet())
+    }
+
+    @Test
+    fun `concurrent archiveIfNotLastActive calls on the last two active accounts archive exactly one`() = runTest {
+        repository.create(stubAccount(id = "acc-1"))
+        repository.create(stubAccount(id = "acc-2"))
+
+        // Both coroutines race to archive one of the only two active accounts. The
+        // guarantee under test comes from the single atomic UPDATE statement in
+        // AccountDao.archiveIfNotLastActive (the active-count check and the write happen
+        // in the same SQL statement), not from any coroutine-level locking here.
+        val resultA = async { repository.archiveIfNotLastActive("acc-1") }
+        val resultB = async { repository.archiveIfNotLastActive("acc-2") }
+        val outcomes = listOf(resultA.await(), resultB.await())
+
+        assertEquals(1, outcomes.count { it }, "exactly one of the two concurrent archives should succeed")
+        assertEquals(1, outcomes.count { !it }, "exactly one of the two concurrent archives should be rejected")
+        val active = repository.getActive().first()
+        assertTrue(active.size == 1, "one active account must always remain")
+    }
+
+    @Test
+    fun `archiveIfNotLastActive rejects archiving the resulting last active account`() = runTest {
+        repository.create(stubAccount(id = "acc-1"))
+        repository.create(stubAccount(id = "acc-2"))
+
+        val firstArchived = repository.archiveIfNotLastActive("acc-2")
+        val secondArchived = repository.archiveIfNotLastActive("acc-1")
+
+        assertTrue(firstArchived, "archiving the second-to-last active account should succeed")
+        assertTrue(!secondArchived, "archiving the resulting last active account should be rejected")
+        val active = repository.getActive().first()
+        assertEquals(listOf("acc-1"), active.map { it.id })
     }
 }

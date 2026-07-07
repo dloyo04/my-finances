@@ -3,6 +3,7 @@ package com.myfinances.ledger.db
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -37,4 +38,21 @@ interface LedgerEntryDao {
         """
     )
     fun getByAccount(accountId: String): Flow<List<LedgerEntryEntity>>
+
+    // --- Batch-loading queries (entry + postings in 2 queries, not N+1) ---
+
+    @Transaction
+    @Query("SELECT * FROM ledger_entries ORDER BY occurred_at DESC")
+    fun getAllWithPostings(): Flow<List<LedgerEntryWithPostings>>
+
+    @Transaction
+    @Query(
+        """
+        SELECT DISTINCT le.* FROM ledger_entries le
+        INNER JOIN postings p ON p.ledger_entry_id = le.id
+        WHERE p.account_id = :accountId
+        ORDER BY le.occurred_at DESC
+        """
+    )
+    fun getByAccountWithPostings(accountId: String): Flow<List<LedgerEntryWithPostings>>
 }

@@ -7,6 +7,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class BalanceServiceTest {
 
@@ -135,4 +136,23 @@ class BalanceServiceTest {
         ),
         entryIsArchived = isArchived,
     )
+
+    @Test
+    fun `posting with mismatched currency throws IllegalArgumentException`() {
+        val postings = listOf(
+            PostingWithArchiveFlag(
+                posting = Posting(
+                    id = "p-mismatch",
+                    ledgerEntryId = "e-test",
+                    accountId = account.id,
+                    amount = BigDecimal.fromInt(10),
+                    currency = CurrencyCode("VES"),
+                ),
+                entryIsArchived = false,
+            )
+        )
+        assertFailsWith<IllegalArgumentException> {
+            service.calculateBalance(account, postings)
+        }
+    }
 }

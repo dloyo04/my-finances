@@ -122,17 +122,9 @@ class RoomLedgerEntryRepositoryTest {
 
     @Test
     fun `saveEntry rolls back the whole transaction when one posting insert fails`() = runTest {
-        // Pre-existing posting occupies "post-1", so the transfer below will collide
-        // on its first posting id and must fail entirely — including the entry row.
-        database.postingDao().insert(
-            PostingEntity(
-                id = "post-1",
-                ledgerEntryId = "other-entry",
-                accountId = "acc-9",
-                amount = "1.00000000",
-                currencyCode = "USD",
-            )
-        )
+        // A real entry must own "post-1" first — PostingEntity now has a FOREIGN KEY on
+        // ledger_entry_id (S1 fix), so a posting can no longer point at a nonexistent entry.
+        repository.saveEntry(stubTransfer(id = "other-entry", postingIds = "post-1" to "post-0"))
 
         var threw = false
         try {

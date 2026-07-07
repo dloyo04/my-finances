@@ -3,6 +3,8 @@ package com.myfinances.ledger.domain
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.money.Money
 import kotlinx.datetime.Instant
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * Pure domain service: computes reconciliation results and constructs the
@@ -32,11 +34,13 @@ class ReconciliationService(
      * @param at              Timestamp to stamp on the adjustment entry (defaults to now).
      * @return                [ReconciliationResult] — never null.
      */
+    @OptIn(ExperimentalUuidApi::class)
     fun reconcile(
         account: Account,
         realBalance: Money,
         derivedBalance: Money,
         at: Instant,
+        idFactory: () -> String = { Uuid.random().toString() },
     ): ReconciliationResult {
         val drift = realBalance.amount.subtract(derivedBalance.amount)
 
@@ -45,8 +49,8 @@ class ReconciliationService(
         }
 
         val driftMoney = Money(drift, account.currency)
-        val entryId = "adj-${account.id}-${at.epochSeconds}"
-        val postingId = "pst-${account.id}-${at.epochSeconds}"
+        val entryId = idFactory()
+        val postingId = idFactory()
 
         val posting = Posting(
             id = postingId,
