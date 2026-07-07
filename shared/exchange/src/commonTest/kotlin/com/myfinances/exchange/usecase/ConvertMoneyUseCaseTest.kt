@@ -59,4 +59,21 @@ class ConvertMoneyUseCaseTest {
 
         assertEquals(ConvertMoneyUseCase.Result.NoRateAvailable, result)
     }
+
+    @Test
+    fun `converting to same currency returns the same money without querying quotes`() = runTest {
+        val quoteRepository = FakeExchangeRateQuoteRepository()
+        val useCase = ConvertMoneyUseCase(quoteRepository, ExchangeRateService())
+
+        val result = useCase(
+            money = Money(BigDecimal.parseString("100"), usd),
+            toCurrency = usd,
+            sourceId = "any",
+            onDate = date,
+        )
+
+        val converted = assertIs<ConvertMoneyUseCase.Result.Converted>(result)
+        assertEquals(usd, converted.money.currency)
+        assertEquals(0, BigDecimal.parseString("100").compareTo(converted.money.amount))
+    }
 }

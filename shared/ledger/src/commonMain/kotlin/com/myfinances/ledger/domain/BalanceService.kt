@@ -32,6 +32,11 @@ class BalanceService {
     ): Money {
         val sum = postings
             .filter { it.posting.accountId == account.id && !it.entryIsArchived }
+            .onEach {
+                require(it.posting.currency == account.currency) {
+                    "Posting ${it.posting.id} currency ${it.posting.currency} does not match account currency ${account.currency}"
+                }
+            }
             .fold(BigDecimal.ZERO) { acc, item -> acc.add(item.posting.amount) }
 
         return Money(

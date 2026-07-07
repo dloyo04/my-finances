@@ -119,4 +119,32 @@ class CreateTransferUseCaseTest {
         val stored = repository.getById("transfer-1")
         assertEquals(2, stored?.postings?.size)
     }
+
+    @Test
+    fun `transfer with zero amount is rejected`() = runTest {
+        val repository = FakeLedgerEntryRepository()
+        val useCase = CreateTransferUseCase(repository)
+
+        val result = useCase(
+            baseRequest().copy(
+                sourceAmount = Money(BigDecimal.ZERO, usd)
+            )
+        )
+
+        assertEquals(CreateTransferResult.InvalidAmount, result)
+    }
+
+    @Test
+    fun `transfer with negative amount is rejected`() = runTest {
+        val repository = FakeLedgerEntryRepository()
+        val useCase = CreateTransferUseCase(repository)
+
+        val result = useCase(
+            baseRequest().copy(
+                sourceAmount = Money(BigDecimal.parseString("-10.00"), usd)
+            )
+        )
+
+        assertEquals(CreateTransferResult.InvalidAmount, result)
+    }
 }

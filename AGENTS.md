@@ -9,7 +9,7 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 **Hexagonal + Screaming Architecture.** Modules are named by domain capability, not by technical layer. Dependencies point strictly downward.
 
 ```
-:shared:money          — Foundation kernel (BigDecimal Money, CurrencyCode, CurrencyDefinition). Zero deps.
+:shared:money          — Foundation kernel (BigDecimal Money, CurrencyCode, CurrencyDefinition). Zero deps on other :shared:* modules; depends only on bignum and kotlinx.coroutines.flow (StateFlow for BaseCurrencyConfig).
 :shared:exchange       — ExchangeRateSource, ExchangeRateQuote, ExchangeRateService. Depends: :shared:money
 :shared:ledger         — Account, LedgerEntry, Posting, BalanceService, ReconciliationService. Depends: :shared:money
 :shared:categorization — Category hierarchy. Depends: :shared:ledger

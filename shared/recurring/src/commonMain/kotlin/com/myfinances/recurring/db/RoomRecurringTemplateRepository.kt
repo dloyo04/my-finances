@@ -5,6 +5,7 @@ import com.myfinances.recurring.domain.RecurringTemplateStatus
 import com.myfinances.recurring.repository.RecurringTemplateRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 
 /**
@@ -37,7 +38,12 @@ class RoomRecurringTemplateRepository(
 
     override suspend fun archive(id: String) {
         val existing = recurringTemplateDao.getById(id) ?: return
-        recurringTemplateDao.update(existing.copy(status = RecurringTemplateStatus.CANCELLED.name))
+        recurringTemplateDao.update(
+            existing.copy(
+                status = RecurringTemplateStatus.CANCELLED.name,
+                updatedAt = Clock.System.now().toEpochMilliseconds(),
+            )
+        )
     }
 
     override suspend fun findDueForProcessing(asOfDate: LocalDate): List<RecurringTemplate> =

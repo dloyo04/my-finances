@@ -21,4 +21,7 @@ interface RecurringOccurrenceDao {
 
     @Query("SELECT * FROM recurring_occurrences WHERE template_id = :templateId ORDER BY scheduled_date DESC")
     fun getByTemplate(templateId: String): Flow<List<RecurringOccurrenceEntity>>
+
+    @Query("SELECT * FROM recurring_occurrences WHERE template_id = :templateId AND scheduled_date = :scheduledDate LIMIT 1")
+    suspend fun findByTemplateAndDate(templateId: String, scheduledDate: String): RecurringOccurrenceEntity?
 }

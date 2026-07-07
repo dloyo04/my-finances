@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "da9a8389ca2d560878df3ea7a161818f",
+    "identityHash": "89be1199fc7a91e902b9520676a0eab4",
     "entities": [
       {
         "tableName": "accounts",
@@ -154,11 +154,22 @@
           "columnNames": [
             "id"
           ]
-        }
+        },
+        "indices": [
+          {
+            "name": "index_ledger_entries_income_source_id",
+            "unique": false,
+            "columnNames": [
+              "income_source_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_ledger_entries_income_source_id` ON `${TABLE_NAME}` (`income_source_id`)"
+          }
+        ]
       },
       {
         "tableName": "postings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `ledger_entry_id` TEXT NOT NULL, `account_id` TEXT NOT NULL, `amount` TEXT NOT NULL, `currency_code` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `ledger_entry_id` TEXT NOT NULL, `account_id` TEXT NOT NULL, `amount` TEXT NOT NULL, `currency_code` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`ledger_entry_id`) REFERENCES `ledger_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -216,12 +227,25 @@
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_postings_account_id` ON `${TABLE_NAME}` (`account_id`)"
           }
+        ],
+        "foreignKeys": [
+          {
+            "table": "ledger_entries",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "ledger_entry_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
         ]
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'da9a8389ca2d560878df3ea7a161818f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '89be1199fc7a91e902b9520676a0eab4')"
     ]
   }
 }

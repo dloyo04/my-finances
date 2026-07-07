@@ -4,6 +4,7 @@ import com.myfinances.recurring.domain.RecurringOccurrence
 import com.myfinances.recurring.repository.RecurringOccurrenceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.LocalDate
 
 /**
  * In-memory fake of [RecurringOccurrenceRepository] for use-case unit tests.
@@ -30,4 +31,7 @@ class FakeRecurringOccurrenceRepository(
 
     override fun getByTemplate(templateId: String): Flow<List<RecurringOccurrence>> =
         flowOf(occurrences.values.filter { it.templateId == templateId })
+
+    override suspend fun findByTemplateAndDate(templateId: String, scheduledDate: LocalDate): RecurringOccurrence? =
+        occurrences.values.firstOrNull { it.templateId == templateId && it.scheduledDate == scheduledDate }
 }

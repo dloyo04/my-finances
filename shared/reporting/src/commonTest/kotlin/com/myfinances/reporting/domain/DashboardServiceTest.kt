@@ -120,4 +120,29 @@ class DashboardServiceTest {
 
         assertEquals(Money(BigDecimal.parseString("500"), usd), summary.totalIncome)
     }
+
+    @Test
+    fun `summarize combines income expense and transfer in cash flow`() {
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
+        val liquid1 = account("acc-1", "Checking", "0")
+        val liquid2 = account("acc-2", "Savings", "0")
+        val entries = listOf(
+            entry("e1", EntryType.INCOME, "acc-1", "1000", LocalDate(2026, 1, 5)),
+            entry("e2", EntryType.EXPENSE, "acc-1", "-300", LocalDate(2026, 1, 10)),
+            LedgerEntry(
+                id = "t1",
+                entryType = EntryType.TRANSFER,
+                postings = listOf(
+                    Posting("t1-p1", "t1", "acc-1", BigDecimal.parseString("-100"), usd),
+                    Posting("t1-p2", "t1", "acc-2", BigDecimal.parseString("100"), usd),
+                ),
+                occurredAt = Instant.parse("2026-01-15T00:00:00Z"),
+                recordedAt = Instant.parse("2026-01-15T00:00:00Z")
+            )
+        )
+
+        val summary = service.summarize(listOf(liquid1, liquid2), entries, from, to, usd)
+
+        assertEquals(Money(BigDecimal.parseString("700"), usd), summary.cashFlow)
+    }
 }

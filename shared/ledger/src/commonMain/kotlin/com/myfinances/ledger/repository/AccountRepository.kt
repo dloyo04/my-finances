@@ -2,6 +2,7 @@ package com.myfinances.ledger.repository
 
 import com.myfinances.ledger.domain.Account
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 
 /**
  * Port (interface) for persisting and retrieving [Account] records.
@@ -17,11 +18,33 @@ interface AccountRepository {
     /** Marks the account identified by [id] as archived (soft delete). */
     suspend fun archive(id: String)
 
+    /**
+     * Atomically archives [id] unless doing so would leave zero active accounts.
+     *
+     * The default implementation is a plain check-then-act and is only safe for
+     * single-threaded test doubles; [com.myfinances.ledger.db.RoomAccountRepository]
+     * overrides this with a single atomic SQL statement to close the TOCTOU race for
+     * real, potentially concurrent callers.
+     *
+     * @return true if [id] was archived, false if it was the last active account (or
+     * didn't exist / was already archived).
+     */
+    suspend fun archiveIfNotLastActive(id: String): Boolean {
+        val active = getActive().first()
+        val isLastActiveAccount = active.size <= 1 && active.any { it.id == id }
+        if (isLastActiveAccount) return false
+        archive(id)
+        return true
+    }
+
     /** Reactive stream of every account that has not been archived. */
     fun getActive(): Flow<List<Account>>
 
     /** Reactive stream of every account, including archived ones. */
     fun getAll(): Flow<List<Account>>
+
+    /** Updates an existing account. */
+    suspend fun update(account: Account)
 
     /** Returns the account identified by [id], or null if none exists. */
     suspend fun getById(id: String): Account?

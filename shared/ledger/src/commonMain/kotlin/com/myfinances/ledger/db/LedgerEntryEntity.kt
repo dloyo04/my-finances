@@ -2,6 +2,7 @@ package com.myfinances.ledger.db
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
@@ -14,7 +15,10 @@ import androidx.room.PrimaryKey
  * present from v1 so the schema never needs a destructive migration when v2 bank-sync
  * lands.
  */
-@Entity(tableName = "ledger_entries")
+@Entity(
+    tableName = "ledger_entries",
+    indices = [Index("income_source_id")],
+)
 data class LedgerEntryEntity(
     @PrimaryKey val id: String,
     @ColumnInfo(name = "entry_type") val entryType: String,

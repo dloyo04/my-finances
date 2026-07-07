@@ -14,9 +14,7 @@ import com.myfinances.money.Money
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * Profit & loss reporting with hierarchical category drill-down.
@@ -54,12 +52,7 @@ class ProfitAndLossService(
         to: LocalDate,
         reportingCurrency: CurrencyCode,
     ): ProfitAndLossReport {
-        val periodEntries = entries.filter { entry ->
-            entry.archivedAt == null &&
-                entry.isEconomicEvent &&
-                entry.occurredAt.toLocalDateTime(TimeZone.UTC).date.let { it >= from && it <= to } &&
-                entry.postings.single().currency == reportingCurrency
-        }
+        val periodEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency) }
 
         val incomeEntries = periodEntries.filter { it.entryType == EntryType.INCOME }
         val expenseEntries = periodEntries.filter { it.entryType == EntryType.EXPENSE }

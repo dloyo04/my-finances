@@ -10,6 +10,7 @@ package com.myfinances.money
 value class CurrencyCode(val value: String) {
     init {
         require(value.isNotBlank()) { "CurrencyCode must not be blank" }
+        require(value == value.uppercase()) { "CurrencyCode must be uppercase: $value" }
     }
 
     override fun toString(): String = value

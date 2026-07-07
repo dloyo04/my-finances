@@ -2,6 +2,7 @@ package com.myfinances.ledger.db
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -17,6 +18,14 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "postings",
     indices = [Index("ledger_entry_id"), Index("account_id")],
+    foreignKeys = [
+        ForeignKey(
+            entity = LedgerEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["ledger_entry_id"],
+            onDelete = ForeignKey.CASCADE,
+        )
+    ],
 )
 data class PostingEntity(
     @PrimaryKey val id: String,

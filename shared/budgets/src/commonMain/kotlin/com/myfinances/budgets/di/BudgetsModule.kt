@@ -1,0 +1,29 @@
+package com.myfinances.budgets.di
+
+import com.myfinances.budgets.db.BudgetsDatabase
+import com.myfinances.budgets.db.RoomBudgetRepository
+import com.myfinances.budgets.repository.BudgetRepository
+import com.myfinances.budgets.usecase.CalculateBudgetSpentUseCase
+import com.myfinances.budgets.usecase.CreateBudgetUseCase
+import com.myfinances.budgets.usecase.DeleteBudgetUseCase
+import com.myfinances.budgets.usecase.EditBudgetUseCase
+import org.koin.dsl.module
+
+/**
+ * Koin module for the budgets capability.
+ *
+ * Wires the Room-backed repository adapter against the [BudgetsDatabase] singleton (provided
+ * by androidMain's `budgetsAndroidModule`) and the use cases, including
+ * [CalculateBudgetSpentUseCase] which also depends on `:shared:reporting`'s
+ * `ProfitAndLossService` (wired by `reportingModule`, which must also be loaded).
+ */
+val budgetsModule = module {
+    single<BudgetRepository> {
+        RoomBudgetRepository(get<BudgetsDatabase>().budgetDao())
+    }
+
+    factory { CreateBudgetUseCase(get()) }
+    factory { EditBudgetUseCase(get()) }
+    factory { DeleteBudgetUseCase(get()) }
+    factory { CalculateBudgetSpentUseCase(get(), get()) }
+}

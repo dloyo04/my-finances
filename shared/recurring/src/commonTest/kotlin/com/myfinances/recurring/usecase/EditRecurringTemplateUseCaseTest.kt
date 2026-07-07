@@ -84,4 +84,73 @@ class EditRecurringTemplateUseCaseTest {
         assertEquals(EditRecurringTemplateUseCase.Result.BlankName, result)
         assertEquals("Netflix", repository.getById("tpl-1")!!.name)
     }
+
+    @Test
+    fun `editing with zero amount returns InvalidAmount`() = runTest {
+        val repository = FakeRecurringTemplateRepository(listOf(stubTemplate()))
+        val useCase = EditRecurringTemplateUseCase(repository)
+
+        val result = useCase(
+            id = "tpl-1",
+            name = "Netflix",
+            description = null,
+            amount = Money(BigDecimal.ZERO, CurrencyCode("USD")),
+            categoryId = null,
+            endDate = null,
+            frequency = RecurringFrequency.MONTHLY,
+            now = now,
+        )
+
+        assertEquals(EditRecurringTemplateUseCase.Result.InvalidAmount, result)
+    }
+
+    @Test
+    fun `editing with negative amount returns InvalidAmount`() = runTest {
+        val repository = FakeRecurringTemplateRepository(listOf(stubTemplate()))
+        val useCase = EditRecurringTemplateUseCase(repository)
+
+        val result = useCase(
+            id = "tpl-1",
+            name = "Netflix",
+            description = null,
+            amount = Money(BigDecimal.parseString("-15.99"), CurrencyCode("USD")),
+            categoryId = null,
+            endDate = null,
+            frequency = RecurringFrequency.MONTHLY,
+            now = now,
+        )
+
+        assertEquals(EditRecurringTemplateUseCase.Result.InvalidAmount, result)
+    }
+
+    @Test
+    fun `editing with endDate on or before startDate returns InvalidEndDate`() = runTest {
+        val repository = FakeRecurringTemplateRepository(listOf(stubTemplate()))
+        val useCase = EditRecurringTemplateUseCase(repository)
+
+        // The startDate of stubTemplate is 2026-01-01
+        val resultEqual = useCase(
+            id = "tpl-1",
+            name = "Netflix",
+            description = null,
+            amount = Money(BigDecimal.TEN, CurrencyCode("USD")),
+            categoryId = null,
+            endDate = LocalDate(2026, 1, 1),
+            frequency = RecurringFrequency.MONTHLY,
+            now = now,
+        )
+        assertEquals(EditRecurringTemplateUseCase.Result.InvalidEndDate, resultEqual)
+
+        val resultBefore = useCase(
+            id = "tpl-1",
+            name = "Netflix",
+            description = null,
+            amount = Money(BigDecimal.TEN, CurrencyCode("USD")),
+            categoryId = null,
+            endDate = LocalDate(2025, 12, 31),
+            frequency = RecurringFrequency.MONTHLY,
+            now = now,
+        )
+        assertEquals(EditRecurringTemplateUseCase.Result.InvalidEndDate, resultBefore)
+    }
 }

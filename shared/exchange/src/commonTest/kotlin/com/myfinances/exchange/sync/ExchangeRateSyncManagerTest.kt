@@ -112,4 +112,18 @@ class ExchangeRateSyncManagerTest {
 
         assertEquals(2, networkPort.fetchCount)
     }
+
+    @Test
+    fun `when first sync fails the concurrent caller receives the same failure`() = runTest {
+        val networkMonitor = FakeNetworkMonitor(connected = true)
+        val networkPort = FakeExchangeRateNetworkPort(failure = RuntimeException("network error"), delayMillis = 50)
+        val manager = ExchangeRateSyncManager(networkMonitor, networkPort, recordUseCase())
+
+        val first = async { manager.sync() }
+        val second = async { manager.sync() }
+        val results = awaitAll(first, second)
+
+        assertTrue(results.all { it.isFailure }, "Expected both results to be failures")
+        assertEquals(1, networkPort.fetchCount, "Expected only 1 fetch count since the call should be coalesced")
+    }
 }

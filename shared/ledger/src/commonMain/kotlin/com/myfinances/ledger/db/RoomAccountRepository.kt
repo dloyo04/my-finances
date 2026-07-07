@@ -26,11 +26,20 @@ class RoomAccountRepository(
         accountDao.update(existing.copy(archivedAt = Clock.System.now().toEpochMilliseconds()))
     }
 
+    override suspend fun archiveIfNotLastActive(id: String): Boolean {
+        val rows = accountDao.archiveIfNotLastActive(id, Clock.System.now().toEpochMilliseconds())
+        return rows > 0
+    }
+
     override fun getActive(): Flow<List<Account>> =
         accountDao.getActive().map { accounts -> accounts.map { it.toDomain() } }
 
     override fun getAll(): Flow<List<Account>> =
         accountDao.getAll().map { accounts -> accounts.map { it.toDomain() } }
+
+    override suspend fun update(account: Account) {
+        accountDao.update(account.toEntity())
+    }
 
     override suspend fun getById(id: String): Account? =
         accountDao.getById(id)?.toDomain()

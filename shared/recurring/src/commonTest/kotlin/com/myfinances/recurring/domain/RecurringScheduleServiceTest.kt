@@ -7,6 +7,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class RecurringScheduleServiceTest {
@@ -112,5 +113,101 @@ class RecurringScheduleServiceTest {
         assertEquals(RecurringOccurrenceStatus.GENERATED, result.occurrence.status)
         assertEquals(result.entry.id, result.occurrence.generatedEntryId)
         assertEquals(LocalDate(2026, 1, 1), result.updatedTemplate.lastOccurrence)
+    }
+
+    @Test
+    fun `calculateNextOccurrence for BIWEEKLY advances by fourteen days`() {
+        val tpl = template(RecurringFrequency.BIWEEKLY, startDate = LocalDate(2026, 1, 1), lastOccurrence = LocalDate(2026, 1, 15))
+        assertEquals(LocalDate(2026, 1, 29), service.calculateNextOccurrence(tpl))
+    }
+
+    @Test
+    fun `calculateNextOccurrence for QUARTERLY advances by three months with end-of-month safety`() {
+        val tpl = template(RecurringFrequency.QUARTERLY, startDate = LocalDate(2026, 1, 31), lastOccurrence = LocalDate(2026, 1, 31))
+        assertEquals(LocalDate(2026, 4, 30), service.calculateNextOccurrence(tpl))
+    }
+
+    @Test
+    fun `calculateNextOccurrence for SEMIANNUAL advances by six months`() {
+        val tpl = template(RecurringFrequency.SEMIANNUAL, startDate = LocalDate(2026, 1, 1), lastOccurrence = LocalDate(2026, 1, 1))
+        assertEquals(LocalDate(2026, 7, 1), service.calculateNextOccurrence(tpl))
+    }
+
+    @Test
+    fun `generateBatch for a template last processed 5 days ago generates only today's occurrence and records the gap as MISSED`() {
+        val tpl = template(RecurringFrequency.DAILY, startDate = LocalDate(2026, 1, 1), lastOccurrence = LocalDate(2026, 1, 10))
+
+        val results = service.generateBatch(
+            dueTemplates = listOf(tpl),
+            asOf = LocalDate(2026, 1, 15),
+            occurredAt = now,
+            idFactory = { "id" },
+        )
+
+        assertEquals(1, results.size)
+        val result = results.single()
+        assertEquals(RecurringOccurrenceStatus.GENERATED, result.occurrence.status)
+        assertEquals(LocalDate(2026, 1, 15), result.occurrence.scheduledDate)
+        assertEquals(LocalDate(2026, 1, 15), result.updatedTemplate.lastOccurrence)
+
+        assertEquals(4, result.missedOccurrences.size)
+        assertEquals(
+            listOf(LocalDate(2026, 1, 11), LocalDate(2026, 1, 12), LocalDate(2026, 1, 13), LocalDate(2026, 1, 14)),
+            result.missedOccurrences.map { it.scheduledDate },
+        )
+        assertTrue(result.missedOccurrences.all { it.status == RecurringOccurrenceStatus.MISSED })
+    }
+
+    @Test
+    fun `generateBatch for a WEEKLY template behind by several periods records only the earlier gap dates as MISSED`() {
+        val tpl = template(RecurringFrequency.WEEKLY, startDate = LocalDate(2026, 1, 1), lastOccurrence = LocalDate(2026, 1, 1))
+
+        val results = service.generateBatch(
+            dueTemplates = listOf(tpl),
+            asOf = LocalDate(2026, 1, 29),
+            occurredAt = now,
+            idFactory = { "id" },
+        )
+
+        val result = results.single()
+        // Due dates in the gap: Jan 8, 15, 22, 29 - only the latest (29th) is GENERATED.
+        assertEquals(LocalDate(2026, 1, 29), result.occurrence.scheduledDate)
+        assertEquals(
+            listOf(LocalDate(2026, 1, 8), LocalDate(2026, 1, 15), LocalDate(2026, 1, 22)),
+            result.missedOccurrences.map { it.scheduledDate },
+        )
+    }
+
+    @Test
+    fun `generateBatch for a template exactly on schedule produces no MISSED occurrences`() {
+        val tpl = template(RecurringFrequency.MONTHLY, startDate = LocalDate(2026, 1, 1))
+
+        val results = service.generateBatch(
+            dueTemplates = listOf(tpl),
+            asOf = LocalDate(2026, 1, 15),
+            occurredAt = now,
+            idFactory = { "id" },
+        )
+
+        assertTrue(results.single().missedOccurrences.isEmpty())
+    }
+
+    @Test
+    fun `generateBatch with endDate marks template COMPLETED when next occurrence exceeds endDate`() {
+        val tpl = template(RecurringFrequency.WEEKLY, startDate = LocalDate(2026, 1, 1)).copy(
+            endDate = LocalDate(2026, 1, 5)
+        )
+
+        val results = service.generateBatch(
+            dueTemplates = listOf(tpl),
+            asOf = LocalDate(2026, 1, 15),
+            occurredAt = now,
+            idFactory = { "id" },
+        )
+
+        assertEquals(1, results.size)
+        val result = results.single()
+        assertEquals(RecurringTemplateStatus.COMPLETED, result.updatedTemplate.status)
+        assertNull(result.updatedTemplate.nextOccurrence)
     }
 }

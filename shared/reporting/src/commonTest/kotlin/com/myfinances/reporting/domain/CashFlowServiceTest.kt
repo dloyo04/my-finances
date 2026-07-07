@@ -11,6 +11,7 @@ import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CashFlowServiceTest {
 
@@ -103,5 +104,33 @@ class CashFlowServiceTest {
         val result = service.getCashFlow(LocalDate(2026, 1, 1), LocalDate(2026, 1, 1), CashFlowInterval.DAILY, usd)
 
         assertEquals(Money(BigDecimal.parseString("100"), usd), result.single().inflows)
+    }
+
+    @Test
+    fun `bucket produces correct windows for WEEKLY interval`() {
+        val service = CashFlowService(FakeLedgerEntryRepository())
+        val entries = listOf(
+            entry("e1", "acc-1", "100", LocalDate(2026, 1, 1)),
+            entry("e2", "acc-1", "-30", LocalDate(2026, 1, 8)),
+        )
+
+        val result = service.bucket(entries, LocalDate(2026, 1, 1), LocalDate(2026, 1, 14), CashFlowInterval.WEEKLY, usd)
+
+        assertEquals(2, result.size)
+        assertEquals(LocalDate(2026, 1, 1), result[0].date)
+        assertEquals(LocalDate(2026, 1, 8), result[1].date)
+        assertEquals(Money(BigDecimal.parseString("100"), usd), result[0].inflows)
+        assertEquals(Money(BigDecimal.parseString("30"), result[1].outflows.currency), result[1].outflows)
+        assertEquals(Money(BigDecimal.parseString("70"), usd), result[1].runningBalance)
+    }
+
+    @Test
+    fun `bucket returns emptyList when from is after to`() {
+        val service = CashFlowService(FakeLedgerEntryRepository())
+        val entries = listOf(entry("e1", "acc-1", "100", LocalDate(2026, 1, 1)))
+
+        val result = service.bucket(entries, LocalDate(2026, 1, 10), LocalDate(2026, 1, 1), CashFlowInterval.DAILY, usd)
+
+        assertTrue(result.isEmpty())
     }
 }

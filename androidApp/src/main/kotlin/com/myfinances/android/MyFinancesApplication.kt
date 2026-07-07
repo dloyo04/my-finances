@@ -1,12 +1,16 @@
 package com.myfinances.android
 
 import android.app.Application
+import com.myfinances.budgets.di.budgetsAndroidModule
+import com.myfinances.budgets.di.budgetsModule
 import com.myfinances.categorization.di.categorizationAndroidModule
 import com.myfinances.categorization.di.categorizationModule
 import com.myfinances.exchange.di.exchangeAndroidModule
 import com.myfinances.exchange.di.exchangeModule
 import com.myfinances.exchange.sync.ConnectivityRestoredSyncTrigger
 import com.myfinances.exchange.usecase.ScheduleExchangeRateSyncUseCase
+import com.myfinances.goals.di.goalsAndroidModule
+import com.myfinances.goals.di.goalsModule
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
 import com.myfinances.recurring.di.recurringAndroidModule
@@ -44,6 +48,10 @@ class MyFinancesApplication : Application() {
                 recurringAndroidModule,
                 recurringModule,
                 reportingModule,
+                budgetsAndroidModule,
+                budgetsModule,
+                goalsAndroidModule,
+                goalsModule,
             )
         }
 

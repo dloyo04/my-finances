@@ -154,4 +154,38 @@ class ReconciliationServiceTest {
         val result = reconciliationService.reconcile(account, real, derived, now)
         return assertIs<ReconciliationResult.AdjustmentEntry>(result)
     }
+
+    @Test
+    fun `reconcile uses provided idFactory for entry and posting IDs`() {
+        var callCount = 0
+        val ids = listOf("custom-entry-id", "custom-posting-id")
+        val idFactory = { ids[callCount++] }
+
+        val result = reconciliationService.reconcile(
+            account = account,
+            realBalance = money(5000),
+            derivedBalance = money(4800),
+            at = now,
+            idFactory = idFactory
+        )
+        val adj = assertIs<ReconciliationResult.AdjustmentEntry>(result)
+        assertEquals("custom-entry-id", adj.entry.id)
+        assertEquals("custom-posting-id", adj.posting.id)
+        assertEquals("custom-entry-id", adj.posting.ledgerEntryId)
+    }
+
+    @Test
+    fun `reconcile generates unique default IDs`() {
+        val result = reconciliationService.reconcile(
+            account = account,
+            realBalance = money(5000),
+            derivedBalance = money(4800),
+            at = now
+        )
+        val adj = assertIs<ReconciliationResult.AdjustmentEntry>(result)
+        assertTrue(adj.entry.id.isNotBlank())
+        assertTrue(adj.posting.id.isNotBlank())
+        assertEquals(adj.entry.id, adj.posting.ledgerEntryId)
+        assertTrue(adj.entry.id != adj.posting.id, "Expected unique IDs for entry and posting")
+    }
 }

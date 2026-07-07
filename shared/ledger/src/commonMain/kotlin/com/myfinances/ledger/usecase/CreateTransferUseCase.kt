@@ -45,6 +45,9 @@ sealed class CreateTransferResult {
 
     /** A cross-currency transfer was requested without a rate or an explicit destination amount. */
     data object MissingConversionInfo : CreateTransferResult()
+
+    /** The transfer amount must be strictly positive. */
+    data object InvalidAmount : CreateTransferResult()
 }
 
 /**
@@ -59,6 +62,10 @@ class CreateTransferUseCase(
     private val ledgerEntryRepository: LedgerEntryRepository,
 ) {
     suspend operator fun invoke(request: TransferRequest): CreateTransferResult {
+        if (request.sourceAmount.amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return CreateTransferResult.InvalidAmount
+        }
+
         if (request.sourceAccountId == request.destinationAccountId) {
             return CreateTransferResult.SameAccount
         }

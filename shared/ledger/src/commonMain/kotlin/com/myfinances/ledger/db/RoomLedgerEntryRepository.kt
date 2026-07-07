@@ -43,18 +43,16 @@ class RoomLedgerEntryRepository(
     }
 
     override fun getByAccount(accountId: String): Flow<List<LedgerEntry>> =
-        ledgerEntryDao.getByAccount(accountId).map { entries ->
-            entries.map { entryEntity ->
-                val postings = postingDao.getByEntry(entryEntity.id).map { it.toDomain() }
-                entryEntity.toDomain(postings)
+        ledgerEntryDao.getByAccountWithPostings(accountId).map { relations ->
+            relations.map { relation ->
+                relation.entry.toDomain(relation.postings.map { it.toDomain() })
             }
         }
 
     override fun getAll(): Flow<List<LedgerEntry>> =
-        ledgerEntryDao.getAll().map { entries ->
-            entries.map { entryEntity ->
-                val postings = postingDao.getByEntry(entryEntity.id).map { it.toDomain() }
-                entryEntity.toDomain(postings)
+        ledgerEntryDao.getAllWithPostings().map { relations ->
+            relations.map { relation ->
+                relation.entry.toDomain(relation.postings.map { it.toDomain() })
             }
         }
 }

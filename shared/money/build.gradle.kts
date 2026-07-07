@@ -16,6 +16,7 @@ kotlin {
         commonMain.dependencies {
             // Multiplatform exact-decimal arithmetic. Money MUST never use Double/Float.
             api(libs.bignum)
+            api(libs.kotlinx.coroutines.core)
         }
 
         commonTest.dependencies {

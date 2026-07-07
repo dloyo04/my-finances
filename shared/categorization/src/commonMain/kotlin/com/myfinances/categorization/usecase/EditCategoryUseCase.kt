@@ -1,5 +1,6 @@
 package com.myfinances.categorization.usecase
 
+import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.categorization.domain.CategoryTreeResult
 import com.myfinances.categorization.domain.CategoryTreeService
 import com.myfinances.categorization.repository.CategoryRepository
@@ -44,6 +45,7 @@ class EditCategoryUseCase(
         categoryId: String,
         name: String,
         parentId: String?,
+        kind: CategoryKind? = null,
     ): Result {
         val existing = categoryRepository.getAll().first()
         val category = existing.find { it.id == categoryId } ?: return Result.CategoryNotFound
@@ -69,7 +71,13 @@ class EditCategoryUseCase(
 
         return when (validation) {
             CategoryTreeResult.Valid -> {
-                categoryRepository.update(category.copy(name = name, parentId = parentId))
+                categoryRepository.update(
+                    category.copy(
+                        name = name,
+                        parentId = parentId,
+                        kind = kind ?: category.kind,
+                    )
+                )
                 Result.Updated
             }
             CategoryTreeResult.DuplicateSiblingName -> Result.DuplicateSiblingName
