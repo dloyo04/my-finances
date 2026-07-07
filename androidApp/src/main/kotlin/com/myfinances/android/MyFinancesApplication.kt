@@ -9,6 +9,8 @@ import com.myfinances.exchange.di.exchangeAndroidModule
 import com.myfinances.exchange.di.exchangeModule
 import com.myfinances.exchange.sync.ConnectivityRestoredSyncTrigger
 import com.myfinances.exchange.usecase.ScheduleExchangeRateSyncUseCase
+import com.myfinances.goals.di.goalsAndroidModule
+import com.myfinances.goals.di.goalsModule
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
 import com.myfinances.recurring.di.recurringAndroidModule
@@ -48,6 +50,8 @@ class MyFinancesApplication : Application() {
                 reportingModule,
                 budgetsAndroidModule,
                 budgetsModule,
+                goalsAndroidModule,
+                goalsModule,
             )
         }
 
