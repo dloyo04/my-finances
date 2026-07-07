@@ -14,9 +14,7 @@ import com.myfinances.money.Money
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * Profit & loss reporting with hierarchical category drill-down.
