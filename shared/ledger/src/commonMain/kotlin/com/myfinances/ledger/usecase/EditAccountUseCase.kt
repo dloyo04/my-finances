@@ -28,7 +28,7 @@ class EditAccountUseCase(
         name: String,
         accountType: AccountType,
     ): Result {
-        if (name.isNotBlank() == false) {
+        if (name.isBlank()) {
             return Result.BlankName
         }
         val account = accountRepository.getById(accountId) ?: return Result.AccountNotFound
