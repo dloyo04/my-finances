@@ -4,6 +4,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 class CurrencyDefinitionTest {
 
@@ -81,6 +83,21 @@ class CurrencyDefinitionTest {
         }
     }
 
+    @Test
+    fun `isValid returns true for supported codes and false for others`() {
+        assertTrue(CurrencyDefinition.isValid("USD"))
+        assertTrue(CurrencyDefinition.isValid("VES"))
+        assertFalse(CurrencyDefinition.isValid("XYZ"))
+        assertFalse(CurrencyDefinition.isValid(""))
+    }
+
+    @Test
+    fun `CurrencyDefinition constructor throws for negative decimalPlaces`() {
+        assertFailsWith<IllegalArgumentException> {
+            CurrencyDefinition("CAD", "$", -1, "Canadian Dollar")
+        }
+    }
+
     // --- BaseCurrencyConfig ---
 
     @Test
@@ -101,5 +118,13 @@ class CurrencyDefinitionTest {
         val config = BaseCurrencyConfig()
         val def = CurrencyDefinition.forCode(config.baseCurrency.value)
         assertEquals("USD", def.code)
+    }
+
+    @Test
+    fun `baseCurrencyFlow emits updates when base currency is changed`() {
+        val config = BaseCurrencyConfig()
+        assertEquals(CurrencyCode("USD"), config.baseCurrencyFlow.value)
+        config.baseCurrency = CurrencyCode("VES")
+        assertEquals(CurrencyCode("VES"), config.baseCurrencyFlow.value)
     }
 }

@@ -12,6 +12,9 @@ data class CurrencyDefinition(
     val decimalPlaces: Int,
     val displayName: String,
 ) {
+    init {
+        require(decimalPlaces >= 0) { "decimalPlaces must be non-negative: $decimalPlaces" }
+    }
     companion object {
         // --- Hardcoded catalog (v1) ---
 
@@ -23,6 +26,8 @@ data class CurrencyDefinition(
             put("BRL", CurrencyDefinition("BRL", "R$", 2, "Brazilian Real"))
             put("GBP",  CurrencyDefinition("GBP",  "£",  2, "British Pound"))
             put("USDT", CurrencyDefinition("USDT", "₮",  2, "Tether USD"))
+            put("JPY",  CurrencyDefinition("JPY",  "¥",  0, "Japanese Yen"))
+            put("KWD",  CurrencyDefinition("KWD",  "KD", 3, "Kuwaiti Dinar"))
         }
 
         /**
@@ -35,6 +40,9 @@ data class CurrencyDefinition(
                 ?: throw IllegalArgumentException(
                     "Unknown currency code: '$code'. Supported: ${CATALOG.keys.sorted()}"
                 )
+
+        /** Checks whether the ISO-4217 [code] is supported in the catalog. */
+        fun isValid(code: String): Boolean = CATALOG.containsKey(code)
 
         /** All supported currencies, in catalog insertion order. */
         val all: List<CurrencyDefinition> get() = CATALOG.values.toList()

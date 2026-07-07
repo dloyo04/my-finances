@@ -106,6 +106,48 @@ class MoneyTest {
         assertTrue(scale <= 8, "Expected scale <= 8, got $scale")
     }
 
+    // --- Divide by ---
+
+    @Test
+    fun `divide by scales amount evenly`() {
+        val money = Money(BigDecimal.parseString("100.00"), usd)
+        val result = money.divideBy(BigDecimal.parseString("4"))
+        assertEquals(BigDecimal.parseString("25.00"), result.amount)
+        assertEquals(usd, result.currency)
+    }
+
+    @Test
+    fun `divide by three way split of a cleanly divisible amount`() {
+        val money = Money(BigDecimal.parseString("300.00"), usd)
+        val result = money.divideBy(BigDecimal.parseString("3"))
+        assertEquals(BigDecimal.parseString("100.00"), result.amount)
+        assertEquals(usd, result.currency)
+    }
+
+    @Test
+    fun `divide by zero throws`() {
+        val money = Money(BigDecimal.parseString("100.00"), usd)
+        assertFailsWith<IllegalArgumentException> { money.divideBy(BigDecimal.ZERO) }
+    }
+
+    // --- Percentage ---
+
+    @Test
+    fun `percentage computes a fraction of the amount`() {
+        val money = Money(BigDecimal.parseString("200.00"), usd)
+        val result = money.percentage(BigDecimal.parseString("20"))
+        assertEquals(BigDecimal.parseString("40.00"), result.amount)
+        assertEquals(usd, result.currency)
+    }
+
+    @Test
+    fun `percentage with zero rate returns zero amount`() {
+        val money = Money(BigDecimal.parseString("200.00"), usd)
+        val result = money.percentage(BigDecimal.ZERO)
+        assertEquals(0, BigDecimal.ZERO.compareTo(result.amount))
+        assertEquals(usd, result.currency)
+    }
+
     // --- Rounding ---
 
     @Test
@@ -171,5 +213,20 @@ class MoneyTest {
         val money = Money(BigDecimal.parseString("-99.9"), usd)
         val str = money.toDisplayString()
         assertEquals("USD -99.90", str)
+    }
+
+    @Test
+    fun `toString formats JPY with 0dp`() {
+        val money = Money(BigDecimal.parseString("1234.5"), CurrencyCode("JPY"))
+        val str = money.toDisplayString()
+        // 1234.5 rounds half-even to 1234
+        assertEquals("JPY 1234", str)
+    }
+
+    @Test
+    fun `toString formats KWD with 3dp`() {
+        val money = Money(BigDecimal.parseString("1234.5"), CurrencyCode("KWD"))
+        val str = money.toDisplayString()
+        assertEquals("KWD 1234.500", str)
     }
 }

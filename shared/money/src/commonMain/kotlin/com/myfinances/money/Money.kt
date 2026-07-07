@@ -64,26 +64,50 @@ data class Money(
         Money(amount.multiply(rate, INTERNAL_MODE), currency)
 
     /**
-     * Returns a copy rounded to 2 decimal places using HALF_EVEN.
-     * Use only for display; never persist the rounded value as truth.
+     * Divides this amount by [divisor] (e.g. splitting a bill across N people).
+     * Result retains the same currency and 8dp internal precision.
+     * @throws IllegalArgumentException if [divisor] is zero.
      */
-    fun roundToDisplay(): Money =
-        Money(amount.roundToDigitPositionAfterDecimalPoint(2, RoundingMode.ROUND_HALF_TO_EVEN), currency)
+    fun divideBy(divisor: BigDecimal): Money {
+        require(divisor != BigDecimal.ZERO) { "Cannot divide money by zero" }
+        return Money(amount.divide(divisor, INTERNAL_MODE), currency)
+    }
 
     /**
-     * Human-readable string: "<CurrencyCode> <amount-2dp>".
-     * Always uses half-even rounding at 2dp for display.
+     * Returns [rate] percent of this amount (e.g. a 20% tip on a bill).
+     * Result retains the same currency and 8dp internal precision.
+     */
+    fun percentage(rate: BigDecimal): Money =
+        multiplyByRate(rate.divide(BigDecimal.parseString("100"), INTERNAL_MODE))
+
+    /**
+     * Returns a copy rounded to the currency's defined decimal places using HALF_EVEN.
+     * Use only for display; never persist the rounded value as truth.
+     */
+    fun roundToDisplay(): Money {
+        val dp = CurrencyDefinition.forCode(currency.value).decimalPlaces
+        return Money(amount.roundToDigitPositionAfterDecimalPoint(dp.toLong(), RoundingMode.ROUND_HALF_TO_EVEN), currency)
+    }
+
+    /**
+     * Human-readable string: "<CurrencyCode> <amount-dp>".
+     * Always uses half-even rounding at the currency's defined decimal places for display.
      */
     fun toDisplayString(): String {
-        val rounded = amount.roundToDigitPositionAfterDecimalPoint(2, RoundingMode.ROUND_HALF_TO_EVEN)
+        val dp = CurrencyDefinition.forCode(currency.value).decimalPlaces
+        val rounded = amount.roundToDigitPositionAfterDecimalPoint(dp.toLong(), RoundingMode.ROUND_HALF_TO_EVEN)
         val formatted = rounded.toStringExpanded()
-        // Ensure 2 decimal places in output
-        val withDecimal = if ('.' in formatted) {
-            val parts = formatted.split('.')
-            val decimals = parts[1].padEnd(2, '0').take(2)
-            "${parts[0]}.$decimals"
+        val withDecimal = if (dp > 0) {
+            if ('.' in formatted) {
+                val parts = formatted.split('.')
+                val decimals = parts[1].padEnd(dp, '0').take(dp)
+                "${parts[0]}.$decimals"
+            } else {
+                val zeros = "0".repeat(dp)
+                "$formatted.$zeros"
+            }
         } else {
-            "$formatted.00"
+            formatted.split('.')[0]
         }
         return "${currency.value} $withDecimal"
     }
