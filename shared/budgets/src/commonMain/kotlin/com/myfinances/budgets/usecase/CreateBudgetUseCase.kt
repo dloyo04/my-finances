@@ -8,16 +8,6 @@ import kotlinx.datetime.LocalDate
 /**
  * Creates a new monthly budget for a category, after validating the limit and checking
  * for an existing budget on the same (categoryId, month) pair.
- *
- * The app-level [BudgetRepository.getByCategoryAndMonth] check below is the primary,
- * user-friendly guard, reported as [Result.DuplicateBudget]. The actual non-negotiable
- * guarantee is the DB-level UNIQUE(category_id, month) index declared on `BudgetEntity`:
- * if two creates for the same key ever raced past this pre-check (this app has no
- * multi-process or multi-device writers in v1, so this is an extremity, not a routine
- * path), the losing [BudgetRepository.create] call throws a platform-specific constraint
- * violation that propagates uncaught — this project has no existing precedent for
- * wrapping DB constraint exceptions into a typed `Result`, so this use case does not
- * invent one speculatively.
  */
 class CreateBudgetUseCase(
     private val budgetRepository: BudgetRepository,
@@ -30,7 +20,7 @@ class CreateBudgetUseCase(
         /** A budget already exists for this category+month. */
         data object DuplicateBudget : Result()
 
-        /** The proposed limit is not strictly positive. */
+        /** The proposed limit is negative. */
         data object InvalidLimit : Result()
     }
 
@@ -50,6 +40,7 @@ class CreateBudgetUseCase(
             return Result.InvalidLimit
         }
 
+        // DB UNIQUE(category_id, month) is the real guard; the pre-check above is UX only, not a race-safety net.
         budgetRepository.create(budget)
         return Result.Created(budget)
     }
