@@ -60,7 +60,7 @@ Load this skill when:
 :shared:categorization — Category hierarchy (depends: :shared:ledger)
 :shared:sources        — IncomeSource, separate-context lenses (depends: :shared:ledger)
 :shared:recurring      — RecurringTemplate, RecurringOccurrence (depends: :shared:ledger, :shared:categorization, :shared:sources)
-:shared:reporting      — Dashboard, P&L, cash-flow, export (depends: :shared:ledger, :shared:categorization, :shared:sources)
+:shared:reporting      — Dashboard, P&L, cash-flow, export, net worth (depends: :shared:ledger, :shared:categorization, :shared:sources, :shared:exchange)
 :shared:security       — PIN/biometric gate (cross-cutting, depends: :shared:money)
 :shared:onboarding     — First-run wizard (depends: :shared:ledger, :shared:categorization, :shared:sources)
 :shared               — Aggregator: re-exports all capability modules via api(project(...))
