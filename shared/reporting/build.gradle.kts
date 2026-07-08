@@ -18,6 +18,9 @@ kotlin {
             api(project(":shared:ledger"))
             api(project(":shared:categorization"))
             api(project(":shared:sources"))
+            // net worth needs currency consolidation; quotes/source/date are supplied as pure
+            // inputs to NetWorthService, which never reaches into exchange's persistence layer
+            api(project(":shared:exchange"))
             api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)

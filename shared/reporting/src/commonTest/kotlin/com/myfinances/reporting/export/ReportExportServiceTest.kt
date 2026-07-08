@@ -1,6 +1,7 @@
 package com.myfinances.reporting.export
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.myfinances.ledger.domain.CategoryAllocation
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -39,6 +40,27 @@ class ReportExportServiceTest {
         assertTrue(lines[0].startsWith("entryId,occurredAt"))
         assertTrue(lines[1].contains("Employer"))
         assertTrue(lines[1].contains("1000.00"))
+    }
+
+    @Test
+    fun `exportEntriesToCsv leaves the category column blank for a split entry`() {
+        val entry = LedgerEntry(
+            id = "e1",
+            entryType = EntryType.EXPENSE,
+            postings = listOf(Posting(id = "p1", ledgerEntryId = "e1", accountId = "acc-1", amount = BigDecimal.parseString("-100"), currency = usd)),
+            occurredAt = Instant.parse("2026-01-05T00:00:00Z"),
+            recordedAt = Instant.parse("2026-01-05T00:00:00Z"),
+            categoryAllocations = listOf(
+                CategoryAllocation("groceries", Money(BigDecimal.parseString("60"), usd)),
+                CategoryAllocation("household", Money(BigDecimal.parseString("40"), usd)),
+            ),
+        )
+
+        val csv = exportService.exportEntriesToCsv(listOf(entry))
+
+        val columns = csv.trim().split("\r\n")[1].split(",")
+        assertEquals(8, columns.size)
+        assertEquals("", columns[4]) // categoryId column: blank, not the entry's null categoryId crashing the export
     }
 
     @Test

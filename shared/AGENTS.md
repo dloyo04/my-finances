@@ -73,6 +73,7 @@ Write a plain-language reason in the `require` message that explains the domain 
 - `data/` packages: may import `domain/` and Room. Must map to/from domain types — never expose Room entities outside the module.
 - `di/` packages: wire `data/` implementations to `domain/` interfaces via Koin. Do not import UI.
 - No module imports a sibling at the same stack level or above (see root `AGENTS.md` for the full dependency graph).
+- `:shared:reporting` is the one exception allowed to reach across capabilities: as the consolidation/aggregation layer, it depends on `:shared:exchange` for net-worth currency conversion. The PURE domain service (`NetWorthService`) only ever receives exchange rate quotes as function inputs and never touches `:shared:exchange`'s persistence layer itself. Its I/O wrapper use case (`CalculateNetWorthUseCase`, in `usecase/`) IS allowed to depend on and call `:shared:exchange`'s `ExchangeRateQuoteRepository` port to fetch those quotes — the same fetch-then-delegate shape `ConvertMoneyUseCase` already uses inside `:shared:exchange` itself.
 
 ### Auto-invoke Skills
 

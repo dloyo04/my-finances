@@ -140,7 +140,15 @@ class ProfitAndLossService(
         useAbsoluteValue: Boolean,
     ): List<CategoryBreakdownEntry> {
         val directAmounts = entries
-            .mapNotNull { entry -> entry.categoryId?.let { it to entry.postings.single().amount } }
+            .flatMap { entry ->
+                if (entry.categoryAllocations.isNotEmpty()) {
+                    // a split entry attributes its one posting across several categories, so
+                    // each allocation contributes its own pair instead of one combined pair
+                    entry.categoryAllocations.map { it.categoryId to it.amount.amount }
+                } else {
+                    entry.categoryId?.let { listOf(it to entry.postings.single().amount) } ?: emptyList()
+                }
+            }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, amounts) ->
                 val sum = amounts.fold(BigDecimal.ZERO) { acc, amount -> acc.add(amount) }

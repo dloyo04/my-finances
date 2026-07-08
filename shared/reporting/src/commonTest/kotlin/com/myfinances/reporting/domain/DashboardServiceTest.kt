@@ -3,6 +3,7 @@ package com.myfinances.reporting.domain
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.AccountType
+import com.myfinances.ledger.domain.CategoryAllocation
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -144,5 +145,27 @@ class DashboardServiceTest {
         val summary = service.summarize(listOf(liquid1, liquid2), entries, from, to, usd)
 
         assertEquals(Money(BigDecimal.parseString("700"), usd), summary.cashFlow)
+    }
+
+    @Test
+    fun `summarize includes a split entry's full amount in income and expense totals`() {
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
+        val account = account("acc-1", "Checking", "0")
+        val splitExpense = LedgerEntry(
+            id = "e1",
+            entryType = EntryType.EXPENSE,
+            postings = listOf(Posting("e1-p", "e1", "acc-1", BigDecimal.parseString("-100"), usd)),
+            occurredAt = Instant.parse("2026-01-05T00:00:00Z"),
+            recordedAt = Instant.parse("2026-01-05T00:00:00Z"),
+            categoryAllocations = listOf(
+                CategoryAllocation("groceries", Money(BigDecimal.parseString("60"), usd)),
+                CategoryAllocation("household", Money(BigDecimal.parseString("40"), usd)),
+            ),
+        )
+
+        val summary = service.summarize(listOf(account), listOf(splitExpense), from, to, usd)
+
+        assertEquals(Money(BigDecimal.parseString("100"), usd), summary.totalExpenses)
+        assertEquals(Money(BigDecimal.parseString("-100"), usd), summary.totalBalance)
     }
 }
