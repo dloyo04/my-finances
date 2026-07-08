@@ -32,6 +32,9 @@ class ReportExportService {
                     entry.occurredAt.toString(),
                     entry.entryType.name,
                     entry.payee.orEmpty(),
+                    // a split entry has no single categoryId (its attribution lives in
+                    // categoryAllocations instead), so this column is blank for split rows;
+                    // expanding one row per allocation is a separate, out-of-scope change
                     entry.categoryId.orEmpty(),
                     posting.accountId,
                     MoneyFormatter.formatPlain(com.myfinances.money.Money(posting.amount, posting.currency)),
