@@ -8,16 +8,20 @@ import androidx.room.RoomDatabaseConstructor
 /**
  * Main Room database for the ledger module.
  *
- * version = 1: initial schema. Schema migrations should be additive going forward
- * (v2-readiness columns are included as nullable from the start on each entity).
+ * version = 1: initial schema.
+ * version = 2: adds [CategoryAllocationEntity] for split transactions (purely additive —
+ * see the module's `LedgerDatabaseMigrations.kt` for the migration). Schema migrations
+ * should stay additive going forward (v2-readiness columns are included as nullable from
+ * the start on each entity).
  */
 @Database(
     entities = [
         AccountEntity::class,
         LedgerEntryEntity::class,
         PostingEntity::class,
+        CategoryAllocationEntity::class,
     ],
-    version = 1,
+    version = 2,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -25,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun ledgerEntryDao(): LedgerEntryDao
     abstract fun postingDao(): PostingDao
     abstract fun ledgerWriteDao(): LedgerWriteDao
+    abstract fun categoryAllocationDao(): CategoryAllocationDao
 }
 
 /**
