@@ -18,6 +18,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":shared:money"))
+            api(project(":shared:ledger"))
             api(project(":shared:categorization"))
             api(project(":shared:reporting"))
             api(libs.kotlinx.datetime)
