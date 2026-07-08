@@ -5,7 +5,11 @@ import com.myfinances.money.Money
 import kotlinx.datetime.LocalDate
 
 /**
- * A monthly spending limit for a single category (§2 of the v1.1 delta spec).
+ * A monthly **assigned** amount for a single category — YNAB-style available-to-budget
+ * (§2 of the ynab-splits-networth delta spec, R-BUD-10). [limit] is the amount assigned to
+ * [categoryId] for [month]; `AvailableToBudgetService` folds it together with rollover and
+ * spend to derive that category's actual available balance (see `:shared:budgets`'
+ * `AvailableToBudgetService`).
  *
  * [month] is always the FIRST DAY of the target calendar month — the project's existing
  * convention for month-granularity dates (see `ProfitAndLossService.previousMonthRange` in
@@ -30,8 +34,8 @@ data class Budget(
         require(month.dayOfMonth == 1) {
             "Budget.month must be the first day of the month, got $month"
         }
-        require(limit.amount > BigDecimal.ZERO) {
-            "Budget limit must be positive, got ${limit.amount}"
+        require(limit.amount >= BigDecimal.ZERO) {
+            "Budget limit must not be negative, got ${limit.amount}"
         }
     }
 }

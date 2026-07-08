@@ -51,11 +51,21 @@ class CreateBudgetUseCaseTest {
     }
 
     @Test
-    fun `rejects a non-positive limit`() = runTest {
+    fun `accepts a zero limit as a valid monthly assignment`() = runTest {
         val repository = FakeBudgetRepository()
         val useCase = CreateBudgetUseCase(repository)
 
         val result = useCase(id = "b1", categoryId = "food", month = month, limit = Money.zero(usd))
+
+        assertIs<CreateBudgetUseCase.Result.Created>(result)
+    }
+
+    @Test
+    fun `rejects a negative limit`() = runTest {
+        val repository = FakeBudgetRepository()
+        val useCase = CreateBudgetUseCase(repository)
+
+        val result = useCase(id = "b1", categoryId = "food", month = month, limit = Money(BigDecimal.parseString("-1"), usd))
 
         assertEquals(CreateBudgetUseCase.Result.InvalidLimit, result)
     }

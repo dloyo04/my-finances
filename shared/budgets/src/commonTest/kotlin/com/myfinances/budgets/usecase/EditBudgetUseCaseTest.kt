@@ -38,12 +38,24 @@ class EditBudgetUseCaseTest {
     }
 
     @Test
-    fun `rejects a non-positive new limit`() = runTest {
+    fun `accepts a zero new limit as a valid monthly assignment`() = runTest {
         val existing = Budget(id = "b1", categoryId = "food", month = month, limit = Money(BigDecimal.parseString("500"), usd))
         val repository = FakeBudgetRepository(listOf(existing))
         val useCase = EditBudgetUseCase(repository)
 
         val result = useCase(budgetId = "b1", newLimit = Money.zero(usd))
+
+        assertEquals(EditBudgetUseCase.Result.Updated, result)
+        assertEquals(Money.zero(usd), repository.getById("b1")?.limit)
+    }
+
+    @Test
+    fun `rejects a negative new limit`() = runTest {
+        val existing = Budget(id = "b1", categoryId = "food", month = month, limit = Money(BigDecimal.parseString("500"), usd))
+        val repository = FakeBudgetRepository(listOf(existing))
+        val useCase = EditBudgetUseCase(repository)
+
+        val result = useCase(budgetId = "b1", newLimit = Money(BigDecimal.parseString("-1"), usd))
 
         assertEquals(EditBudgetUseCase.Result.InvalidLimit, result)
     }

@@ -18,7 +18,7 @@ class EditBudgetUseCase(
         /** No budget exists with the given id. */
         data object BudgetNotFound : Result()
 
-        /** The proposed limit is not strictly positive. */
+        /** The proposed limit is negative. */
         data object InvalidLimit : Result()
     }
 
