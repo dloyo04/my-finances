@@ -4,10 +4,12 @@ import androidx.room.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.myfinances.ledger.domain.CategoryAllocation
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
 import com.myfinances.money.CurrencyCode
+import com.myfinances.money.Money
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -48,6 +50,7 @@ class RoomLedgerEntryRepositoryTest {
             ledgerEntryDao = database.ledgerEntryDao(),
             postingDao = database.postingDao(),
             ledgerWriteDao = database.ledgerWriteDao(),
+            categoryAllocationDao = database.categoryAllocationDao(),
         )
     }
 
@@ -136,6 +139,88 @@ class RoomLedgerEntryRepositoryTest {
         assertTrue(threw, "Expected the conflicting posting insert to throw")
         assertNull(repository.getById("entry-2"))
         assertEquals(0, database.postingDao().getByEntry("entry-2").size)
+    }
+
+    private fun stubSplitExpense(id: String = "entry-split") = LedgerEntry(
+        id = id,
+        entryType = EntryType.EXPENSE,
+        postings = listOf(
+            Posting(
+                id = "post-split",
+                ledgerEntryId = id,
+                accountId = "acc-1",
+                amount = BigDecimal.parseString("-100.00"),
+                currency = CurrencyCode("USD"),
+            ),
+        ),
+        occurredAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
+        recordedAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
+        categoryId = null,
+        categoryAllocations = listOf(
+            CategoryAllocation("cat-groceries", Money(BigDecimal.parseString("60.00"), CurrencyCode("USD"))),
+            CategoryAllocation("cat-household", Money(BigDecimal.parseString("40.00"), CurrencyCode("USD"))),
+        ),
+    )
+
+    @Test
+    fun `saveEntry persists a split expense with its category allocations`() = runTest {
+        repository.saveEntry(stubSplitExpense())
+
+        val loaded = repository.getById("entry-split")
+
+        assertEquals(2, loaded?.categoryAllocations?.size)
+        assertEquals(
+            setOf("cat-groceries", "cat-household"),
+            loaded?.categoryAllocations?.map { it.categoryId }?.toSet(),
+        )
+    }
+
+    @Test
+    fun `getAll includes category allocations for split entries`() = runTest {
+        repository.saveEntry(stubSplitExpense())
+
+        val all = repository.getAll().first()
+
+        assertEquals(2, all.single { it.id == "entry-split" }.categoryAllocations.size)
+    }
+
+    @Test
+    fun `getByAccount includes category allocations for split entries`() = runTest {
+        repository.saveEntry(stubSplitExpense())
+
+        val forAccount = repository.getByAccount("acc-1").first()
+
+        assertEquals(2, forAccount.single { it.id == "entry-split" }.categoryAllocations.size)
+    }
+
+    @Test
+    fun `softDelete keeps category allocations intact`() = runTest {
+        repository.saveEntry(stubSplitExpense())
+
+        repository.softDelete("entry-split")
+
+        val loaded = repository.getById("entry-split")
+        assertEquals(2, loaded?.categoryAllocations?.size)
+    }
+
+    @Test
+    fun `update replaces the category allocation set instead of colliding with the old rows`() = runTest {
+        repository.saveEntry(stubSplitExpense())
+
+        val edited = stubSplitExpense().copy(
+            categoryAllocations = listOf(
+                CategoryAllocation("cat-groceries", Money(BigDecimal.parseString("70.00"), CurrencyCode("USD"))),
+                CategoryAllocation("cat-transport", Money(BigDecimal.parseString("30.00"), CurrencyCode("USD"))),
+            ),
+        )
+
+        repository.update(edited)
+
+        val loaded = repository.getById("entry-split")
+        assertEquals(
+            setOf("cat-groceries", "cat-transport"),
+            loaded?.categoryAllocations?.map { it.categoryId }?.toSet(),
+        )
     }
 
     @Test
