@@ -15,7 +15,8 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 :shared:categorization — Category hierarchy. Depends: :shared:ledger
 :shared:sources        — IncomeSource, separate-context lenses. Depends: :shared:ledger
 :shared:recurring      — RecurringTemplate, RecurringOccurrence. Depends: :shared:ledger, :shared:categorization, :shared:sources
-:shared:reporting      — Dashboard, P&L, cash-flow, export. Depends: :shared:ledger, :shared:categorization, :shared:sources
+:shared:reporting      — Dashboard, P&L, cash-flow, export, net worth. Depends: :shared:ledger, :shared:categorization, :shared:sources, :shared:exchange (net worth consolidates account balances into base currency; exchange quotes are supplied as pure inputs, reporting never queries exchange's persistence layer)
+:shared:budgets        — Budget, AvailableToBudgetService (YNAB rollover). Depends: :shared:money, :shared:ledger (account balances), :shared:categorization, :shared:reporting (category spend via ProfitAndLossService; split entries flow through automatically)
 :shared:security       — PIN/biometric gate. Depends: :shared:money (cross-cutting)
 :shared:onboarding     — First-run wizard. Depends: :shared:ledger, :shared:categorization, :shared:sources
 :shared               — Aggregator: re-exports all modules via api(project(...)). No domain logic.

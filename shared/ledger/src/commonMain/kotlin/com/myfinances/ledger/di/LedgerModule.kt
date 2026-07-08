@@ -30,6 +30,7 @@ val ledgerModule = module {
             ledgerEntryDao = database.ledgerEntryDao(),
             postingDao = database.postingDao(),
             ledgerWriteDao = database.ledgerWriteDao(),
+            categoryAllocationDao = database.categoryAllocationDao(),
         )
     }
 

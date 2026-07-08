@@ -42,6 +42,7 @@ kotlin {
             implementation(libs.robolectric)
             implementation(libs.androidx.test.core)
             implementation(libs.sqlite.framework)
+            implementation(libs.room.testing)
         }
     }
 }
@@ -72,6 +73,14 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+        }
+    }
+
+    // Exposes the Room schema history as a test asset so MigrationTestHelper can load
+    // each versioned schema JSON when validating a migration.
+    sourceSets {
+        getByName("test") {
+            assets.srcDirs("$projectDir/schemas")
         }
     }
 }

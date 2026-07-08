@@ -1,5 +1,6 @@
 package com.myfinances.ledger.db
 
+import com.myfinances.ledger.domain.CategoryAllocation
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -8,13 +9,17 @@ import com.myfinances.ledger.domain.SourceOfEntry
 import kotlinx.datetime.Instant
 
 /**
- * Converts a persisted [LedgerEntryEntity] and its [postings] back into the domain
- * [LedgerEntry] they represent.
+ * Converts a persisted [LedgerEntryEntity] and its [postings]/[categoryAllocations] back
+ * into the domain [LedgerEntry] they represent.
  *
  * [postings] must be the full set of [PostingEntity] rows for this entry, already
- * converted to domain [Posting] objects (see [PostingEntity.toDomain]).
+ * converted to domain [Posting] objects (see [PostingEntity.toDomain]). [categoryAllocations]
+ * defaults to empty for the common single-category entry.
  */
-fun LedgerEntryEntity.toDomain(postings: List<Posting>): LedgerEntry = LedgerEntry(
+fun LedgerEntryEntity.toDomain(
+    postings: List<Posting>,
+    categoryAllocations: List<CategoryAllocation> = emptyList(),
+): LedgerEntry = LedgerEntry(
     id = id,
     entryType = EntryType.valueOf(entryType),
     postings = postings,
@@ -29,6 +34,7 @@ fun LedgerEntryEntity.toDomain(postings: List<Posting>): LedgerEntry = LedgerEnt
     sourceOfEntry = SourceOfEntry.valueOf(sourceOfEntry),
     recurringOccurrenceId = recurringOccurrenceId,
     archivedAt = archivedAt?.let { Instant.fromEpochMilliseconds(it) },
+    categoryAllocations = categoryAllocations,
 )
 
 /**

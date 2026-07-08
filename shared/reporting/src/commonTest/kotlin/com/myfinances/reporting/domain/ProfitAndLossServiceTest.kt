@@ -3,6 +3,7 @@ package com.myfinances.reporting.domain
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
+import com.myfinances.ledger.domain.CategoryAllocation
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -33,6 +34,21 @@ class ProfitAndLossServiceTest {
 
     private fun category(id: String, name: String, parentId: String? = null, kind: CategoryKind = CategoryKind.EXPENSE) =
         Category(id = id, name = name, parentId = parentId, kind = kind)
+
+    private fun splitEntry(
+        id: String,
+        type: EntryType,
+        amount: String,
+        occurredAt: LocalDate,
+        allocations: List<CategoryAllocation>,
+    ) = LedgerEntry(
+        id = id,
+        entryType = type,
+        postings = listOf(Posting(id = "$id-p", ledgerEntryId = id, accountId = "acc-1", amount = BigDecimal.parseString(amount), currency = usd)),
+        occurredAt = Instant.parse("${occurredAt}T00:00:00Z"),
+        recordedAt = Instant.parse("2026-01-01T00:00:00Z"),
+        categoryAllocations = allocations,
+    )
 
     @Test
     fun `summarize computes income, expenses, and net`() {
@@ -196,5 +212,65 @@ class ProfitAndLossServiceTest {
         assertEquals(Money(BigDecimal.parseString("50"), usd), report.totalExpenses)
         assertTrue(report.incomeByCategory.isEmpty())
         assertTrue(report.expensesByCategory.isEmpty())
+    }
+
+    @Test
+    fun `split expense emits one breakdown pair per allocation instead of one combined pair`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val categories = listOf(category("groceries", "Groceries"), category("household", "Household"))
+        val entries = listOf(
+            splitEntry(
+                "e1",
+                EntryType.EXPENSE,
+                "-100",
+                LocalDate(2026, 1, 5),
+                listOf(
+                    CategoryAllocation("groceries", Money(BigDecimal.parseString("60"), usd)),
+                    CategoryAllocation("household", Money(BigDecimal.parseString("40"), usd)),
+                ),
+            ),
+        )
+
+        val report = service.summarize(entries, categories, from, to, usd)
+
+        assertEquals(Money(BigDecimal.parseString("60"), usd), report.expensesByCategory.single { it.categoryId == "groceries" }.amount)
+        assertEquals(Money(BigDecimal.parseString("40"), usd), report.expensesByCategory.single { it.categoryId == "household" }.amount)
+    }
+
+    @Test
+    fun `split income emits one breakdown pair per allocation with the correct sign`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val categories = listOf(
+            category("salary", "Salary", kind = CategoryKind.INCOME),
+            category("bonus", "Bonus", kind = CategoryKind.INCOME),
+        )
+        val entries = listOf(
+            splitEntry(
+                "e1",
+                EntryType.INCOME,
+                "1000",
+                LocalDate(2026, 1, 5),
+                listOf(
+                    CategoryAllocation("salary", Money(BigDecimal.parseString("800"), usd)),
+                    CategoryAllocation("bonus", Money(BigDecimal.parseString("200"), usd)),
+                ),
+            ),
+        )
+
+        val report = service.summarize(entries, categories, from, to, usd)
+
+        assertEquals(Money(BigDecimal.parseString("800"), usd), report.incomeByCategory.single { it.categoryId == "salary" }.amount)
+        assertEquals(Money(BigDecimal.parseString("200"), usd), report.incomeByCategory.single { it.categoryId == "bonus" }.amount)
+    }
+
+    @Test
+    fun `non-split entries keep the existing single-category breakdown behavior`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val categories = listOf(category("food", "Food"))
+        val entries = listOf(entry("e1", EntryType.EXPENSE, "-100", LocalDate(2026, 1, 5), categoryId = "food"))
+
+        val report = service.summarize(entries, categories, from, to, usd)
+
+        assertEquals(Money(BigDecimal.parseString("100"), usd), report.expensesByCategory.single { it.categoryId == "food" }.amount)
     }
 }

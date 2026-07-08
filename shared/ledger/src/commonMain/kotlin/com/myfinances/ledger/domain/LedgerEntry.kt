@@ -1,19 +1,25 @@
 package com.myfinances.ledger.domain
 
+import com.myfinances.money.Money
 import kotlinx.datetime.Instant
 
 /**
- * The unified economic record — income, expense, transfer, or adjustment (ADR-1).
+ * The unified economic record — income, expense, transfer, or adjustment.
  *
  * Invariants:
- *  - INCOME / EXPENSE / ADJUSTMENT: exactly 1 [Posting] (R-TXN-06).
- *  - TRANSFER: exactly 2 [Posting]s (R-TXN-06).
- *  - TRANSFER / ADJUSTMENT: [categoryId] must be null (R-TXN-07).
+ *  - INCOME / EXPENSE / ADJUSTMENT: exactly 1 [Posting].
+ *  - TRANSFER: exactly 2 [Posting]s (money always moves between two accounts).
+ *  - TRANSFER / ADJUSTMENT: [categoryId] must be null (they don't represent spend or income).
+ *  - The category axis is either single ([categoryId] set, [categoryAllocations] empty) or
+ *    split ([categoryId] null, 2+ [categoryAllocations]) — never both, never exactly one
+ *    allocation. Only INCOME / EXPENSE may be split; the allocation amounts must sum to
+ *    exactly the entry's one posting amount, in the same currency.
  *
  * Derived:
- *  - [isEconomicEvent]: true for INCOME / EXPENSE; false for TRANSFER / ADJUSTMENT (R3, R4).
+ *  - [isEconomicEvent]: true for INCOME / EXPENSE; false for TRANSFER / ADJUSTMENT.
  *
- * v2-readiness fields (R-V2-01):
+ * v2-readiness fields (kept nullable/defaulted from v1 so a later bank-sync feature needs
+ * no destructive migration):
  *  - [externalId]: nullable string; set by bank-sync in v2.
  *  - [reconciliationStatus]: defaults to [ReconciliationStatus.UNRECONCILED].
  *  - [sourceOfEntry]: defaults to [SourceOfEntry.MANUAL].
@@ -29,15 +35,17 @@ data class LedgerEntry(
     val note: String? = null,
     val categoryId: String? = null,
     val incomeSourceId: String? = null,
-    // v2-readiness fields (R-V2-01)
+    // v2-readiness fields — kept nullable/defaulted so a later bank-sync feature needs no destructive migration
     val externalId: String? = null,
     val reconciliationStatus: ReconciliationStatus = ReconciliationStatus.UNRECONCILED,
     val sourceOfEntry: SourceOfEntry = SourceOfEntry.MANUAL,
     val recurringOccurrenceId: String? = null,
     val archivedAt: Instant? = null,
+    val categoryAllocations: List<CategoryAllocation> = emptyList(),
 ) {
     init {
-        // Posting cardinality (R-TXN-06)
+        // an entry's leg count depends on its type: a transfer always moves money between
+        // two accounts, everything else affects exactly one account
         when (entryType) {
             EntryType.TRANSFER -> require(postings.size == 2) {
                 "Transfer must have exactly 2 postings, got ${postings.size}"
@@ -49,16 +57,42 @@ data class LedgerEntry(
             }
         }
 
-        // Category constraint (R-TXN-07)
+        // transfers and adjustments move or correct money without representing spend or
+        // income, so they never carry a category
         if (entryType == EntryType.TRANSFER || entryType == EntryType.ADJUSTMENT) {
             require(categoryId == null) {
                 "${entryType.name} must not have a categoryId, got '$categoryId'"
             }
         }
+
+        // the category axis is either a single categoryId or a set of split allocations,
+        // never both, and only income/expense entries represent spend that can be split
+        if (categoryAllocations.isNotEmpty()) {
+            require(categoryId == null) {
+                "An entry cannot have both a categoryId and categoryAllocations"
+            }
+            require(categoryAllocations.size >= 2) {
+                "A split entry needs at least 2 category allocations, got ${categoryAllocations.size}"
+            }
+            require(entryType == EntryType.INCOME || entryType == EntryType.EXPENSE) {
+                "${entryType.name} entries cannot be split across categories"
+            }
+
+            // Money.plus enforces matching currencies for us, so a mismatched allocation
+            // throws CurrencyMismatchException right where the mismatch happens
+            val posting = postings.single()
+            val allocatedTotal = categoryAllocations.fold(Money.zero(posting.currency)) { acc, allocation ->
+                acc + allocation.amount
+            }
+            val postingAmount = Money(posting.amount.abs(), posting.currency)
+            require(allocatedTotal.amount.compareTo(postingAmount.amount) == 0) {
+                "Category allocations must sum to the posting amount: expected ${postingAmount.amount}, got ${allocatedTotal.amount}"
+            }
+        }
     }
 
     /**
-     * True for INCOME and EXPENSE; false for TRANSFER and ADJUSTMENT (R3, R4).
+     * True for INCOME and EXPENSE; false for TRANSFER and ADJUSTMENT.
      * Excludes this entry from P&L reporting when false.
      */
     val isEconomicEvent: Boolean
