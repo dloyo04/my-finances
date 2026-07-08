@@ -24,7 +24,7 @@ class LedgerEntryTest {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `posting amount must not be zero (CC-01)`() {
+    fun `posting amount must not be zero`() {
         assertFailsWith<IllegalArgumentException> {
             Posting(
                 id = "p1",
@@ -74,7 +74,7 @@ class LedgerEntryTest {
     }
 
     // -------------------------------------------------------------------------
-    // isEconomicEvent derivation (R-TXN-05, R-TRF-03, design R3/R4)
+    // isEconomicEvent derivation
     // -------------------------------------------------------------------------
 
     @Test
@@ -90,7 +90,7 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `transfer entry isEconomicEvent = false (R3)`() {
+    fun `transfer entry isEconomicEvent = false`() {
         val entry = buildEntry(
             EntryType.TRANSFER,
             listOf(
@@ -102,13 +102,13 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `adjustment entry isEconomicEvent = false (R4)`() {
+    fun `adjustment entry isEconomicEvent = false`() {
         val entry = buildEntry(EntryType.ADJUSTMENT, listOf(posting(accountId, BigDecimal.fromInt(50))))
         assertFalse(entry.isEconomicEvent)
     }
 
     // -------------------------------------------------------------------------
-    // Posting cardinality invariants (R-TXN-06, R-TXN-07)
+    // Posting cardinality invariants
     // -------------------------------------------------------------------------
 
     @Test
@@ -144,7 +144,7 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `transfer entry with exactly 2 postings is valid (R-TXN-06)`() {
+    fun `transfer entry with exactly 2 postings is valid`() {
         val entry = buildEntry(
             EntryType.TRANSFER,
             listOf(
@@ -156,14 +156,14 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `transfer entry with 1 posting throws (R-TXN-06)`() {
+    fun `transfer entry with 1 posting throws`() {
         assertFailsWith<IllegalArgumentException> {
             buildEntry(EntryType.TRANSFER, listOf(posting(accountId, BigDecimal.fromInt(-500))))
         }
     }
 
     @Test
-    fun `transfer entry with 3 postings throws (R-TXN-06)`() {
+    fun `transfer entry with 3 postings throws`() {
         assertFailsWith<IllegalArgumentException> {
             buildEntry(
                 EntryType.TRANSFER,
@@ -196,11 +196,11 @@ class LedgerEntryTest {
     }
 
     // -------------------------------------------------------------------------
-    // categoryId constraints (R-TXN-07: transfer/adjustment must not have category)
+    // categoryId constraints: transfer/adjustment must not have a category
     // -------------------------------------------------------------------------
 
     @Test
-    fun `transfer with categoryId throws (R-TXN-07)`() {
+    fun `transfer with categoryId throws`() {
         assertFailsWith<IllegalArgumentException> {
             buildEntry(
                 EntryType.TRANSFER,
@@ -214,7 +214,7 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `adjustment with categoryId throws (R-TXN-07)`() {
+    fun `adjustment with categoryId throws`() {
         assertFailsWith<IllegalArgumentException> {
             buildEntry(
                 EntryType.ADJUSTMENT,
@@ -245,7 +245,7 @@ class LedgerEntryTest {
     }
 
     // -------------------------------------------------------------------------
-    // v2-readiness fields (R-V2-01, CC-08)
+    // v2-readiness fields
     // -------------------------------------------------------------------------
 
     @Test
@@ -276,8 +276,131 @@ class LedgerEntryTest {
     }
 
     // -------------------------------------------------------------------------
+    // split transaction invariants
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `pre-existing single-category entry with empty allocations remains valid`() {
+        val entry = buildEntry(
+            EntryType.EXPENSE,
+            listOf(posting(accountId, BigDecimal.fromInt(-100))),
+            categoryId = "cat-food",
+        )
+        assertEquals("cat-food", entry.categoryId)
+        assertTrue(entry.categoryAllocations.isEmpty())
+    }
+
+    @Test
+    fun `split expense entry with null categoryId and 2 allocations is valid`() {
+        val entry = buildEntry(
+            EntryType.EXPENSE,
+            listOf(posting(accountId, BigDecimal.fromInt(-100))),
+            categoryId = null,
+            categoryAllocations = listOf(
+                allocation("cat-groceries", BigDecimal.fromInt(60)),
+                allocation("cat-household", BigDecimal.fromInt(40)),
+            ),
+        )
+        assertEquals(2, entry.categoryAllocations.size)
+    }
+
+    @Test
+    fun `both categoryId and categoryAllocations populated throws`() {
+        assertFailsWith<IllegalArgumentException> {
+            buildEntry(
+                EntryType.EXPENSE,
+                listOf(posting(accountId, BigDecimal.fromInt(-100))),
+                categoryId = "cat-food",
+                categoryAllocations = listOf(
+                    allocation("cat-groceries", BigDecimal.fromInt(60)),
+                    allocation("cat-household", BigDecimal.fromInt(40)),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `a single category allocation throws (split requires at least 2)`() {
+        assertFailsWith<IllegalArgumentException> {
+            buildEntry(
+                EntryType.EXPENSE,
+                listOf(posting(accountId, BigDecimal.fromInt(-100))),
+                categoryId = null,
+                categoryAllocations = listOf(allocation("cat-groceries", BigDecimal.fromInt(100))),
+            )
+        }
+    }
+
+    @Test
+    fun `split allocations summing to less than the posting amount throws`() {
+        assertFailsWith<IllegalArgumentException> {
+            buildEntry(
+                EntryType.EXPENSE,
+                listOf(posting(accountId, BigDecimal.fromInt(-100))),
+                categoryId = null,
+                categoryAllocations = listOf(
+                    allocation("cat-groceries", BigDecimal.fromInt(60)),
+                    allocation("cat-household", BigDecimal.fromInt(30)),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `split allocation in a different currency than the posting throws`() {
+        assertFailsWith<IllegalArgumentException> {
+            buildEntry(
+                EntryType.EXPENSE,
+                listOf(posting(accountId, BigDecimal.fromInt(-100))),
+                categoryId = null,
+                categoryAllocations = listOf(
+                    allocation("cat-groceries", BigDecimal.fromInt(60)),
+                    allocation("cat-household", BigDecimal.fromInt(40), currency = ves),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `transfer with categoryAllocations throws`() {
+        assertFailsWith<IllegalArgumentException> {
+            buildEntry(
+                EntryType.TRANSFER,
+                listOf(
+                    posting(accountId, BigDecimal.fromInt(-200)),
+                    posting(accountId2, BigDecimal.fromInt(200)),
+                ),
+                categoryId = null,
+                categoryAllocations = listOf(
+                    allocation("cat-a", BigDecimal.fromInt(100)),
+                    allocation("cat-b", BigDecimal.fromInt(100)),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `split income entry emits allocations matching the posting amount`() {
+        val entry = buildEntry(
+            EntryType.INCOME,
+            listOf(posting(accountId, BigDecimal.fromInt(100))),
+            categoryId = null,
+            categoryAllocations = listOf(
+                allocation("cat-salary", BigDecimal.fromInt(70)),
+                allocation("cat-bonus", BigDecimal.fromInt(30)),
+            ),
+        )
+        assertEquals(2, entry.categoryAllocations.size)
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    private fun allocation(categoryId: String, amount: BigDecimal, currency: CurrencyCode = usd) = CategoryAllocation(
+        categoryId = categoryId,
+        amount = Money(amount, currency),
+    )
 
     private fun posting(accountId: String, amount: BigDecimal) = Posting(
         id = "p-${accountId}-${amount.toStringExpanded()}",
@@ -291,6 +414,7 @@ class LedgerEntryTest {
         entryType: EntryType,
         postings: List<Posting>,
         categoryId: String? = null,
+        categoryAllocations: List<CategoryAllocation> = emptyList(),
     ) = LedgerEntry(
         id = "e-test",
         entryType = entryType,
@@ -301,5 +425,6 @@ class LedgerEntryTest {
         note = null,
         categoryId = categoryId,
         incomeSourceId = null,
+        categoryAllocations = categoryAllocations,
     )
 }
