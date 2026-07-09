@@ -96,4 +96,15 @@ class RoomRecurringOccurrenceRepositoryTest {
 
         assertEquals(setOf("occ-1", "occ-2"), forTpl1.map { it.id }.toSet())
     }
+
+    @Test
+    fun `getAll returns every occurrence across all templates`() = runTest {
+        repository.save(stubOccurrence(id = "occ-1", templateId = "tpl-1"))
+        repository.save(stubOccurrence(id = "occ-2", templateId = "tpl-2"))
+        repository.save(stubOccurrence(id = "occ-3", templateId = "tpl-3"))
+
+        val all = repository.getAll().first()
+
+        assertEquals(setOf("occ-1", "occ-2", "occ-3"), all.map { it.id }.toSet())
+    }
 }

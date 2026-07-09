@@ -25,6 +25,9 @@ class RoomRecurringOccurrenceRepository(
     override fun getByTemplate(templateId: String): Flow<List<RecurringOccurrence>> =
         recurringOccurrenceDao.getByTemplate(templateId).map { entities -> entities.map { it.toDomain() } }
 
+    override fun getAll(): Flow<List<RecurringOccurrence>> =
+        recurringOccurrenceDao.getAll().map { entities -> entities.map { it.toDomain() } }
+
     override suspend fun findByTemplateAndDate(templateId: String, scheduledDate: LocalDate): RecurringOccurrence? =
         recurringOccurrenceDao.findByTemplateAndDate(templateId, scheduledDate.toString())?.toDomain()
 }

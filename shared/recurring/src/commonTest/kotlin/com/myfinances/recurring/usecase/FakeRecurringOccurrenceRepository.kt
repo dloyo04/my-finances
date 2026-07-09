@@ -32,6 +32,8 @@ class FakeRecurringOccurrenceRepository(
     override fun getByTemplate(templateId: String): Flow<List<RecurringOccurrence>> =
         flowOf(occurrences.values.filter { it.templateId == templateId })
 
+    override fun getAll(): Flow<List<RecurringOccurrence>> = flowOf(occurrences.values.toList())
+
     override suspend fun findByTemplateAndDate(templateId: String, scheduledDate: LocalDate): RecurringOccurrence? =
         occurrences.values.firstOrNull { it.templateId == templateId && it.scheduledDate == scheduledDate }
 }
