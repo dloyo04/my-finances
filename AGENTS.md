@@ -30,7 +30,7 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 3. **Room is an adapter** — `*Entity` mapping types only; never annotate domain classes.
 4. **Test first** — RED → GREEN → REFACTOR; tests ship in the same commit as the code they verify.
 5. **Exchange rates are frozen per transaction** — no retroactive recalculation; `convert()` throws on missing rate.
-6. **Soft delete, never hard delete** — `archivedAt` for any entity referenced by history.
+6. **Soft delete, never hard delete** — `archivedAt` for any entity referenced by history. Sanctioned exception: restoring a backup is a full replace by design (never a merge) — it may hard-delete existing rows as part of one atomic transaction that replaces the entire local data set with the backup's content. This exception applies ONLY to backup-restore writers; ordinary user-facing deletion stays soft-delete everywhere else.
 7. **No cross-capability imports** — `:shared:ledger` must not import `:shared:exchange` or any sibling.
 8. **One slice = one PR** — the USER merges; the orchestrator only raises.
 9. **Conventional commits, no AI attribution** — `feat(ledger): ...`, no `Co-Authored-By`.

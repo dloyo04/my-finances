@@ -80,4 +80,52 @@ abstract class LedgerWriteDao {
             insertCategoryAllocations(categoryAllocations)
         }
     }
+
+    @Query("DELETE FROM accounts")
+    abstract suspend fun deleteAllAccounts()
+
+    @Query("DELETE FROM ledger_entries")
+    abstract suspend fun deleteAllEntries()
+
+    @Insert
+    abstract suspend fun insertAccounts(accounts: List<AccountEntity>)
+
+    @Insert
+    abstract suspend fun insertEntries(entries: List<LedgerEntryEntity>)
+
+    /**
+     * Restore-only, full-replace write: wipes every existing account and ledger entry
+     * (deleting `ledger_entries` cascades its `postings` and `category_allocation` rows via
+     * their FK `ON DELETE CASCADE`) and inserts [accounts], [entries], [postings], and
+     * [categoryAllocations] in their place, atomically. Ids are inserted verbatim — this
+     * is the only writer that must preserve a backup's original ids rather than mint new
+     * ones.
+     *
+     * This is a deliberate, narrow exception to the project's soft-delete convention for
+     * accounts and ledger entries: it applies ONLY to restoring a backup, never to normal
+     * user-facing deletion (accounts are still archived, never hard-deleted, everywhere
+     * else). A restore replaces the entire local ledger with the backup's content in one
+     * atomic transaction — there is no partial state where some history survives and some
+     * doesn't, so there is nothing left dangling for `archivedAt`-based history to resolve
+     * against. The backup itself is the new, complete history; anything not in it is, by
+     * definition, not part of the data set being restored to.
+     */
+    @Transaction
+    open suspend fun replaceAll(
+        accounts: List<AccountEntity>,
+        entries: List<LedgerEntryEntity>,
+        postings: List<PostingEntity>,
+        categoryAllocations: List<CategoryAllocationEntity>,
+    ) {
+        deleteAllEntries()
+        deleteAllAccounts()
+        insertAccounts(accounts)
+        insertEntries(entries)
+        if (postings.isNotEmpty()) {
+            insertPostings(postings)
+        }
+        if (categoryAllocations.isNotEmpty()) {
+            insertCategoryAllocations(categoryAllocations)
+        }
+    }
 }

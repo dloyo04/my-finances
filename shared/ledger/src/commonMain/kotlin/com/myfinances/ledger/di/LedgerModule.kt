@@ -2,8 +2,10 @@ package com.myfinances.ledger.di
 
 import com.myfinances.ledger.db.AppDatabase
 import com.myfinances.ledger.db.RoomAccountRepository
+import com.myfinances.ledger.db.RoomLedgerBackupWriter
 import com.myfinances.ledger.db.RoomLedgerEntryRepository
 import com.myfinances.ledger.repository.AccountRepository
+import com.myfinances.ledger.repository.LedgerBackupWriter
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.ledger.usecase.ArchiveAccountUseCase
 import com.myfinances.ledger.usecase.CreateAccountUseCase
@@ -33,6 +35,7 @@ val ledgerModule = module {
             categoryAllocationDao = database.categoryAllocationDao(),
         )
     }
+    single<LedgerBackupWriter> { RoomLedgerBackupWriter(get<AppDatabase>().ledgerWriteDao()) }
 
     factory { CreateAccountUseCase(get()) }
     factory { ArchiveAccountUseCase(get()) }
