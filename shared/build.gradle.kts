@@ -25,6 +25,7 @@ kotlin {
             api(project(":shared:reporting"))
             api(project(":shared:budgets"))
             api(project(":shared:goals"))
+            api(project(":shared:backup"))
         }
 
         commonTest.dependencies {

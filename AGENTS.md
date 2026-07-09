@@ -19,6 +19,8 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 :shared:budgets        — Budget, AvailableToBudgetService (YNAB rollover). Depends: :shared:money, :shared:ledger (account balances), :shared:categorization, :shared:reporting (category spend via ProfitAndLossService; split entries flow through automatically)
 :shared:security       — PIN/biometric gate. Depends: :shared:money (cross-cutting)
 :shared:onboarding     — First-run wizard. Depends: :shared:ledger, :shared:categorization, :shared:sources
+:shared:goals          — SavingsGoal, GoalContribution, GoalAnalyticsService. Depends: :shared:money, :shared:ledger (linked-goal balance)
+:shared:backup         — Backup export/restore DTOs and pure services (full-replace, no encryption in v1). Depends: :shared:money, :shared:ledger, :shared:categorization, :shared:sources, :shared:recurring, :shared:budgets, :shared:goals (a deliberate broad exception — composing one portable bundle needs every in-scope capability's domain types; see shared/AGENTS.md for the carve-out)
 :shared               — Aggregator: re-exports all modules via api(project(...)). No domain logic.
 :androidApp            — Compose Multiplatform UI + Room wiring. Depends: :shared only.
 ```
