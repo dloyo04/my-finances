@@ -26,6 +26,7 @@ import androidx.room.RoomDatabaseConstructor
 abstract class RecurringDatabase : RoomDatabase() {
     abstract fun recurringTemplateDao(): RecurringTemplateDao
     abstract fun recurringOccurrenceDao(): RecurringOccurrenceDao
+    abstract fun recurringWriteDao(): RecurringWriteDao
 }
 
 /**

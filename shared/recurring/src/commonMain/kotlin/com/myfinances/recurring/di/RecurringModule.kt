@@ -2,9 +2,11 @@ package com.myfinances.recurring.di
 
 import com.myfinances.ledger.usecase.CreateTransactionUseCase
 import com.myfinances.recurring.db.RecurringDatabase
+import com.myfinances.recurring.db.RoomRecurringBackupWriter
 import com.myfinances.recurring.db.RoomRecurringOccurrenceRepository
 import com.myfinances.recurring.db.RoomRecurringTemplateRepository
 import com.myfinances.recurring.domain.RecurringScheduleService
+import com.myfinances.recurring.repository.RecurringBackupWriter
 import com.myfinances.recurring.repository.RecurringOccurrenceRepository
 import com.myfinances.recurring.repository.RecurringTemplateRepository
 import com.myfinances.recurring.usecase.CancelRecurringTemplateUseCase
@@ -38,6 +40,7 @@ val recurringModule = module {
     single<RecurringOccurrenceRepository> {
         RoomRecurringOccurrenceRepository(get<RecurringDatabase>().recurringOccurrenceDao())
     }
+    single<RecurringBackupWriter> { RoomRecurringBackupWriter(get<RecurringDatabase>().recurringWriteDao()) }
     single { RecurringScheduleService() }
 
     factory { CreateRecurringTemplateUseCase(get()) }

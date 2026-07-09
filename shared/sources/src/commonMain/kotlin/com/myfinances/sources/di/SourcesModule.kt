@@ -1,8 +1,10 @@
 package com.myfinances.sources.di
 
 import com.myfinances.sources.db.RoomIncomeSourceRepository
+import com.myfinances.sources.db.RoomSourcesBackupWriter
 import com.myfinances.sources.db.SourcesDatabase
 import com.myfinances.sources.repository.IncomeSourceRepository
+import com.myfinances.sources.repository.SourcesBackupWriter
 import com.myfinances.sources.usecase.ArchiveIncomeSourceUseCase
 import com.myfinances.sources.usecase.CreateIncomeSourceUseCase
 import com.myfinances.sources.usecase.EditIncomeSourceUseCase
@@ -17,6 +19,9 @@ import org.koin.dsl.module
  */
 val sourcesModule = module {
     single<IncomeSourceRepository> { RoomIncomeSourceRepository(get<SourcesDatabase>().incomeSourceDao()) }
+    single<SourcesBackupWriter> {
+        RoomSourcesBackupWriter(get<SourcesDatabase>().incomeSourceWriteDao())
+    }
 
     factory { CreateIncomeSourceUseCase(get()) }
     factory { EditIncomeSourceUseCase(get()) }

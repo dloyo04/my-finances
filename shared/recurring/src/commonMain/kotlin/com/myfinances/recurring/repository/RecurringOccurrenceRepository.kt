@@ -25,6 +25,14 @@ interface RecurringOccurrenceRepository {
     fun getByTemplate(templateId: String): Flow<List<RecurringOccurrence>>
 
     /**
+     * Reactive stream of every occurrence across every template, including ones
+     * [getByTemplate] and [findByTemplateAndDate] never surface on their own.
+     *
+     * Used by export/backup paths that need the full occurrence set regardless of template.
+     */
+    fun getAll(): Flow<List<RecurringOccurrence>>
+
+    /**
      * The occurrence already recorded for [templateId] on [scheduledDate], if any.
      *
      * Used as an idempotency check before generating a new occurrence/ledger entry for

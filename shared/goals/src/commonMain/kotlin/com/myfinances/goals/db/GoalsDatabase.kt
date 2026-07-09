@@ -27,6 +27,7 @@ import androidx.room.RoomDatabaseConstructor
 abstract class GoalsDatabase : RoomDatabase() {
     abstract fun savingsGoalDao(): SavingsGoalDao
     abstract fun goalContributionDao(): GoalContributionDao
+    abstract fun goalsWriteDao(): GoalsWriteDao
 }
 
 /**

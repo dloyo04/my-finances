@@ -2,9 +2,11 @@ package com.myfinances.goals.di
 
 import com.myfinances.goals.db.GoalsDatabase
 import com.myfinances.goals.db.RoomGoalContributionRepository
+import com.myfinances.goals.db.RoomGoalsBackupWriter
 import com.myfinances.goals.db.RoomSavingsGoalRepository
 import com.myfinances.goals.domain.GoalAnalyticsService
 import com.myfinances.goals.repository.GoalContributionRepository
+import com.myfinances.goals.repository.GoalsBackupWriter
 import com.myfinances.goals.repository.SavingsGoalRepository
 import com.myfinances.goals.usecase.ArchiveSavingsGoalUseCase
 import com.myfinances.goals.usecase.CalculateGoalProgressUseCase
@@ -29,6 +31,7 @@ val goalsModule = module {
     single<GoalContributionRepository> {
         RoomGoalContributionRepository(get<GoalsDatabase>().goalContributionDao())
     }
+    single<GoalsBackupWriter> { RoomGoalsBackupWriter(get<GoalsDatabase>().goalsWriteDao()) }
     single { GoalAnalyticsService() }
 
     factory { CreateSavingsGoalUseCase(get()) }
