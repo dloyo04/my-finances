@@ -34,6 +34,7 @@ kotlin {
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
         }
 
         androidMain.dependencies {
@@ -43,6 +44,7 @@ kotlin {
         getByName("androidUnitTest").dependencies {
             implementation(libs.kotlin.test.junit)
             implementation(libs.junit)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }
