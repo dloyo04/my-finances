@@ -23,7 +23,9 @@ import kotlinx.datetime.Clock
  * (including archived rows — a backup must be a full snapshot, not just the active set),
  * assembles them into a [BackupSnapshot], hands that to the pure [BackupExportService],
  * and serializes the result with [BackupCodec]. Returns the encoded JSON string; actual
- * file/storage I/O is a future platform-specific adapter's responsibility (see design §7).
+ * file/storage I/O, the file picker, and any encryption wrapping are deliberately left to
+ * a future platform-specific adapter — this use case only ever produces or consumes a
+ * plain string.
  */
 class CreateBackupUseCase(
     private val accountRepository: AccountRepository,

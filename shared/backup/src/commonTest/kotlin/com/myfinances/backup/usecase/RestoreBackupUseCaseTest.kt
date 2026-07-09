@@ -1,0 +1,148 @@
+package com.myfinances.backup.usecase
+
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.myfinances.backup.data.dto.AccountDto
+import com.myfinances.backup.data.dto.BACKUP_FORMAT_VERSION
+import com.myfinances.backup.data.dto.BackupDocument
+import com.myfinances.backup.data.dto.BackupManifest
+import com.myfinances.backup.data.dto.BudgetsPayload
+import com.myfinances.backup.data.dto.CategorizationPayload
+import com.myfinances.backup.data.dto.CategoryDto
+import com.myfinances.backup.data.dto.GoalsPayload
+import com.myfinances.backup.data.dto.LedgerPayload
+import com.myfinances.backup.data.dto.MoneyDto
+import com.myfinances.backup.data.dto.RecurringPayload
+import com.myfinances.backup.data.dto.SourcesPayload
+import com.myfinances.backup.domain.BackupValidationException
+import com.myfinances.backup.domain.UnsupportedBackupVersionException
+import com.myfinances.backup.service.BackupCodec
+import com.myfinances.backup.service.BackupValidationService
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+
+class RestoreBackupUseCaseTest {
+
+    private fun emptyDocument(): BackupDocument = BackupDocument(
+        manifest = BackupManifest(
+            backupFormatVersion = BACKUP_FORMAT_VERSION,
+            appVersion = "1.0.0",
+            createdAt = Instant.parse("2026-07-09T00:00:00Z"),
+            entityCounts = mapOf("accounts" to 0),
+        ),
+        ledger = LedgerPayload(accounts = emptyList(), entries = emptyList()),
+        categorization = CategorizationPayload(categories = emptyList()),
+        sources = SourcesPayload(sources = emptyList()),
+        recurring = RecurringPayload(templates = emptyList(), occurrences = emptyList()),
+        budgets = BudgetsPayload(budgets = emptyList()),
+        goals = GoalsPayload(goals = emptyList(), contributions = emptyList()),
+    )
+
+    private fun accountDto(id: String) = AccountDto(
+        id = id,
+        name = "Checking",
+        accountType = "CASH",
+        currency = "USD",
+        openingBalance = MoneyDto(BigDecimal.parseString("100"), "USD"),
+        openingDate = LocalDate(2026, 1, 1),
+    )
+
+    private class Writers {
+        val ledger = FakeLedgerBackupWriter()
+        val categorization = FakeCategorizationBackupWriter()
+        val sources = FakeSourcesBackupWriter()
+        val recurring = FakeRecurringBackupWriter()
+        val budgets = FakeBudgetsBackupWriter()
+        val goals = FakeGoalsBackupWriter()
+
+        fun useCase() = RestoreBackupUseCase(
+            validationService = BackupValidationService(),
+            ledgerBackupWriter = ledger,
+            categorizationBackupWriter = categorization,
+            sourcesBackupWriter = sources,
+            recurringBackupWriter = recurring,
+            budgetsBackupWriter = budgets,
+            goalsBackupWriter = goals,
+        )
+    }
+
+    @Test
+    fun `invoke decodes, validates and writes an empty bundle to every writer`() = runTest {
+        val writers = Writers()
+        val json = BackupCodec.encode(emptyDocument())
+
+        writers.useCase().invoke(json)
+
+        assertEquals(1, writers.ledger.replaceAllCallCount)
+        assertEquals(1, writers.categorization.replaceAllCallCount)
+        assertEquals(1, writers.sources.replaceAllCallCount)
+        assertEquals(1, writers.recurring.replaceAllCallCount)
+        assertEquals(1, writers.budgets.replaceAllCallCount)
+        assertEquals(1, writers.goals.replaceAllCallCount)
+    }
+
+    @Test
+    fun `invoke writes the validated accounts to the ledger writer`() = runTest {
+        val writers = Writers()
+        val document = emptyDocument().copy(
+            ledger = LedgerPayload(accounts = listOf(accountDto("acc-1")), entries = emptyList()),
+        )
+        val json = BackupCodec.encode(document)
+
+        writers.useCase().invoke(json)
+
+        assertEquals(listOf("acc-1"), writers.ledger.accounts.map { it.id })
+    }
+
+    @Test
+    fun `invoke throws on malformed JSON and touches no writer`() = runTest {
+        val writers = Writers()
+
+        assertFailsWith<Exception> {
+            writers.useCase().invoke("not json")
+        }
+
+        assertEquals(0, writers.ledger.replaceAllCallCount)
+        assertEquals(0, writers.categorization.replaceAllCallCount)
+    }
+
+    @Test
+    fun `invoke rejects an unsupported format version and touches no writer`() = runTest {
+        val writers = Writers()
+        val document = emptyDocument().copy(
+            manifest = emptyDocument().manifest.copy(backupFormatVersion = 999),
+        )
+        val json = BackupCodec.encode(document)
+
+        assertFailsWith<UnsupportedBackupVersionException> {
+            writers.useCase().invoke(json)
+        }
+
+        assertEquals(0, writers.ledger.replaceAllCallCount)
+        assertEquals(0, writers.categorization.replaceAllCallCount)
+        assertEquals(0, writers.sources.replaceAllCallCount)
+        assertEquals(0, writers.recurring.replaceAllCallCount)
+        assertEquals(0, writers.budgets.replaceAllCallCount)
+        assertEquals(0, writers.goals.replaceAllCallCount)
+    }
+
+    @Test
+    fun `invoke rejects a bundle with a dangling reference and touches no writer`() = runTest {
+        val writers = Writers()
+        val blankNameCategory = CategoryDto(id = "cat-1", name = "   ", kind = "EXPENSE")
+        val document = emptyDocument().copy(
+            categorization = CategorizationPayload(categories = listOf(blankNameCategory)),
+        )
+        val json = BackupCodec.encode(document)
+
+        assertFailsWith<BackupValidationException> {
+            writers.useCase().invoke(json)
+        }
+
+        assertEquals(0, writers.ledger.replaceAllCallCount)
+        assertEquals(0, writers.categorization.replaceAllCallCount)
+    }
+}
