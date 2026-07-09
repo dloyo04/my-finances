@@ -23,6 +23,7 @@ import androidx.room.RoomDatabaseConstructor
 @ConstructedBy(CategorizationDatabaseConstructor::class)
 abstract class CategorizationDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
+    abstract fun categoryWriteDao(): CategoryWriteDao
 }
 
 /**

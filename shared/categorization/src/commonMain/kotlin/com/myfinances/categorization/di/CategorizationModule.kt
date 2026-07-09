@@ -1,9 +1,11 @@
 package com.myfinances.categorization.di
 
 import com.myfinances.categorization.db.CategorizationDatabase
+import com.myfinances.categorization.db.RoomCategorizationBackupWriter
 import com.myfinances.categorization.db.RoomCategoryRepository
 import com.myfinances.categorization.domain.CategoryTreeSeeder
 import com.myfinances.categorization.domain.CategoryTreeService
+import com.myfinances.categorization.repository.CategorizationBackupWriter
 import com.myfinances.categorization.repository.CategoryRepository
 import com.myfinances.categorization.usecase.ArchiveCategoryUseCase
 import com.myfinances.categorization.usecase.CreateCategoryUseCase
@@ -20,6 +22,9 @@ import org.koin.dsl.module
  */
 val categorizationModule = module {
     single<CategoryRepository> { RoomCategoryRepository(get<CategorizationDatabase>().categoryDao()) }
+    single<CategorizationBackupWriter> {
+        RoomCategorizationBackupWriter(get<CategorizationDatabase>().categoryWriteDao())
+    }
     single { CategoryTreeService() }
     single { CategoryTreeSeeder(get()) }
 
