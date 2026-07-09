@@ -23,6 +23,7 @@ import androidx.room.RoomDatabaseConstructor
 @ConstructedBy(SourcesDatabaseConstructor::class)
 abstract class SourcesDatabase : RoomDatabase() {
     abstract fun incomeSourceDao(): IncomeSourceDao
+    abstract fun incomeSourceWriteDao(): IncomeSourceWriteDao
 }
 
 /**
