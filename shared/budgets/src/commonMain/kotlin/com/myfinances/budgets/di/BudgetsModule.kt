@@ -2,7 +2,9 @@ package com.myfinances.budgets.di
 
 import com.myfinances.budgets.db.BudgetsDatabase
 import com.myfinances.budgets.db.RoomBudgetRepository
+import com.myfinances.budgets.db.RoomBudgetsBackupWriter
 import com.myfinances.budgets.repository.BudgetRepository
+import com.myfinances.budgets.repository.BudgetsBackupWriter
 import com.myfinances.budgets.usecase.CalculateBudgetSpentUseCase
 import com.myfinances.budgets.usecase.CreateBudgetUseCase
 import com.myfinances.budgets.usecase.DeleteBudgetUseCase
@@ -20,6 +22,9 @@ import org.koin.dsl.module
 val budgetsModule = module {
     single<BudgetRepository> {
         RoomBudgetRepository(get<BudgetsDatabase>().budgetDao())
+    }
+    single<BudgetsBackupWriter> {
+        RoomBudgetsBackupWriter(get<BudgetsDatabase>().budgetWriteDao())
     }
 
     factory { CreateBudgetUseCase(get()) }

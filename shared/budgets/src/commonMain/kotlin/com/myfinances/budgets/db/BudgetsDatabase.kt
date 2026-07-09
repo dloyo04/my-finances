@@ -24,6 +24,7 @@ import androidx.room.RoomDatabaseConstructor
 @ConstructedBy(BudgetsDatabaseConstructor::class)
 abstract class BudgetsDatabase : RoomDatabase() {
     abstract fun budgetDao(): BudgetDao
+    abstract fun budgetWriteDao(): BudgetWriteDao
 }
 
 /**
