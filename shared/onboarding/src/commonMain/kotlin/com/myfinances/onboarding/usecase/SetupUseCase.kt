@@ -1,6 +1,7 @@
 package com.myfinances.onboarding.usecase
 
 import com.myfinances.categorization.domain.CategoryTreeSeeder
+import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.usecase.CreateAccountUseCase
 import com.myfinances.onboarding.domain.OnboardingStateRepository
@@ -29,6 +30,21 @@ class SetupUseCase(
     suspend operator fun invoke(input: SetupInput): SetupResult {
         // 1. Seed default categories (idempotent — no-op if any category already exists).
         categoryTreeSeeder.seedIfEmpty()
+
+        // 2. Create the first account, unless a re-run already created it under this id —
+        // resuming an interrupted setup must not attempt to insert a duplicate account.
+        if (accountRepository.getById(input.account.id) == null) {
+            createAccountUseCase(
+                Account(
+                    id = input.account.id,
+                    name = input.account.name,
+                    accountType = input.account.accountType,
+                    currency = input.account.currency,
+                    openingBalance = input.account.openingBalance,
+                    openingDate = input.account.openingDate,
+                ),
+            )
+        }
 
         return SetupResult.Success
     }

@@ -72,4 +72,37 @@ class SetupUseCaseTest {
 
         assertEquals(0, categoryRepository.createAllCallCount)
     }
+
+    @Test
+    fun `invoke creates the first account when it does not exist yet`() = runTest {
+        val accountRepository = FakeAccountRepository()
+        val useCase = buildUseCase(accountRepository = accountRepository)
+
+        useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
+
+        assertEquals(1, accountRepository.createCallCount)
+        assertTrue(accountRepository.getById(account.id) != null)
+    }
+
+    @Test
+    fun `invoke does not recreate the account on a re-run with the same id`() = runTest {
+        val accountRepository = FakeAccountRepository(
+            initialAccounts = listOf(
+                com.myfinances.ledger.domain.Account(
+                    id = account.id,
+                    name = account.name,
+                    accountType = account.accountType,
+                    currency = account.currency,
+                    openingBalance = account.openingBalance,
+                    openingDate = account.openingDate,
+                ),
+            ),
+        )
+        val useCase = buildUseCase(accountRepository = accountRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
+
+        assertEquals(0, accountRepository.createCallCount)
+        assertEquals(SetupResult.Success, result)
+    }
 }
