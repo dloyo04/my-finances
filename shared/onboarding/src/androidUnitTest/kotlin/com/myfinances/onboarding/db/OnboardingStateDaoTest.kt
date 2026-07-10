@@ -72,4 +72,26 @@ class OnboardingStateDaoTest {
         assertEquals("EUR", loaded?.baseCurrency)
         assertTrue(loaded!!.firstRunComplete)
     }
+
+    @Test
+    fun `persistBaseCurrency keeps prior completion flag`() = runTest {
+        dao.markSetupComplete()
+
+        dao.persistBaseCurrency("EUR")
+
+        val loaded = dao.get()
+        assertEquals("EUR", loaded?.baseCurrency)
+        assertTrue(loaded!!.firstRunComplete)
+    }
+
+    @Test
+    fun `markSetupComplete keeps prior base currency`() = runTest {
+        dao.persistBaseCurrency("VES")
+
+        dao.markSetupComplete()
+
+        val loaded = dao.get()
+        assertEquals("VES", loaded?.baseCurrency)
+        assertTrue(loaded!!.firstRunComplete)
+    }
 }

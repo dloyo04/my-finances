@@ -6,10 +6,10 @@ import com.myfinances.onboarding.domain.OnboardingStateRepository
 /**
  * Room-backed adapter for [OnboardingStateRepository], delegating to [OnboardingStateDao].
  *
- * Base currency and completion flag are separate writes on the same singleton row: each
- * write reads the current row first so it can preserve the other column's value, making
- * `persistBaseCurrency` and `markSetupComplete` independent partial updates rather than
- * clobbering each other.
+ * Base currency and completion flag are separate writes on the same singleton row.
+ * `persistBaseCurrency` and `markSetupComplete` delegate to [OnboardingStateDao]'s
+ * `@Transaction`-wrapped read-modify-write methods, so each is an atomic partial update that
+ * preserves the other column's value without racing a concurrent write to the same row.
  */
 class RoomOnboardingStateRepository(
     private val onboardingStateDao: OnboardingStateDao,
@@ -19,25 +19,13 @@ class RoomOnboardingStateRepository(
         onboardingStateDao.get()?.baseCurrency?.let { CurrencyCode(it) }
 
     override suspend fun persistBaseCurrency(code: CurrencyCode) {
-        val existing = onboardingStateDao.get()
-        onboardingStateDao.upsert(
-            OnboardingStateEntity(
-                baseCurrency = code.value,
-                firstRunComplete = existing?.firstRunComplete ?: false,
-            ),
-        )
+        onboardingStateDao.persistBaseCurrency(code.value)
     }
 
     override suspend fun isSetupComplete(): Boolean =
         onboardingStateDao.get()?.firstRunComplete ?: false
 
     override suspend fun markSetupComplete() {
-        val existing = onboardingStateDao.get()
-        onboardingStateDao.upsert(
-            OnboardingStateEntity(
-                baseCurrency = existing?.baseCurrency,
-                firstRunComplete = true,
-            ),
-        )
+        onboardingStateDao.markSetupComplete()
     }
 }
