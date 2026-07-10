@@ -11,6 +11,7 @@ import com.myfinances.onboarding.domain.OnboardingStateRepository
 class FakeOnboardingStateRepository(
     initialBaseCurrency: CurrencyCode? = null,
     initialSetupComplete: Boolean = false,
+    private val throwOnPersistBaseCurrency: Throwable? = null,
 ) : OnboardingStateRepository {
 
     private var baseCurrency: CurrencyCode? = initialBaseCurrency
@@ -19,6 +20,7 @@ class FakeOnboardingStateRepository(
     override suspend fun getBaseCurrency(): CurrencyCode? = baseCurrency
 
     override suspend fun persistBaseCurrency(code: CurrencyCode) {
+        throwOnPersistBaseCurrency?.let { throw it }
         baseCurrency = code
     }
 

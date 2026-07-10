@@ -13,6 +13,7 @@ import kotlinx.datetime.Clock
  */
 class FakeAccountRepository(
     initialAccounts: List<Account> = emptyList(),
+    private val throwOnCreate: Throwable? = null,
 ) : AccountRepository {
 
     private val accounts = linkedMapOf<String, Account>().apply {
@@ -23,6 +24,7 @@ class FakeAccountRepository(
         private set
 
     override suspend fun create(account: Account) {
+        throwOnCreate?.let { throw it }
         createCallCount++
         accounts[account.id] = account
     }
