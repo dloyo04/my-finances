@@ -92,4 +92,32 @@ class BalanceAlertServiceTest {
         val account = account(minimumBalance = null, alertEnabled = true)
         assertNull(service.classify(account, money(50)))
     }
+
+    // Negative-balance boundaries (realistic for credit-card-reserved accounts)
+    @Test
+    fun `negative current balance below a positive minimum is CRITICAL`() {
+        val account = account(minimumBalance = money(100), alertEnabled = true)
+        assertEquals(AlertLevel.CRITICAL, service.classify(account, money(-10)))
+    }
+
+    @Test
+    fun `negative current balance above a negative minimum is OK`() {
+        val account = account(minimumBalance = Money(BigDecimal.fromInt(-100), usd), alertEnabled = true)
+        assertEquals(AlertLevel.OK, service.classify(account, money(-50)))
+    }
+
+    @Test
+    fun `negative current balance below a negative minimum is CRITICAL`() {
+        val account = account(minimumBalance = Money(BigDecimal.fromInt(-100), usd), alertEnabled = true)
+        assertEquals(AlertLevel.CRITICAL, service.classify(account, Money(BigDecimal.fromInt(-150), usd)))
+    }
+
+    @Test
+    fun `negative current balance exactly at a negative minimum is OK, not WARNING, because the ratio ceiling flips below the minimum`() {
+        // With a negative minimumBalance, minimum * warningThresholdRatio (1.20) is MORE
+        // negative than the minimum itself, so the WARNING band collapses to empty: any
+        // balance at or above the minimum lands directly in OK.
+        val account = account(minimumBalance = Money(BigDecimal.fromInt(-100), usd), alertEnabled = true)
+        assertEquals(AlertLevel.OK, service.classify(account, Money(BigDecimal.fromInt(-100), usd)))
+    }
 }

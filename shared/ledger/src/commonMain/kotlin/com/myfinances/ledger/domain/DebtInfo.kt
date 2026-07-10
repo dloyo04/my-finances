@@ -19,6 +19,7 @@ data class DebtInfo(
     val settledAt: Instant?,
 ) {
     init {
+        require(counterpartyName.isNotBlank()) { "counterpartyName must not be blank" }
         require((status == DebtStatus.SETTLED) == (settledAt != null)) {
             "settledAt must be non-null if and only if status is SETTLED: " +
                 "status=$status, settledAt=$settledAt"

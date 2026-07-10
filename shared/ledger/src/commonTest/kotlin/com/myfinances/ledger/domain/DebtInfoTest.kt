@@ -60,6 +60,30 @@ class DebtInfoTest {
     }
 
     @Test
+    fun `blank counterpartyName is rejected`() {
+        assertFailsWith<IllegalArgumentException> {
+            DebtInfo(
+                direction = DebtDirection.OWE,
+                counterpartyName = "",
+                status = DebtStatus.OPEN,
+                settledAt = null,
+            )
+        }
+    }
+
+    @Test
+    fun `whitespace-only counterpartyName is rejected`() {
+        assertFailsWith<IllegalArgumentException> {
+            DebtInfo(
+                direction = DebtDirection.OWE,
+                counterpartyName = "   ",
+                status = DebtStatus.OPEN,
+                settledAt = null,
+            )
+        }
+    }
+
+    @Test
     fun `settle transitions OPEN to SETTLED and sets settledAt`() {
         val open = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null)
 
