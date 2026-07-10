@@ -151,4 +151,85 @@ class LedgerEntryMapperTest {
             corrupt.toDomain(postings = listOf(posting()))
         }
     }
+
+    // -------------------------------------------------------------------------
+    // toDomainOrRecover — lenient path used by the repository read side, isolates
+    // a single corrupted row's debt columns instead of throwing through the whole list
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `toDomainOrRecover recovers a corrupt row with debtInfo null instead of throwing`() {
+        val corrupt = entry().toEntity().copy(
+            debtDirection = "OWE",
+            debtCounterpartyName = null,
+            debtStatus = "OPEN",
+            debtSettledAt = null,
+        )
+
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+
+        assertNull(recovered.debtInfo)
+        assertEquals("e-1", recovered.id)
+    }
+
+    @Test
+    fun `toDomainOrRecover invokes the corruption callback with a descriptive message`() {
+        val corrupt = entry().toEntity().copy(
+            debtDirection = "OWE",
+            debtCounterpartyName = null,
+            debtStatus = "OPEN",
+            debtSettledAt = null,
+        )
+
+        var loggedMessage: String? = null
+        corrupt.toDomainOrRecover(
+            postings = listOf(posting()),
+            onCorruptDebtInfo = { loggedMessage = it },
+        )
+
+        assertEquals(true, loggedMessage?.contains("e-1"))
+    }
+
+    @Test
+    fun `toDomainOrRecover recovers when only settledAt is set among null core columns`() {
+        val corrupt = entry().toEntity().copy(
+            debtDirection = null,
+            debtCounterpartyName = null,
+            debtStatus = null,
+            debtSettledAt = now.toEpochMilliseconds(),
+        )
+
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+
+        assertNull(recovered.debtInfo)
+    }
+
+    @Test
+    fun `toDomainOrRecover recovers when the status-settledAt invariant is violated`() {
+        val corrupt = entry().toEntity().copy(
+            debtDirection = "OWE",
+            debtCounterpartyName = "Alice",
+            debtStatus = "SETTLED",
+            debtSettledAt = null,
+        )
+
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+
+        assertNull(recovered.debtInfo)
+    }
+
+    @Test
+    fun `toDomainOrRecover does not invoke the callback for a clean row`() {
+        val debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null)
+        val entity = entry(debtInfo = debtInfo).toEntity()
+
+        var called = false
+        val recovered = entity.toDomainOrRecover(
+            postings = listOf(posting()),
+            onCorruptDebtInfo = { called = true },
+        )
+
+        assertEquals(false, called)
+        assertEquals(debtInfo, recovered.debtInfo)
+    }
 }

@@ -61,10 +61,14 @@ class RoomLedgerEntryRepository(
         return entryEntity.toDomain(postings, allocations)
     }
 
+    // getByAccount/getAll use the lenient toDomainOrRecover instead of the strict toDomain:
+    // a single row with corrupt debt_* columns must not fail the whole Flow<List<LedgerEntry>>
+    // and take down the dashboard, entry list, and every report that observes it. The
+    // corrupted row is still returned (debtInfo = null) with its corruption logged.
     override fun getByAccount(accountId: String): Flow<List<LedgerEntry>> =
         ledgerEntryDao.getByAccountWithPostings(accountId).map { relations ->
             relations.map { relation ->
-                relation.entry.toDomain(
+                relation.entry.toDomainOrRecover(
                     relation.postings.map { it.toDomain() },
                     relation.categoryAllocations.map { it.toDomain() },
                 )
@@ -74,7 +78,7 @@ class RoomLedgerEntryRepository(
     override fun getAll(): Flow<List<LedgerEntry>> =
         ledgerEntryDao.getAllWithPostings().map { relations ->
             relations.map { relation ->
-                relation.entry.toDomain(
+                relation.entry.toDomainOrRecover(
                     relation.postings.map { it.toDomain() },
                     relation.categoryAllocations.map { it.toDomain() },
                 )
