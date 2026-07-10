@@ -14,11 +14,13 @@ import com.myfinances.sources.usecase.CreateIncomeSourceUseCase
 /**
  * Orchestrates first-run setup by composing the ledger, categorization, and sources
  * capabilities' public use cases and ports: seeds default categories, creates the first
- * account, validates and persists the base currency, and optionally creates a first
- * income source.
+ * account, validates and persists the base currency, optionally creates a first income
+ * source, and finally marks first-run setup complete.
  *
- * The constructor is wired against every collaborator this orchestration needs; steps are
- * implemented incrementally so the constructor shape stays stable as the body grows.
+ * Completion is recorded only once every prior step has succeeded, which makes the whole
+ * sequence safe to re-run: an interrupted run resumes from whichever step it left off at
+ * (each creation step guards against re-creating something a prior run already produced),
+ * and a run that already completed simply reaffirms that state without side effects.
  */
 class SetupUseCase(
     private val categoryTreeSeeder: CategoryTreeSeeder,
@@ -63,6 +65,13 @@ class SetupUseCase(
                 createIncomeSourceUseCase(source.id, source.name)
             }
         }
+
+        // 5. Mark first-run setup complete. This MUST be the last step, unconditional on
+        // reaching this point: every prior step has already succeeded (any earlier failure
+        // returns before this line), so a re-run interrupted before completion always leaves
+        // the flag unset and safely resumable, while a re-run after completion simply
+        // reaffirms it.
+        onboardingStateRepository.markSetupComplete()
 
         return SetupResult.Success
     }

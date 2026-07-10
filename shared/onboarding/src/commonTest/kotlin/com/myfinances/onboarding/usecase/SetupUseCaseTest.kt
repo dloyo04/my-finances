@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -141,6 +142,7 @@ class SetupUseCaseTest {
 
         assertEquals(SetupResult.FailedAt(SetupResult.Step.BASE_CURRENCY), result)
         assertNull(onboardingStateRepository.getBaseCurrency())
+        assertFalse(onboardingStateRepository.isSetupComplete())
     }
 
     @Test
@@ -189,5 +191,118 @@ class SetupUseCaseTest {
         assertEquals(0, incomeSourceRepository.createCallCount)
         assertEquals(1, incomeSourceRepository.getAll().first().size)
         assertEquals(SetupResult.Success, result)
+    }
+
+    @Test
+    fun `invoke marks first-run complete only after every prior step succeeds`() = runTest {
+        val onboardingStateRepository = FakeOnboardingStateRepository()
+        val useCase = buildUseCase(onboardingStateRepository = onboardingStateRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
+
+        assertEquals(SetupResult.Success, result)
+        assertTrue(onboardingStateRepository.isSetupComplete())
+    }
+
+    @Test
+    fun `invoke resumes an interrupted run without duplicating prior steps and marks complete exactly once`() =
+        runTest {
+            val incomeSource = FirstIncomeSourceInput(id = "income-1", name = "Salary")
+            val categoryRepository = FakeCategoryRepository(
+                initialCategories = listOf(
+                    com.myfinances.categorization.domain.Category(
+                        id = "cat-1",
+                        name = "Existing",
+                        kind = com.myfinances.categorization.domain.CategoryKind.EXPENSE,
+                    ),
+                ),
+            )
+            val accountRepository = FakeAccountRepository(
+                initialAccounts = listOf(
+                    com.myfinances.ledger.domain.Account(
+                        id = account.id,
+                        name = account.name,
+                        accountType = account.accountType,
+                        currency = account.currency,
+                        openingBalance = account.openingBalance,
+                        openingDate = account.openingDate,
+                    ),
+                ),
+            )
+            val onboardingStateRepository = FakeOnboardingStateRepository(
+                initialBaseCurrency = CurrencyCode("USD"),
+                initialSetupComplete = false,
+            )
+            val incomeSourceRepository = FakeIncomeSourceRepository()
+            val useCase = buildUseCase(
+                categoryRepository = categoryRepository,
+                accountRepository = accountRepository,
+                incomeSourceRepository = incomeSourceRepository,
+                onboardingStateRepository = onboardingStateRepository,
+            )
+
+            val result = useCase(
+                SetupInput(account = account, baseCurrency = CurrencyCode("USD"), incomeSource = incomeSource),
+            )
+
+            assertEquals(SetupResult.Success, result)
+            assertEquals(0, categoryRepository.createAllCallCount)
+            assertEquals(0, accountRepository.createCallCount)
+            assertEquals(1, incomeSourceRepository.createCallCount)
+            assertTrue(onboardingStateRepository.isSetupComplete())
+        }
+
+    @Test
+    fun `invoke re-run after setup already complete remains idempotent across every step`() = runTest {
+        val incomeSource = FirstIncomeSourceInput(id = "income-1", name = "Salary")
+        val categoryRepository = FakeCategoryRepository(
+            initialCategories = listOf(
+                com.myfinances.categorization.domain.Category(
+                    id = "cat-1",
+                    name = "Existing",
+                    kind = com.myfinances.categorization.domain.CategoryKind.EXPENSE,
+                ),
+            ),
+        )
+        val accountRepository = FakeAccountRepository(
+            initialAccounts = listOf(
+                com.myfinances.ledger.domain.Account(
+                    id = account.id,
+                    name = account.name,
+                    accountType = account.accountType,
+                    currency = account.currency,
+                    openingBalance = account.openingBalance,
+                    openingDate = account.openingDate,
+                ),
+            ),
+        )
+        val incomeSourceRepository = FakeIncomeSourceRepository(
+            initialSources = listOf(
+                com.myfinances.sources.domain.IncomeSource(
+                    id = incomeSource.id,
+                    name = incomeSource.name,
+                ),
+            ),
+        )
+        val onboardingStateRepository = FakeOnboardingStateRepository(
+            initialBaseCurrency = CurrencyCode("USD"),
+            initialSetupComplete = true,
+        )
+        val useCase = buildUseCase(
+            categoryRepository = categoryRepository,
+            accountRepository = accountRepository,
+            incomeSourceRepository = incomeSourceRepository,
+            onboardingStateRepository = onboardingStateRepository,
+        )
+
+        val result = useCase(
+            SetupInput(account = account, baseCurrency = CurrencyCode("USD"), incomeSource = incomeSource),
+        )
+
+        assertEquals(SetupResult.Success, result)
+        assertEquals(0, categoryRepository.createAllCallCount)
+        assertEquals(0, accountRepository.createCallCount)
+        assertEquals(0, incomeSourceRepository.createCallCount)
+        assertTrue(onboardingStateRepository.isSetupComplete())
     }
 }
