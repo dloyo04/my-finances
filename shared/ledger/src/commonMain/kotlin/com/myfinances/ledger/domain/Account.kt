@@ -43,8 +43,27 @@ data class Account(
     // Balance-alert fields
     val minimumBalance: Money? = null,
     val alertEnabled: Boolean = false,
-    val warningThresholdRatio: Double = 1.20,
+    val warningThresholdRatio: Double = DEFAULT_WARNING_THRESHOLD_RATIO,
 ) {
+    companion object {
+        /**
+         * Single source of truth for the default [warningThresholdRatio] (warn at 120% of
+         * the configured minimum balance). [AccountEntity][com.myfinances.ledger.db.AccountEntity]'s
+         * Room `@ColumnInfo(defaultValue = ...)` and `MIGRATION_2_3`'s raw SQL `DEFAULT`
+         * clause both reference [DEFAULT_WARNING_THRESHOLD_RATIO_SQL] instead of duplicating
+         * the literal, so the value only needs to change in one place.
+         */
+        const val DEFAULT_WARNING_THRESHOLD_RATIO: Double = 1.20
+
+        /**
+         * SQL-string form of [DEFAULT_WARNING_THRESHOLD_RATIO]. Room's `defaultValue`
+         * requires a compile-time `String`, and raw migration DDL needs a literal too — kept
+         * in sync here rather than duplicated. Must stay exactly `"1.2"` (not `"1.20"`), or
+         * the generated schema hash in `shared/ledger/schemas/.../3.json` changes.
+         */
+        const val DEFAULT_WARNING_THRESHOLD_RATIO_SQL: String = "1.2"
+    }
+
     init {
         require(name.isNotBlank()) { "Account name must not be blank" }
         require(openingBalance.amount >= com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO) {

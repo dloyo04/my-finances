@@ -3,6 +3,7 @@ package com.myfinances.ledger.db
 import androidx.room.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
+import com.myfinances.ledger.domain.Account
 
 /**
  * The ledger module's first schema migration: adds the `category_allocation` table for
@@ -57,6 +58,9 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         connection.execSQL("ALTER TABLE accounts ADD COLUMN minimum_balance_amount TEXT")
         connection.execSQL("ALTER TABLE accounts ADD COLUMN minimum_balance_currency_code TEXT")
         connection.execSQL("ALTER TABLE accounts ADD COLUMN alert_enabled INTEGER NOT NULL DEFAULT 0")
-        connection.execSQL("ALTER TABLE accounts ADD COLUMN warning_threshold_ratio REAL NOT NULL DEFAULT 1.2")
+        connection.execSQL(
+            "ALTER TABLE accounts ADD COLUMN warning_threshold_ratio REAL NOT NULL DEFAULT " +
+                Account.DEFAULT_WARNING_THRESHOLD_RATIO_SQL
+        )
     }
 }
