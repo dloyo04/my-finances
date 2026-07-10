@@ -36,3 +36,27 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
         )
     }
 }
+
+/**
+ * Adds the tags/debt columns to `ledger_entries` and the balance-alert columns to
+ * `accounts`. Purely additive `ALTER TABLE ... ADD COLUMN` statements — no existing table
+ * or row is altered otherwise.
+ *
+ * Every NOT NULL column here has a `DEFAULT` clause matching the `@ColumnInfo(defaultValue
+ * = ...)` on the corresponding entity field exactly, so Room's generated schema DDL for
+ * version 3 (see `shared/ledger/schemas/.../3.json`) matches this migration's resulting
+ * schema — a mismatch would make Room reject the database as invalid at startup.
+ */
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE ledger_entries ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'")
+        connection.execSQL("ALTER TABLE ledger_entries ADD COLUMN debt_direction TEXT")
+        connection.execSQL("ALTER TABLE ledger_entries ADD COLUMN debt_counterparty_name TEXT")
+        connection.execSQL("ALTER TABLE ledger_entries ADD COLUMN debt_status TEXT")
+        connection.execSQL("ALTER TABLE ledger_entries ADD COLUMN debt_settled_at INTEGER")
+        connection.execSQL("ALTER TABLE accounts ADD COLUMN minimum_balance_amount TEXT")
+        connection.execSQL("ALTER TABLE accounts ADD COLUMN minimum_balance_currency_code TEXT")
+        connection.execSQL("ALTER TABLE accounts ADD COLUMN alert_enabled INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE accounts ADD COLUMN warning_threshold_ratio REAL NOT NULL DEFAULT 1.2")
+    }
+}
