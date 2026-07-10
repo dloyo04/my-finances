@@ -13,6 +13,8 @@ import com.myfinances.goals.di.goalsAndroidModule
 import com.myfinances.goals.di.goalsModule
 import com.myfinances.ledger.di.ledgerAndroidModule
 import com.myfinances.ledger.di.ledgerModule
+import com.myfinances.onboarding.di.onboardingAndroidModule
+import com.myfinances.onboarding.di.onboardingModule
 import com.myfinances.recurring.di.recurringAndroidModule
 import com.myfinances.recurring.di.recurringModule
 import com.myfinances.reporting.di.reportingModule
@@ -52,6 +54,8 @@ class MyFinancesApplication : Application() {
                 budgetsModule,
                 goalsAndroidModule,
                 goalsModule,
+                onboardingAndroidModule,
+                onboardingModule,
             )
         }
 
