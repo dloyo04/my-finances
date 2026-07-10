@@ -7,6 +7,8 @@ import com.myfinances.ledger.domain.Posting
 import com.myfinances.ledger.domain.ReconciliationStatus
 import com.myfinances.ledger.domain.SourceOfEntry
 import kotlinx.datetime.Instant
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Converts a persisted [LedgerEntryEntity] and its [postings]/[categoryAllocations] back
@@ -15,6 +17,10 @@ import kotlinx.datetime.Instant
  * [postings] must be the full set of [PostingEntity] rows for this entry, already
  * converted to domain [Posting] objects (see [PostingEntity.toDomain]). [categoryAllocations]
  * defaults to empty for the common single-category entry.
+ *
+ * [LedgerEntryEntity.tags] is a JSON-encoded string column; it is decoded here into the
+ * domain's `List<String>` and encoded back on [LedgerEntry.toEntity] — no `@TypeConverter`,
+ * consistent with how every other non-primitive field in this module is hand-mapped.
  */
 fun LedgerEntryEntity.toDomain(
     postings: List<Posting>,
@@ -35,6 +41,7 @@ fun LedgerEntryEntity.toDomain(
     recurringOccurrenceId = recurringOccurrenceId,
     archivedAt = archivedAt?.let { Instant.fromEpochMilliseconds(it) },
     categoryAllocations = categoryAllocations,
+    tags = Json.decodeFromString(tags),
 )
 
 /**
@@ -57,4 +64,5 @@ fun LedgerEntry.toEntity(): LedgerEntryEntity = LedgerEntryEntity(
     sourceOfEntry = sourceOfEntry.name,
     recurringOccurrenceId = recurringOccurrenceId,
     archivedAt = archivedAt?.toEpochMilliseconds(),
+    tags = Json.encodeToString(tags),
 )

@@ -24,6 +24,10 @@ import kotlinx.datetime.Instant
  *  - [reconciliationStatus]: defaults to [ReconciliationStatus.UNRECONCILED].
  *  - [sourceOfEntry]: defaults to [SourceOfEntry.MANUAL].
  *  - [recurringOccurrenceId]: set when materialized from a recurring template.
+ *
+ * Tags ([tags]) are free-form, user-defined labels attached to an entry — empty by default.
+ * Use [withTag]/[withoutTag] to add or remove a tag immutably, and [hasTag] to test exact,
+ * case-sensitive containment (e.g. for a contains-filter over a stream of entries).
  */
 data class LedgerEntry(
     val id: String,
@@ -42,6 +46,7 @@ data class LedgerEntry(
     val recurringOccurrenceId: String? = null,
     val archivedAt: Instant? = null,
     val categoryAllocations: List<CategoryAllocation> = emptyList(),
+    val tags: List<String> = emptyList(),
 ) {
     init {
         // an entry's leg count depends on its type: a transfer always moves money between
@@ -97,4 +102,21 @@ data class LedgerEntry(
      */
     val isEconomicEvent: Boolean
         get() = entryType == EntryType.INCOME || entryType == EntryType.EXPENSE
+
+    /**
+     * Returns a copy with [tag] added, matched exactly (case-sensitive). Idempotent — a tag
+     * already present is not duplicated.
+     */
+    fun withTag(tag: String): LedgerEntry =
+        if (tag in tags) this else copy(tags = tags + tag)
+
+    /**
+     * Returns a copy with every exact, case-sensitive occurrence of [tag] removed. A no-op
+     * (returns this unchanged) if [tag] is not present.
+     */
+    fun withoutTag(tag: String): LedgerEntry =
+        if (tag !in tags) this else copy(tags = tags.filterNot { it == tag })
+
+    /** True when [tag] is present, matched exactly (case-sensitive). */
+    fun hasTag(tag: String): Boolean = tag in tags
 }
