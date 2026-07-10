@@ -4,6 +4,9 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.AccountType
 import com.myfinances.ledger.domain.CategoryAllocation
+import com.myfinances.ledger.domain.DebtDirection
+import com.myfinances.ledger.domain.DebtInfo
+import com.myfinances.ledger.domain.DebtStatus
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -167,5 +170,27 @@ class DashboardServiceTest {
 
         assertEquals(Money(BigDecimal.parseString("100"), usd), summary.totalExpenses)
         assertEquals(Money(BigDecimal.parseString("-100"), usd), summary.totalBalance)
+    }
+
+    @Test
+    fun `dashboard totals stay identical whether entries carry debtInfo or not`() {
+        val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
+        val account = account("acc-1", "Checking", "0")
+        val plainEntries = listOf(
+            entry("e1", EntryType.INCOME, "acc-1", "1000", LocalDate(2026, 1, 5)),
+            entry("e2", EntryType.EXPENSE, "acc-1", "-300", LocalDate(2026, 1, 10)),
+        )
+        val debtTaggedEntries = listOf(
+            plainEntries[0].copy(debtInfo = DebtInfo(DebtDirection.OWED_TO_ME, "Bob", DebtStatus.OPEN, null)),
+            plainEntries[1].copy(debtInfo = DebtInfo(DebtDirection.OWE, "Carol", DebtStatus.OPEN, null)),
+        )
+
+        val withoutDebt = service.summarize(listOf(account), plainEntries, from, to, usd)
+        val withDebt = service.summarize(listOf(account), debtTaggedEntries, from, to, usd)
+
+        assertEquals(withoutDebt.totalIncome, withDebt.totalIncome)
+        assertEquals(withoutDebt.totalExpenses, withDebt.totalExpenses)
+        assertEquals(withoutDebt.netSavings, withDebt.netSavings)
+        assertEquals(withoutDebt.totalBalance, withDebt.totalBalance)
     }
 }

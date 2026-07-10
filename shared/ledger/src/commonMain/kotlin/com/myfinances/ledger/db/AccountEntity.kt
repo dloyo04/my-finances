@@ -12,6 +12,10 @@ import androidx.room.PrimaryKey
  * Instants are stored as epoch milliseconds; dates are stored as ISO-8601 strings.
  *
  * The v2-readiness bank-linking fields are nullable and always null in v1.
+ *
+ * The balance-alert fields ([minimumBalanceAmount], [minimumBalanceCurrencyCode],
+ * [alertEnabled], [warningThresholdRatio]) were added in schema version 3 and default to an
+ * unset/disabled state so every pre-existing row stays valid after migration.
  */
 @Entity(tableName = "accounts")
 data class AccountEntity(
@@ -25,4 +29,8 @@ data class AccountEntity(
     @ColumnInfo(name = "archived_at") val archivedAt: Long?,
     @ColumnInfo(name = "v2_bank_institution_id") val v2BankInstitutionId: String?,
     @ColumnInfo(name = "v2_bank_account_id") val v2BankAccountId: String?,
+    @ColumnInfo(name = "minimum_balance_amount") val minimumBalanceAmount: String? = null,
+    @ColumnInfo(name = "minimum_balance_currency_code") val minimumBalanceCurrencyCode: String? = null,
+    @ColumnInfo(name = "alert_enabled", defaultValue = "0") val alertEnabled: Boolean = false,
+    @ColumnInfo(name = "warning_threshold_ratio", defaultValue = "1.2") val warningThresholdRatio: Double = 1.2,
 )

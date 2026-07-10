@@ -16,7 +16,7 @@ fun createAppDatabase(context: Context): AppDatabase {
         context = context.applicationContext,
         name = "myfinances.db",
     )
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
         .build()

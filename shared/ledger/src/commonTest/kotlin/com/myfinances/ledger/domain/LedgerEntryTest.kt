@@ -394,6 +394,76 @@ class LedgerEntryTest {
     }
 
     // -------------------------------------------------------------------------
+    // Tags
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `entry has no tags by default`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+        assertTrue(entry.tags.isEmpty())
+    }
+
+    @Test
+    fun `withTag adds a tag`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+        val tagged = entry.withTag("vacation")
+        assertEquals(listOf("vacation"), tagged.tags)
+    }
+
+    @Test
+    fun `withTag is idempotent and does not duplicate an existing tag`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+        val tagged = entry.withTag("vacation").withTag("vacation")
+        assertEquals(listOf("vacation"), tagged.tags)
+    }
+
+    @Test
+    fun `withTag exact-matches case-sensitively`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+        val tagged = entry.withTag("Vacation").withTag("vacation")
+        assertEquals(listOf("Vacation", "vacation"), tagged.tags)
+    }
+
+    @Test
+    fun `withoutTag removes all exact matches`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+            .withTag("vacation")
+        val untagged = entry.withoutTag("vacation")
+        assertTrue(untagged.tags.isEmpty())
+    }
+
+    @Test
+    fun `withoutTag on an absent tag is a no-op`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+            .withTag("vacation")
+        val stillTagged = entry.withoutTag("gift")
+        assertEquals(listOf("vacation"), stillTagged.tags)
+    }
+
+    @Test
+    fun `hasTag reports exact case-sensitive containment`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+            .withTag("vacation")
+        assertTrue(entry.hasTag("vacation"))
+        assertFalse(entry.hasTag("gift"))
+        assertFalse(entry.hasTag("Vacation"))
+    }
+
+    @Test
+    fun `tag CRUD round-trip via double-add, contains-filter and removal`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+        val tagged = entry.withTag("vacation").withTag("vacation")
+        assertEquals(listOf("vacation"), tagged.tags)
+
+        val entries = listOf(tagged)
+        assertEquals(listOf(tagged), entries.filter { it.hasTag("vacation") })
+        assertTrue(entries.filter { it.hasTag("gift") }.isEmpty())
+
+        val untagged = tagged.withoutTag("vacation")
+        assertFalse(untagged.hasTag("vacation"))
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 

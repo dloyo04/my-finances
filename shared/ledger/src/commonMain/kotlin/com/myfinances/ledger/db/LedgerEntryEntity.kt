@@ -14,6 +14,10 @@ import androidx.room.PrimaryKey
  * The v2-readiness fields ([v2ExternalId], [reconciliationStatus], [sourceOfEntry]) are
  * present from v1 so the schema never needs a destructive migration when v2 bank-sync
  * lands.
+ *
+ * [tags] was added in schema version 3 as a JSON-encoded string (default `[]`) — see the
+ * module's entry mapper for the encode/decode boundary. The `debt_*` columns were added in
+ * the same version and stay all-null together for entries with no debt marking.
  */
 @Entity(
     tableName = "ledger_entries",
@@ -33,4 +37,9 @@ data class LedgerEntryEntity(
     @ColumnInfo(name = "source_of_entry") val sourceOfEntry: String,
     @ColumnInfo(name = "recurring_occurrence_id") val recurringOccurrenceId: String?,
     @ColumnInfo(name = "archived_at") val archivedAt: Long?,
+    @ColumnInfo(name = "tags", defaultValue = "[]") val tags: String = "[]",
+    @ColumnInfo(name = "debt_direction") val debtDirection: String? = null,
+    @ColumnInfo(name = "debt_counterparty_name") val debtCounterpartyName: String? = null,
+    @ColumnInfo(name = "debt_status") val debtStatus: String? = null,
+    @ColumnInfo(name = "debt_settled_at") val debtSettledAt: Long? = null,
 )

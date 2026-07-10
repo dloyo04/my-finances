@@ -13,6 +13,8 @@ import androidx.room.RoomDatabaseConstructor
  * see the module's `LedgerDatabaseMigrations.kt` for the migration). Schema migrations
  * should stay additive going forward (v2-readiness columns are included as nullable from
  * the start on each entity).
+ * version = 3: adds the tags/debt columns on [LedgerEntryEntity] and the balance-alert
+ * columns on [AccountEntity] (also purely additive — see `MIGRATION_2_3`).
  */
 @Database(
     entities = [
@@ -21,7 +23,7 @@ import androidx.room.RoomDatabaseConstructor
         PostingEntity::class,
         CategoryAllocationEntity::class,
     ],
-    version = 2,
+    version = 3,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {

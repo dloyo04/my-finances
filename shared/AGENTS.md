@@ -109,3 +109,6 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 - `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/LedgerEntry.kt` — unified economic record, `init {}` invariants
 - `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/Posting.kt` — signed amount posting
 - `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/BalanceService.kt` — derived balance formula
+- `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/BalanceAlertService.kt` — pure classifier `(account, currentBalance) -> AlertLevel?`, short-circuits when `alertEnabled == false` or `minimumBalance == null`; WARNING band width is the account's own `warningThresholdRatio` (default `1.20`), not a hardcoded constant
+- `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/DebtInfo.kt` — `DebtInfo(direction, counterpartyName, status, settledAt)`, `init {}` enforces `settledAt` null iff `status == OPEN`; reopening a settled debt clears `settledAt`
+- `shared/ledger/src/commonMain/kotlin/com/myfinances/ledger/domain/DebtFilter.kt` — `DebtFilter { EXCLUDE_DEBT, ONLY_DEBT, ALL }` and `LedgerEntry.matchesDebtFilter(mode)`; an entry with `debtInfo == null` is always included except under `ONLY_DEBT`

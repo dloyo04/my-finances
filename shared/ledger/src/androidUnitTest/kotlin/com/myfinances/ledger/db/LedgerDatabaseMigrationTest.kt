@@ -81,4 +81,64 @@ class LedgerDatabaseMigrationTest {
 
         connectionAtV2.close()
     }
+
+    @Test
+    fun `migration from 2 to 3 adds tags, debt and balance-alert columns with correct defaults`() {
+        val connectionAtV1 = migrationTestHelper.createDatabase(1)
+        connectionAtV1.execSQL(
+            """
+            INSERT INTO ledger_entries (
+                id, entry_type, occurred_at, recorded_at, payee, note, category_id,
+                income_source_id, v2_external_id, reconciliation_status, source_of_entry,
+                recurring_occurrence_id, archived_at
+            ) VALUES (
+                'entry-1', 'EXPENSE', 1700000000000, 1700000000000, NULL, NULL, 'cat-food',
+                NULL, NULL, 'UNRECONCILED', 'MANUAL', NULL, NULL
+            )
+            """.trimIndent()
+        )
+        connectionAtV1.execSQL(
+            """
+            INSERT INTO accounts (
+                id, name, account_type, currency_code, opening_balance_amount,
+                opening_balance_currency_code, opening_date, archived_at,
+                v2_bank_institution_id, v2_bank_account_id
+            ) VALUES (
+                'account-1', 'Checking', 'CHECKING', 'USD', '100.00',
+                'USD', '2024-01-01', NULL, NULL, NULL
+            )
+            """.trimIndent()
+        )
+        connectionAtV1.close()
+
+        val connectionAtV3 = migrationTestHelper.runMigrationsAndValidate(
+            3,
+            listOf(MIGRATION_1_2, MIGRATION_2_3),
+        )
+
+        val entryCursor = connectionAtV3.prepare(
+            "SELECT tags, debt_direction, debt_counterparty_name, debt_status, debt_settled_at " +
+                "FROM ledger_entries WHERE id = 'entry-1'"
+        )
+        assertTrue(entryCursor.step(), "Pre-existing ledger_entries row must survive the migration")
+        assertTrue(entryCursor.getText(0) == "[]", "tags must default to an empty JSON array")
+        assertTrue(entryCursor.isNull(1), "debt_direction must default to null")
+        assertTrue(entryCursor.isNull(2), "debt_counterparty_name must default to null")
+        assertTrue(entryCursor.isNull(3), "debt_status must default to null")
+        assertTrue(entryCursor.isNull(4), "debt_settled_at must default to null")
+        entryCursor.close()
+
+        val accountCursor = connectionAtV3.prepare(
+            "SELECT minimum_balance_amount, minimum_balance_currency_code, alert_enabled, " +
+                "warning_threshold_ratio FROM accounts WHERE id = 'account-1'"
+        )
+        assertTrue(accountCursor.step(), "Pre-existing accounts row must survive the migration")
+        assertTrue(accountCursor.isNull(0), "minimum_balance_amount must default to null")
+        assertTrue(accountCursor.isNull(1), "minimum_balance_currency_code must default to null")
+        assertTrue(accountCursor.getLong(2) == 0L, "alert_enabled must default to false (0)")
+        assertTrue(accountCursor.getDouble(3) == 1.2, "warning_threshold_ratio must default to 1.2")
+        accountCursor.close()
+
+        connectionAtV3.close()
+    }
 }

@@ -4,8 +4,10 @@ import com.myfinances.exchange.domain.ExchangeRateQuote
 import com.myfinances.exchange.domain.ExchangeRateService
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.BalanceService
+import com.myfinances.ledger.domain.DebtFilter
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.PostingWithArchiveFlag
+import com.myfinances.ledger.domain.matchesDebtFilter
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
 import kotlinx.datetime.LocalDate
@@ -25,13 +27,14 @@ class NetWorthService(
     /**
      * Computes net worth as of [onDate] in [baseCurrency].
      *
-     * Archived accounts never contribute. Open Debt Mode contributions are excluded unless
-     * [includeOpenDebts] is true, in which case each entry in [openDebtContributions] is added
-     * as-is (the caller resolves the OWE/OWED_TO_ME sign before passing them in — this slice
-     * does not model Debt Mode itself). An account whose currency has no quote for [sourceId]
-     * on or before [onDate] is excluded from [NetWorthResult.total] and listed in
-     * [NetWorthResult.unpriced] instead of being converted at a guessed rate or silently
-     * dropped.
+     * Archived accounts never contribute. Entries are filtered by [debtFilter] before their
+     * postings feed balance derivation — under the default [DebtFilter.EXCLUDE_DEBT], entries
+     * with a non-null [LedgerEntry.debtInfo] are excluded from every account's balance; an
+     * entry with `debtInfo == null` is always treated as included except under
+     * [DebtFilter.ONLY_DEBT] (backward compatible with historical, non-debt entries). An
+     * account whose currency has no quote for [sourceId] on or before [onDate] is excluded
+     * from [NetWorthResult.total] and listed in [NetWorthResult.unpriced] instead of being
+     * converted at a guessed rate or silently dropped.
      */
     fun compute(
         accounts: List<Account>,
@@ -40,13 +43,14 @@ class NetWorthService(
         sourceId: String,
         onDate: LocalDate,
         baseCurrency: CurrencyCode = CurrencyCode("USD"),
-        includeOpenDebts: Boolean = false,
-        openDebtContributions: List<Money> = emptyList(),
+        debtFilter: DebtFilter = DebtFilter.EXCLUDE_DEBT,
     ): NetWorthResult {
         val liveAccounts = accounts.filter { it.archivedAt == null }
-        val postingsWithFlag = entries.flatMap { entry ->
-            entry.postings.map { PostingWithArchiveFlag(it, entry.archivedAt != null) }
-        }
+        val postingsWithFlag = entries
+            .filter { it.matchesDebtFilter(debtFilter) }
+            .flatMap { entry ->
+                entry.postings.map { PostingWithArchiveFlag(it, entry.archivedAt != null) }
+            }
 
         val contributions = mutableListOf<AccountContribution>()
         val unpriced = mutableListOf<UnpricedAccount>()
@@ -67,10 +71,7 @@ class NetWorthService(
             }
         }
 
-        var total = contributions.fold(Money.zero(baseCurrency)) { acc, contribution -> acc + contribution.amount }
-        if (includeOpenDebts) {
-            total = openDebtContributions.fold(total) { acc, debt -> acc + debt }
-        }
+        val total = contributions.fold(Money.zero(baseCurrency)) { acc, contribution -> acc + contribution.amount }
 
         return NetWorthResult(total = total, contributions = contributions, unpriced = unpriced)
     }

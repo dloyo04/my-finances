@@ -148,6 +148,64 @@ class AccountTest {
         assertTrue(AccountType.CREDIT_CARD_RESERVED in types)
     }
 
+    // Balance-alert fields: defaults
+    @Test
+    fun `balance-alert fields default to disabled and unset`() {
+        val account = account(AccountType.CASH)
+        assertNull(account.minimumBalance)
+        assertFalse(account.alertEnabled)
+        assertEquals(1.20, account.warningThresholdRatio)
+    }
+
+    @Test
+    fun `balance-alert fields can be set`() {
+        val account = account(AccountType.BANK).copy(
+            minimumBalance = Money(BigDecimal.fromInt(100), usd),
+            alertEnabled = true,
+            warningThresholdRatio = 1.50,
+        )
+        assertEquals(Money(BigDecimal.fromInt(100), usd), account.minimumBalance)
+        assertTrue(account.alertEnabled)
+        assertEquals(1.50, account.warningThresholdRatio)
+    }
+
+    // warningThresholdRatio invariant: must be strictly > 1.0
+    @Test
+    fun `creating account with warningThresholdRatio of exactly 1_0 throws`() {
+        assertFailsWith<IllegalArgumentException> {
+            account(AccountType.CASH).copy(warningThresholdRatio = 1.0)
+        }
+    }
+
+    @Test
+    fun `creating account with warningThresholdRatio below 1_0 throws`() {
+        assertFailsWith<IllegalArgumentException> {
+            account(AccountType.CASH).copy(warningThresholdRatio = 0.5)
+        }
+    }
+
+    @Test
+    fun `creating account with warningThresholdRatio above 1_0 succeeds`() {
+        val account = account(AccountType.CASH).copy(warningThresholdRatio = 1.20)
+        assertEquals(1.20, account.warningThresholdRatio)
+    }
+
+    // minimumBalance currency invariant: must match the account's own currency
+    @Test
+    fun `creating account with minimumBalance in a different currency throws`() {
+        val eur = CurrencyCode("EUR")
+        assertFailsWith<IllegalArgumentException> {
+            account(AccountType.CASH).copy(minimumBalance = Money(BigDecimal.fromInt(100), eur))
+        }
+    }
+
+    @Test
+    fun `creating account with minimumBalance in the same currency succeeds`() {
+        val minimumBalance = Money(BigDecimal.fromInt(100), usd)
+        val account = account(AccountType.CASH).copy(minimumBalance = minimumBalance)
+        assertEquals(minimumBalance, account.minimumBalance)
+    }
+
     // Helper
     private fun account(type: AccountType) = Account(
         id = "1",
