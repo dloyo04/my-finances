@@ -4,6 +4,10 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.exchange.domain.ExchangeRateQuote
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.AccountType
+import com.myfinances.ledger.domain.DebtDirection
+import com.myfinances.ledger.domain.DebtFilter
+import com.myfinances.ledger.domain.DebtInfo
+import com.myfinances.ledger.domain.DebtStatus
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -81,38 +85,50 @@ class NetWorthServiceTest {
     }
 
     @Test
-    fun `open debts are excluded by default`() {
+    fun `debt-marked entry is excluded from net worth by default (QW-S4)`() {
         val service = NetWorthService()
-        val checking = account("acc-1", "Checking", "2000")
-
-        val result = service.compute(
-            accounts = listOf(checking),
-            entries = emptyList(),
-            quotes = emptyList(),
-            sourceId = sourceId,
-            onDate = onDate,
-            openDebtContributions = listOf(Money(BigDecimal.parseString("300"), usd)),
+        val checking = account("acc-1", "Checking", "1000")
+        val debtEntry = spendEntry("acc-1", "-300").copy(
+            debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null),
         )
+        val normalEntry = spendEntry("acc-1", "-100")
 
-        assertEquals(Money(BigDecimal.parseString("2000"), usd), result.total)
+        val result = service.compute(listOf(checking), listOf(debtEntry, normalEntry), emptyList(), sourceId, onDate)
+
+        assertEquals(Money(BigDecimal.parseString("900"), usd), result.total)
     }
 
     @Test
-    fun `open debts are included as signed contributions when explicitly requested`() {
+    fun `debt-marked entry is included under ONLY_DEBT and ALL (QW-S5)`() {
         val service = NetWorthService()
-        val checking = account("acc-1", "Checking", "2000")
-
-        val result = service.compute(
-            accounts = listOf(checking),
-            entries = emptyList(),
-            quotes = emptyList(),
-            sourceId = sourceId,
-            onDate = onDate,
-            includeOpenDebts = true,
-            openDebtContributions = listOf(Money(BigDecimal.parseString("300"), usd)),
+        val checking = account("acc-1", "Checking", "1000")
+        val debtEntry = spendEntry("acc-1", "-300").copy(
+            debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null),
         )
+        val normalEntry = spendEntry("acc-1", "-100")
+        val entries = listOf(debtEntry, normalEntry)
 
-        assertEquals(Money(BigDecimal.parseString("2300"), usd), result.total)
+        val onlyDebt = service.compute(listOf(checking), entries, emptyList(), sourceId, onDate, debtFilter = DebtFilter.ONLY_DEBT)
+        assertEquals(Money(BigDecimal.parseString("700"), usd), onlyDebt.total)
+
+        val all = service.compute(listOf(checking), entries, emptyList(), sourceId, onDate, debtFilter = DebtFilter.ALL)
+        assertEquals(Money(BigDecimal.parseString("600"), usd), all.total)
+    }
+
+    @Test
+    fun `null debtInfo entry is always included except under ONLY_DEBT (QW-S6)`() {
+        val service = NetWorthService()
+        val checking = account("acc-1", "Checking", "1000")
+        val normalEntry = spendEntry("acc-1", "-100")
+
+        val excludeDebt = service.compute(listOf(checking), listOf(normalEntry), emptyList(), sourceId, onDate, debtFilter = DebtFilter.EXCLUDE_DEBT)
+        assertEquals(Money(BigDecimal.parseString("900"), usd), excludeDebt.total)
+
+        val all = service.compute(listOf(checking), listOf(normalEntry), emptyList(), sourceId, onDate, debtFilter = DebtFilter.ALL)
+        assertEquals(Money(BigDecimal.parseString("900"), usd), all.total)
+
+        val onlyDebt = service.compute(listOf(checking), listOf(normalEntry), emptyList(), sourceId, onDate, debtFilter = DebtFilter.ONLY_DEBT)
+        assertEquals(Money(BigDecimal.parseString("1000"), usd), onlyDebt.total)
     }
 
     @Test

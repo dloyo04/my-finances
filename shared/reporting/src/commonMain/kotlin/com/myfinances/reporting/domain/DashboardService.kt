@@ -2,6 +2,7 @@ package com.myfinances.reporting.domain
 
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.BalanceService
+import com.myfinances.ledger.domain.DebtFilter
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.PostingWithArchiveFlag
 import com.myfinances.ledger.repository.AccountRepository
@@ -69,7 +70,12 @@ class DashboardService(
             .filter { it.balance.currency == reportingCurrency }
             .fold(Money.zero(reportingCurrency)) { acc, ab -> acc + ab.balance }
 
-        val periodEconomicEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency) }
+        // Debt Mode is out of scope for the dashboard: this call explicitly passes
+        // DebtFilter.ALL (instead of relying on isEconomicInPeriod's debt-excluding
+        // default) so tagging an entry as debt never silently changes dashboard
+        // income/expense/net-savings totals. Any future debt-aware dashboard needs
+        // its own explicit design decision, not a default falling through here.
+        val periodEconomicEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency, DebtFilter.ALL) }
 
         val totalIncome = periodEconomicEntries
             .filter { it.entryType == com.myfinances.ledger.domain.EntryType.INCOME }

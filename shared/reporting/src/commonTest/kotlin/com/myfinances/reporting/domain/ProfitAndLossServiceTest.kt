@@ -4,6 +4,10 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.ledger.domain.CategoryAllocation
+import com.myfinances.ledger.domain.DebtDirection
+import com.myfinances.ledger.domain.DebtFilter
+import com.myfinances.ledger.domain.DebtInfo
+import com.myfinances.ledger.domain.DebtStatus
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
@@ -272,5 +276,49 @@ class ProfitAndLossServiceTest {
         val report = service.summarize(entries, categories, from, to, usd)
 
         assertEquals(Money(BigDecimal.parseString("100"), usd), report.expensesByCategory.single { it.categoryId == "food" }.amount)
+    }
+
+    @Test
+    fun `debt-marked entry is excluded from profit and loss by default (QW-S4)`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val debtEntry = entry("e1", EntryType.EXPENSE, "-300", LocalDate(2026, 1, 5)).copy(
+            debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null),
+        )
+        val normalEntry = entry("e2", EntryType.EXPENSE, "-100", LocalDate(2026, 1, 10))
+
+        val report = service.summarize(listOf(debtEntry, normalEntry), emptyList(), from, to, usd)
+
+        assertEquals(Money(BigDecimal.parseString("100"), usd), report.totalExpenses)
+    }
+
+    @Test
+    fun `debt-marked entry is included under ONLY_DEBT and ALL (QW-S5)`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val debtEntry = entry("e1", EntryType.EXPENSE, "-300", LocalDate(2026, 1, 5)).copy(
+            debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null),
+        )
+        val normalEntry = entry("e2", EntryType.EXPENSE, "-100", LocalDate(2026, 1, 10))
+        val entries = listOf(debtEntry, normalEntry)
+
+        val onlyDebt = service.summarize(entries, emptyList(), from, to, usd, debtFilter = DebtFilter.ONLY_DEBT)
+        assertEquals(Money(BigDecimal.parseString("300"), usd), onlyDebt.totalExpenses)
+
+        val all = service.summarize(entries, emptyList(), from, to, usd, debtFilter = DebtFilter.ALL)
+        assertEquals(Money(BigDecimal.parseString("400"), usd), all.totalExpenses)
+    }
+
+    @Test
+    fun `null debtInfo entry is always included except under ONLY_DEBT (QW-S6)`() {
+        val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
+        val normalEntry = entry("e1", EntryType.EXPENSE, "-100", LocalDate(2026, 1, 5))
+
+        val excludeDebt = service.summarize(listOf(normalEntry), emptyList(), from, to, usd, debtFilter = DebtFilter.EXCLUDE_DEBT)
+        assertEquals(Money(BigDecimal.parseString("100"), usd), excludeDebt.totalExpenses)
+
+        val all = service.summarize(listOf(normalEntry), emptyList(), from, to, usd, debtFilter = DebtFilter.ALL)
+        assertEquals(Money(BigDecimal.parseString("100"), usd), all.totalExpenses)
+
+        val onlyDebt = service.summarize(listOf(normalEntry), emptyList(), from, to, usd, debtFilter = DebtFilter.ONLY_DEBT)
+        assertEquals(Money.zero(usd), onlyDebt.totalExpenses)
     }
 }

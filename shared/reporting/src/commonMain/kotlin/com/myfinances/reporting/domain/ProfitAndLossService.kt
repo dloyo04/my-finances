@@ -6,6 +6,7 @@ import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.categorization.repository.CategoryRepository
+import com.myfinances.ledger.domain.DebtFilter
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.repository.LedgerEntryRepository
@@ -44,15 +45,24 @@ class ProfitAndLossService(
         return summarize(entries, categories, from, to, reportingCurrency)
     }
 
-    /** Pure aggregation — no I/O, unit-testable directly. */
+    /**
+     * Pure aggregation — no I/O, unit-testable directly.
+     *
+     * Entries are further narrowed by [debtFilter] before income/expense totals and
+     * category breakdowns are computed — under the default [DebtFilter.EXCLUDE_DEBT],
+     * entries with a non-null `debtInfo` are excluded; an entry with `debtInfo == null`
+     * is always treated as included except under [DebtFilter.ONLY_DEBT] (backward
+     * compatible with historical, non-debt entries).
+     */
     fun summarize(
         entries: List<LedgerEntry>,
         categories: List<Category>,
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        debtFilter: DebtFilter = DebtFilter.EXCLUDE_DEBT,
     ): ProfitAndLossReport {
-        val periodEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency) }
+        val periodEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency, debtFilter) }
 
         val incomeEntries = periodEntries.filter { it.entryType == EntryType.INCOME }
         val expenseEntries = periodEntries.filter { it.entryType == EntryType.EXPENSE }

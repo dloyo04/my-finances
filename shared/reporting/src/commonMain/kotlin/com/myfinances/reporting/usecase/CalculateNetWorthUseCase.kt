@@ -1,10 +1,10 @@
 package com.myfinances.reporting.usecase
 
 import com.myfinances.exchange.repository.ExchangeRateQuoteRepository
+import com.myfinances.ledger.domain.DebtFilter
 import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.money.CurrencyCode
-import com.myfinances.money.Money
 import com.myfinances.reporting.domain.NetWorthResult
 import com.myfinances.reporting.domain.NetWorthService
 import kotlinx.coroutines.flow.first
@@ -26,8 +26,7 @@ class CalculateNetWorthUseCase(
         sourceId: String,
         onDate: LocalDate,
         baseCurrency: CurrencyCode = CurrencyCode("USD"),
-        includeOpenDebts: Boolean = false,
-        openDebtContributions: List<Money> = emptyList(),
+        debtFilter: DebtFilter = DebtFilter.EXCLUDE_DEBT,
     ): NetWorthResult {
         val accounts = accountRepository.getAll().first()
         val entries = ledgerEntryRepository.getAll().first()
@@ -40,8 +39,7 @@ class CalculateNetWorthUseCase(
             sourceId = sourceId,
             onDate = onDate,
             baseCurrency = baseCurrency,
-            includeOpenDebts = includeOpenDebts,
-            openDebtContributions = openDebtContributions,
+            debtFilter = debtFilter,
         )
     }
 }
