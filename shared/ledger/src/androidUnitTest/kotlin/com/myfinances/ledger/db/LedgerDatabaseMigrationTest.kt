@@ -11,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -24,6 +25,7 @@ class LedgerDatabaseMigrationTest {
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val testDbName = "ledger-migration-test.db"
+    private val failureTestDbName = "ledger-migration-failure-test.db"
 
     @get:Rule
     val migrationTestHelper = MigrationTestHelper(
@@ -33,6 +35,22 @@ class LedgerDatabaseMigrationTest {
         databaseClass = AppDatabase::class,
         databaseFactory = {
             Room.databaseBuilder<AppDatabase>(context = context, name = testDbName)
+                .setDriver(AndroidSQLiteDriver())
+                .build()
+        },
+    )
+
+    // Separate Rule/db file so the missing-migration failure test (below) always starts
+    // from a clean v1 database, independent of what [migrationTestHelper] above has already
+    // advanced its own db file to in other test methods.
+    @get:Rule
+    val failureMigrationTestHelper = MigrationTestHelper(
+        instrumentation = InstrumentationRegistry.getInstrumentation(),
+        file = context.getDatabasePath(failureTestDbName),
+        driver = AndroidSQLiteDriver(),
+        databaseClass = AppDatabase::class,
+        databaseFactory = {
+            Room.databaseBuilder<AppDatabase>(context = context, name = failureTestDbName)
                 .setDriver(AndroidSQLiteDriver())
                 .build()
         },
@@ -140,5 +158,33 @@ class LedgerDatabaseMigrationTest {
         accountCursor.close()
 
         connectionAtV3.close()
+    }
+
+    /**
+     * Pins the failure behavior for a missing/invalid migration path: Room MUST refuse to
+     * open a database whose on-disk schema doesn't match the target version and no
+     * migration was supplied to bridge the gap, rather than silently discarding data (which
+     * is exactly what `fallbackToDestructiveMigration()` would do — deliberately not used,
+     * see [createAppDatabase]/[LedgerDatabaseException]). [MigrationTestHelper] validates
+     * this the same way Room's real `build()` + first-access path does.
+     */
+    @Test
+    fun `missing migration path throws instead of discarding data`() {
+        // NOTE: keep this test method's name short — Robolectric embeds the full method
+        // name into its per-test temp data dir path, and a long name here pushed the
+        // resulting SQLite db file path past Windows' MAX_PATH, causing a misleading
+        // "doesn't exist, check directory permissions" open failure unrelated to this test.
+        val connectionAtV1 = failureMigrationTestHelper.createDatabase(1)
+        connectionAtV1.close()
+
+        // The exact exception type is Room/SQLite-implementation-defined (observed as
+        // IllegalStateException or a SQLite open exception depending on the test driver) —
+        // what is pinned here is that opening MUST throw rather than silently succeed with
+        // a wrong/destroyed schema.
+        assertFailsWith<Exception> {
+            // Deliberately omit MIGRATION_2_3 (and MIGRATION_1_2) — Room has no path from
+            // v1 to v3 and must fail loudly instead of guessing or wiping the database.
+            failureMigrationTestHelper.runMigrationsAndValidate(3, emptyList())
+        }
     }
 }
