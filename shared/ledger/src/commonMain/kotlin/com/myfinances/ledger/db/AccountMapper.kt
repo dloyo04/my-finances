@@ -12,7 +12,9 @@ import kotlinx.datetime.LocalDate
  * Converts a persisted [AccountEntity] back into the domain [Account] it represents.
  *
  * The opening balance amount is restored from its full-precision string form via
- * `BigDecimal.parseString(...)` — never rounded.
+ * `BigDecimal.parseString(...)` — never rounded. [minimumBalance] follows the same
+ * flattened-string pattern and is only rebuilt when both its amount and currency
+ * columns are non-null.
  */
 fun AccountEntity.toDomain(): Account = Account(
     id = id,
@@ -27,13 +29,26 @@ fun AccountEntity.toDomain(): Account = Account(
     archivedAt = archivedAt?.let { Instant.fromEpochMilliseconds(it) },
     v2BankInstitutionId = v2BankInstitutionId,
     v2BankAccountId = v2BankAccountId,
+    minimumBalance = minimumBalanceAmount?.let { amount ->
+        Money(
+            amount = BigDecimal.parseString(amount),
+            currency = CurrencyCode(
+                requireNotNull(minimumBalanceCurrencyCode) {
+                    "minimumBalanceCurrencyCode must be non-null when minimumBalanceAmount is set (account $id)"
+                },
+            ),
+        )
+    },
+    alertEnabled = alertEnabled,
+    warningThresholdRatio = warningThresholdRatio,
 )
 
 /**
  * Converts a domain [Account] into its Room persistence adapter.
  *
  * The opening balance amount is stored as a full-precision string via
- * `toStringExpanded()` — never rounded or truncated.
+ * `toStringExpanded()` — never rounded or truncated. [minimumBalance] is flattened
+ * the same way, storing `null`/`null` for both columns when unset.
  */
 fun Account.toEntity(): AccountEntity = AccountEntity(
     id = id,
@@ -46,4 +61,8 @@ fun Account.toEntity(): AccountEntity = AccountEntity(
     archivedAt = archivedAt?.toEpochMilliseconds(),
     v2BankInstitutionId = v2BankInstitutionId,
     v2BankAccountId = v2BankAccountId,
+    minimumBalanceAmount = minimumBalance?.amount?.toStringExpanded(),
+    minimumBalanceCurrencyCode = minimumBalance?.currency?.value,
+    alertEnabled = alertEnabled,
+    warningThresholdRatio = warningThresholdRatio,
 )

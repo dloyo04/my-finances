@@ -16,6 +16,18 @@ import kotlinx.datetime.LocalDate
  *
  * v2-readiness fields (R-V2-02):
  *  - [v2BankInstitutionId] and [v2BankAccountId] are nullable strings, always null in v1.
+ *
+ * Balance-alert fields:
+ *  - [minimumBalance] is the optional threshold below which the account is CRITICAL; when set,
+ *    its currency must equal this account's own currency (no cross-currency minimum).
+ *  - [alertEnabled] turns balance alerting on/off for this account.
+ *  - [warningThresholdRatio] is the dimensionless multiplier defining how far above
+ *    [minimumBalance] the WARNING band extends; must be strictly greater than 1.0.
+ *    It is intentionally NOT a monetary value (no `Money`/`BigDecimal` amount is ever
+ *    stored, compared, or persisted as `Double`) — it is a user-facing percentage-style
+ *    setting (e.g. "warn at 120% of minimum") consumed by [BalanceAlertService], which
+ *    converts it to `BigDecimal` via `toString()` (not `fromDouble`) at the point of use
+ *    to avoid binary-float rounding noise before it ever touches a `Money` comparison.
  */
 data class Account(
     val id: String,
@@ -28,11 +40,23 @@ data class Account(
     // v2-readiness fields (R-V2-02)
     val v2BankInstitutionId: String? = null,
     val v2BankAccountId: String? = null,
+    // Balance-alert fields
+    val minimumBalance: Money? = null,
+    val alertEnabled: Boolean = false,
+    val warningThresholdRatio: Double = 1.20,
 ) {
     init {
         require(name.isNotBlank()) { "Account name must not be blank" }
         require(openingBalance.amount >= com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO) {
             "Opening balance must be >= 0, got ${openingBalance.amount}"
+        }
+        require(warningThresholdRatio > 1.0) {
+            "warningThresholdRatio must be strictly greater than 1.0, got $warningThresholdRatio"
+        }
+        minimumBalance?.let {
+            require(it.currency == currency) {
+                "minimumBalance currency ${it.currency} must match account currency $currency"
+            }
         }
     }
 
