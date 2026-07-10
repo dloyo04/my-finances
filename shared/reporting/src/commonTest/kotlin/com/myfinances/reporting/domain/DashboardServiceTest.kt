@@ -173,7 +173,7 @@ class DashboardServiceTest {
     }
 
     @Test
-    fun `dashboard totals stay identical whether entries carry debtInfo or not (QW-S9)`() {
+    fun `dashboard totals stay identical whether entries carry debtInfo or not`() {
         val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
         val account = account("acc-1", "Checking", "0")
         val plainEntries = listOf(

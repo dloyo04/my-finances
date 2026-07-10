@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Covers QW-S6 — null debtInfo is always included except under ONLY_DEBT (backward compat). */
+/** Covers that a null debtInfo is always included except under ONLY_DEBT (backward compat). */
 class DebtFilterTest {
 
     private val now = Instant.fromEpochSeconds(1_700_000_000L)

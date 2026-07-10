@@ -36,7 +36,7 @@ class BalanceAlertServiceTest {
 
     private fun money(amount: Int) = Money(BigDecimal.fromInt(amount), usd)
 
-    // QW-S2: default 1.20 ratio boundaries
+    // Default 1.20 ratio boundaries
     @Test
     fun `balance below minimum is CRITICAL at default ratio`() {
         val account = account(minimumBalance = money(100), alertEnabled = true)
@@ -67,7 +67,7 @@ class BalanceAlertServiceTest {
         assertEquals(AlertLevel.OK, service.classify(account, money(121)))
     }
 
-    // QW-S2b: customized 1.50 ratio
+    // Customized 1.50 ratio
     @Test
     fun `balance within a customized ratio band is WARNING`() {
         val account = account(minimumBalance = money(100), alertEnabled = true, warningThresholdRatio = 1.50)
@@ -80,7 +80,7 @@ class BalanceAlertServiceTest {
         assertEquals(AlertLevel.OK, service.classify(account, money(151)))
     }
 
-    // QW-S3: short-circuit when disabled or unset, regardless of balance
+    // Short-circuit when disabled or unset, regardless of balance
     @Test
     fun `classify returns null when alertEnabled is false regardless of balance`() {
         val account = account(minimumBalance = money(100), alertEnabled = false)

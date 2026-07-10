@@ -85,7 +85,7 @@ class NetWorthServiceTest {
     }
 
     @Test
-    fun `debt-marked entry is excluded from net worth by default (QW-S4)`() {
+    fun `debt-marked entry is excluded from net worth by default`() {
         val service = NetWorthService()
         val checking = account("acc-1", "Checking", "1000")
         val debtEntry = spendEntry("acc-1", "-300").copy(
@@ -99,7 +99,7 @@ class NetWorthServiceTest {
     }
 
     @Test
-    fun `debt-marked entry is included under ONLY_DEBT and ALL (QW-S5)`() {
+    fun `debt-marked entry is included under ONLY_DEBT and ALL`() {
         val service = NetWorthService()
         val checking = account("acc-1", "Checking", "1000")
         val debtEntry = spendEntry("acc-1", "-300").copy(
@@ -116,7 +116,7 @@ class NetWorthServiceTest {
     }
 
     @Test
-    fun `null debtInfo entry is always included except under ONLY_DEBT (QW-S6)`() {
+    fun `null debtInfo entry is always included except under ONLY_DEBT`() {
         val service = NetWorthService()
         val checking = account("acc-1", "Checking", "1000")
         val normalEntry = spendEntry("acc-1", "-100")

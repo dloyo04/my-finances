@@ -66,7 +66,7 @@ class LedgerEntryMapperTest {
     }
 
     // -------------------------------------------------------------------------
-    // debtInfo flattened-column boundary (QW-S8)
+    // debtInfo flattened-column boundary
     // -------------------------------------------------------------------------
 
     @Test

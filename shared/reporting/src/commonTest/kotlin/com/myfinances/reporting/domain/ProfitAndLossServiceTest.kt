@@ -279,7 +279,7 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
-    fun `debt-marked entry is excluded from profit and loss by default (QW-S4)`() {
+    fun `debt-marked entry is excluded from profit and loss by default`() {
         val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
         val debtEntry = entry("e1", EntryType.EXPENSE, "-300", LocalDate(2026, 1, 5)).copy(
             debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null),
@@ -292,7 +292,7 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
-    fun `debt-marked entry is included under ONLY_DEBT and ALL (QW-S5)`() {
+    fun `debt-marked entry is included under ONLY_DEBT and ALL`() {
         val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
         val debtEntry = entry("e1", EntryType.EXPENSE, "-300", LocalDate(2026, 1, 5)).copy(
             debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null),
@@ -308,7 +308,7 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
-    fun `null debtInfo entry is always included except under ONLY_DEBT (QW-S6)`() {
+    fun `null debtInfo entry is always included except under ONLY_DEBT`() {
         val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
         val normalEntry = entry("e1", EntryType.EXPENSE, "-100", LocalDate(2026, 1, 5))
 

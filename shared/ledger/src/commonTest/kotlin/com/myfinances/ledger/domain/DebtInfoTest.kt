@@ -6,7 +6,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
-/** Covers QW-S7 — DebtInfo status/settledAt lifecycle invariant and transitions. */
+/** Covers DebtInfo's status/settledAt lifecycle invariant and settle/reopen transitions. */
 class DebtInfoTest {
 
     private val now = Instant.fromEpochSeconds(1_700_000_000L)
