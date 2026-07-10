@@ -28,6 +28,11 @@ import kotlinx.datetime.Instant
  * Tags ([tags]) are free-form, user-defined labels attached to an entry — empty by default.
  * Use [withTag]/[withoutTag] to add or remove a tag immutably, and [hasTag] to test exact,
  * case-sensitive containment (e.g. for a contains-filter over a stream of entries).
+ *
+ * [debtInfo] marks an entry as Debt Mode (money owed by or to a counterparty) — null for the
+ * overwhelming majority of entries that carry no debt semantics. Use [LedgerEntry.matchesDebtFilter]
+ * (see `DebtFilter.kt`) to test whether an entry participates in a computation under a given
+ * debt filter mode.
  */
 data class LedgerEntry(
     val id: String,
@@ -47,6 +52,7 @@ data class LedgerEntry(
     val archivedAt: Instant? = null,
     val categoryAllocations: List<CategoryAllocation> = emptyList(),
     val tags: List<String> = emptyList(),
+    val debtInfo: DebtInfo? = null,
 ) {
     init {
         // an entry's leg count depends on its type: a transfer always moves money between

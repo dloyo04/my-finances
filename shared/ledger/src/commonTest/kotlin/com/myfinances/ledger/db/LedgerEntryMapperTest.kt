@@ -1,15 +1,21 @@
 package com.myfinances.ledger.db
 
+import com.myfinances.ledger.domain.DebtDirection
+import com.myfinances.ledger.domain.DebtInfo
+import com.myfinances.ledger.domain.DebtStatus
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
 import kotlinx.datetime.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 
 /**
- * Round-trip coverage for the [tags] JSON encode/decode boundary handled by
- * [LedgerEntry.toEntity] and [LedgerEntryEntity.toDomain].
+ * Round-trip coverage for the [tags] JSON encode/decode boundary and the [debtInfo]
+ * flattened-column boundary, both handled by [LedgerEntry.toEntity] and
+ * [LedgerEntryEntity.toDomain].
  */
 class LedgerEntryMapperTest {
 
@@ -23,13 +29,14 @@ class LedgerEntryMapperTest {
         currency = com.myfinances.money.CurrencyCode("USD"),
     )
 
-    private fun entry(tags: List<String> = emptyList()) = LedgerEntry(
+    private fun entry(tags: List<String> = emptyList(), debtInfo: DebtInfo? = null) = LedgerEntry(
         id = "e-1",
         entryType = EntryType.INCOME,
         postings = listOf(posting()),
         occurredAt = now,
         recordedAt = now,
         tags = tags,
+        debtInfo = debtInfo,
     )
 
     @Test
@@ -56,5 +63,92 @@ class LedgerEntryMapperTest {
         val entity = entry().toEntity()
         val domain = entity.toDomain(postings = listOf(posting()))
         assertEquals(emptyList(), domain.tags)
+    }
+
+    // -------------------------------------------------------------------------
+    // debtInfo flattened-column boundary (QW-S8)
+    // -------------------------------------------------------------------------
+
+    @Test
+    fun `toEntity flattens a null debtInfo to four null columns`() {
+        val entity = entry().toEntity()
+        assertNull(entity.debtDirection)
+        assertNull(entity.debtCounterpartyName)
+        assertNull(entity.debtStatus)
+        assertNull(entity.debtSettledAt)
+    }
+
+    @Test
+    fun `round-trip preserves a null debtInfo`() {
+        val entity = entry().toEntity()
+        val domain = entity.toDomain(postings = listOf(posting()))
+        assertNull(domain.debtInfo)
+    }
+
+    @Test
+    fun `round-trip preserves an OPEN debtInfo`() {
+        val debtInfo = DebtInfo(DebtDirection.OWE, "Alice", DebtStatus.OPEN, null)
+        val entity = entry(debtInfo = debtInfo).toEntity()
+
+        assertEquals("OWE", entity.debtDirection)
+        assertEquals("Alice", entity.debtCounterpartyName)
+        assertEquals("OPEN", entity.debtStatus)
+        assertNull(entity.debtSettledAt)
+
+        val domain = entity.toDomain(postings = listOf(posting()))
+        assertEquals(debtInfo, domain.debtInfo)
+    }
+
+    @Test
+    fun `round-trip preserves a SETTLED debtInfo`() {
+        val debtInfo = DebtInfo(DebtDirection.OWED_TO_ME, "Bob", DebtStatus.SETTLED, now)
+        val entity = entry(debtInfo = debtInfo).toEntity()
+
+        assertEquals(now.toEpochMilliseconds(), entity.debtSettledAt)
+
+        val domain = entity.toDomain(postings = listOf(posting()))
+        assertEquals(debtInfo, domain.debtInfo)
+    }
+
+    @Test
+    fun `toDomain fails loudly when debt columns are partially null`() {
+        val corrupt = entry().toEntity().copy(
+            debtDirection = "OWE",
+            debtCounterpartyName = null,
+            debtStatus = "OPEN",
+            debtSettledAt = null,
+        )
+
+        assertFailsWith<IllegalStateException> {
+            corrupt.toDomain(postings = listOf(posting()))
+        }
+    }
+
+    @Test
+    fun `toDomain fails loudly when only settledAt is set among null core columns`() {
+        val corrupt = entry().toEntity().copy(
+            debtDirection = null,
+            debtCounterpartyName = null,
+            debtStatus = null,
+            debtSettledAt = now.toEpochMilliseconds(),
+        )
+
+        assertFailsWith<IllegalStateException> {
+            corrupt.toDomain(postings = listOf(posting()))
+        }
+    }
+
+    @Test
+    fun `toDomain fails loudly when core columns are set but status-settledAt invariant is violated`() {
+        val corrupt = entry().toEntity().copy(
+            debtDirection = "OWE",
+            debtCounterpartyName = "Alice",
+            debtStatus = "SETTLED",
+            debtSettledAt = null,
+        )
+
+        assertFailsWith<IllegalArgumentException> {
+            corrupt.toDomain(postings = listOf(posting()))
+        }
     }
 }
