@@ -7,13 +7,16 @@ import com.myfinances.ledger.usecase.CreateAccountUseCase
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
 import com.myfinances.onboarding.domain.FirstAccountInput
+import com.myfinances.onboarding.domain.FirstIncomeSourceInput
 import com.myfinances.onboarding.domain.SetupInput
 import com.myfinances.onboarding.domain.SetupResult
 import com.myfinances.sources.usecase.CreateIncomeSourceUseCase
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -103,6 +106,88 @@ class SetupUseCaseTest {
         val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
 
         assertEquals(0, accountRepository.createCallCount)
+        assertEquals(SetupResult.Success, result)
+    }
+
+    @Test
+    fun `invoke persists the base currency when it is valid`() = runTest {
+        val onboardingStateRepository = FakeOnboardingStateRepository()
+        val useCase = buildUseCase(onboardingStateRepository = onboardingStateRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("EUR")))
+
+        assertEquals(SetupResult.Success, result)
+        assertEquals(CurrencyCode("EUR"), onboardingStateRepository.getBaseCurrency())
+    }
+
+    @Test
+    fun `invoke overwrites a previously persisted base currency on re-run`() = runTest {
+        val onboardingStateRepository = FakeOnboardingStateRepository(
+            initialBaseCurrency = CurrencyCode("USD"),
+        )
+        val useCase = buildUseCase(onboardingStateRepository = onboardingStateRepository)
+
+        useCase(SetupInput(account = account, baseCurrency = CurrencyCode("EUR")))
+
+        assertEquals(CurrencyCode("EUR"), onboardingStateRepository.getBaseCurrency())
+    }
+
+    @Test
+    fun `invoke fails at BASE_CURRENCY step when the currency is unsupported and persists nothing`() = runTest {
+        val onboardingStateRepository = FakeOnboardingStateRepository()
+        val useCase = buildUseCase(onboardingStateRepository = onboardingStateRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("XXX")))
+
+        assertEquals(SetupResult.FailedAt(SetupResult.Step.BASE_CURRENCY), result)
+        assertNull(onboardingStateRepository.getBaseCurrency())
+    }
+
+    @Test
+    fun `invoke creates the optional income source when it does not exist yet`() = runTest {
+        val incomeSourceRepository = FakeIncomeSourceRepository()
+        val useCase = buildUseCase(incomeSourceRepository = incomeSourceRepository)
+        val incomeSource = FirstIncomeSourceInput(id = "income-1", name = "Salary")
+
+        val result = useCase(
+            SetupInput(account = account, baseCurrency = CurrencyCode("USD"), incomeSource = incomeSource),
+        )
+
+        assertEquals(SetupResult.Success, result)
+        assertEquals(1, incomeSourceRepository.createCallCount)
+        assertTrue(incomeSourceRepository.getById(incomeSource.id) != null)
+    }
+
+    @Test
+    fun `invoke does not create an income source when none is provided`() = runTest {
+        val incomeSourceRepository = FakeIncomeSourceRepository()
+        val useCase = buildUseCase(incomeSourceRepository = incomeSourceRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
+
+        assertEquals(SetupResult.Success, result)
+        assertEquals(0, incomeSourceRepository.createCallCount)
+    }
+
+    @Test
+    fun `invoke does not recreate the income source on a re-run with the same id`() = runTest {
+        val incomeSource = FirstIncomeSourceInput(id = "income-1", name = "Salary")
+        val incomeSourceRepository = FakeIncomeSourceRepository(
+            initialSources = listOf(
+                com.myfinances.sources.domain.IncomeSource(
+                    id = incomeSource.id,
+                    name = incomeSource.name,
+                ),
+            ),
+        )
+        val useCase = buildUseCase(incomeSourceRepository = incomeSourceRepository)
+
+        val result = useCase(
+            SetupInput(account = account, baseCurrency = CurrencyCode("USD"), incomeSource = incomeSource),
+        )
+
+        assertEquals(0, incomeSourceRepository.createCallCount)
+        assertEquals(1, incomeSourceRepository.getAll().first().size)
         assertEquals(SetupResult.Success, result)
     }
 }

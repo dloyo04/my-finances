@@ -4,6 +4,7 @@ import com.myfinances.categorization.domain.CategoryTreeSeeder
 import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.usecase.CreateAccountUseCase
+import com.myfinances.money.CurrencyDefinition
 import com.myfinances.onboarding.domain.OnboardingStateRepository
 import com.myfinances.onboarding.domain.SetupInput
 import com.myfinances.onboarding.domain.SetupResult
@@ -13,8 +14,8 @@ import com.myfinances.sources.usecase.CreateIncomeSourceUseCase
 /**
  * Orchestrates first-run setup by composing the ledger, categorization, and sources
  * capabilities' public use cases and ports: seeds default categories, creates the first
- * account, validates and persists the base currency, optionally creates a first income
- * source, then marks setup complete.
+ * account, validates and persists the base currency, and optionally creates a first
+ * income source.
  *
  * The constructor is wired against every collaborator this orchestration needs; steps are
  * implemented incrementally so the constructor shape stays stable as the body grows.
@@ -44,6 +45,23 @@ class SetupUseCase(
                     openingDate = input.account.openingDate,
                 ),
             )
+        }
+
+        // 3. Validate the chosen base currency against the supported catalog, then persist
+        // it, overwriting any previously persisted value so a re-run always reflects the
+        // latest choice.
+        if (!CurrencyDefinition.isValid(input.baseCurrency.value)) {
+            return SetupResult.FailedAt(SetupResult.Step.BASE_CURRENCY)
+        }
+        onboardingStateRepository.persistBaseCurrency(input.baseCurrency)
+
+        // 4. Create the optional first income source, unless a re-run already created it
+        // under this id — resuming an interrupted setup must not attempt to insert a
+        // duplicate income source, which would otherwise crash on a primary-key conflict.
+        input.incomeSource?.let { source ->
+            if (incomeSourceRepository.getById(source.id) == null) {
+                createIncomeSourceUseCase(source.id, source.name)
+            }
         }
 
         return SetupResult.Success
