@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 /**
  * Thrown when building/opening the ledger's [AppDatabase] fails — e.g. a missing or
@@ -30,9 +31,16 @@ class LedgerDatabaseException(message: String, cause: Throwable) : Exception(mes
  * itself (e.g. an unsupported/missing migration path) — is wrapped in
  * [LedgerDatabaseException] with a descriptive message, so a caller gets an honest,
  * actionable signal instead of a bare Room/SQLite stack trace. To catch connection-open
- * failures too, this function eagerly forces that first connection open via
- * `openHelper.writableDatabase` before returning, instead of leaving it to surface
- * unwrapped whenever a caller happens to run its first query.
+ * failures too, this function eagerly forces that first connection open before returning,
+ * instead of leaving it to surface unwrapped whenever a caller happens to run its first
+ * query. Because this database is built with `.setDriver(...)` (Room's KMP driver-based
+ * API), the legacy `openHelper.writableDatabase` escape hatch is NOT available — it only
+ * works for databases built with `.openHelperFactory(...)` and throws
+ * `IllegalStateException` here. Instead, a real, cheap, side-effect-free query is run
+ * through an actual DAO ([AccountDao.getById] with an id that cannot exist), wrapped in
+ * [runBlocking] since this function itself is not suspend. Querying a real table (rather
+ * than e.g. a bare `SELECT 1`) is what lets a schema/migration mismatch actually surface
+ * here.
  *
  * [driver] defaults to [BundledSQLiteDriver] for production use and is exposed only so
  * tests can substitute [androidx.sqlite.driver.AndroidSQLiteDriver] — the same
@@ -52,8 +60,10 @@ fun createAppDatabase(context: Context, driver: SQLiteDriver = BundledSQLiteDriv
             .build()
         // Force the (otherwise lazy) first connection open now, so a migration/open
         // failure surfaces here as a LedgerDatabaseException instead of as a raw
-        // Room/SQLite exception the first time a caller runs a query.
-        database.openHelper.writableDatabase
+        // Room/SQLite exception the first time a caller runs a query. This database is
+        // built with .setDriver(...), so the legacy openHelper.writableDatabase escape
+        // hatch is not available here; run a real, harmless DAO query instead.
+        runBlocking { database.accountDao().getById(id = "") }
         return database
     } catch (e: Exception) {
         throw LedgerDatabaseException(
