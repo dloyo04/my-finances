@@ -14,15 +14,20 @@ import com.myfinances.backup.data.dto.MoneyDto
 import com.myfinances.backup.data.dto.RecurringPayload
 import com.myfinances.backup.data.dto.SourcesPayload
 import com.myfinances.backup.domain.BackupValidationException
+import com.myfinances.backup.domain.RestoreModule
+import com.myfinances.backup.domain.RestoreResult
 import com.myfinances.backup.domain.UnsupportedBackupVersionException
 import com.myfinances.backup.service.BackupCodec
 import com.myfinances.backup.service.BackupValidationService
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class RestoreBackupUseCaseTest {
 
@@ -58,8 +63,23 @@ class RestoreBackupUseCaseTest {
         val budgets = FakeBudgetsBackupWriter()
         val goals = FakeGoalsBackupWriter()
 
+        private fun createBackupUseCase() = CreateBackupUseCase(
+            accountRepository = FakeAccountRepository(),
+            ledgerEntryRepository = FakeLedgerEntryRepository(),
+            categoryRepository = FakeCategoryRepository(),
+            incomeSourceRepository = FakeIncomeSourceRepository(),
+            recurringTemplateRepository = FakeRecurringTemplateRepository(),
+            recurringOccurrenceRepository = FakeRecurringOccurrenceRepository(),
+            budgetRepository = FakeBudgetRepository(),
+            savingsGoalRepository = FakeSavingsGoalRepository(),
+            goalContributionRepository = FakeGoalContributionRepository(),
+            appVersion = "1.0.0",
+            clock = Clock.System,
+        )
+
         fun useCase() = RestoreBackupUseCase(
             validationService = BackupValidationService(),
+            createBackupUseCase = createBackupUseCase(),
             ledgerBackupWriter = ledger,
             categorizationBackupWriter = categorization,
             sourcesBackupWriter = sources,
@@ -74,8 +94,9 @@ class RestoreBackupUseCaseTest {
         val writers = Writers()
         val json = BackupCodec.encode(emptyDocument())
 
-        writers.useCase().invoke(json)
+        val result = writers.useCase().invoke(json)
 
+        assertEquals(RestoreResult.Success, result)
         assertEquals(1, writers.ledger.replaceAllCallCount)
         assertEquals(1, writers.categorization.replaceAllCallCount)
         assertEquals(1, writers.sources.replaceAllCallCount)
@@ -89,12 +110,57 @@ class RestoreBackupUseCaseTest {
         val writers = Writers()
         val document = emptyDocument().copy(
             ledger = LedgerPayload(accounts = listOf(accountDto("acc-1")), entries = emptyList()),
+            manifest = emptyDocument().manifest.copy(entityCounts = mapOf("accounts" to 1)),
         )
         val json = BackupCodec.encode(document)
 
         writers.useCase().invoke(json)
 
         assertEquals(listOf("acc-1"), writers.ledger.accounts.map { it.id })
+    }
+
+    @Test
+    fun `invoke returns Failed naming the module whose writer threw and carrying a safety snapshot`() = runTest {
+        val writers = Writers()
+        writers.ledger.failNextCalls = 1
+        val json = BackupCodec.encode(emptyDocument())
+
+        val result = writers.useCase().invoke(json)
+
+        val failed = assertIs<RestoreResult.Failed>(result)
+        assertEquals(RestoreModule.LEDGER, failed.failedModule)
+        assertTrue(failed.safetySnapshot.isNotBlank())
+        // writers before the failed one in the restore order already ran; writers after it
+        // were never attempted
+        assertEquals(1, writers.categorization.replaceAllCallCount)
+        assertEquals(1, writers.sources.replaceAllCallCount)
+        assertEquals(1, writers.ledger.replaceAllCallCount)
+        assertEquals(0, writers.budgets.replaceAllCallCount)
+        assertEquals(0, writers.recurring.replaceAllCallCount)
+        assertEquals(0, writers.goals.replaceAllCallCount)
+    }
+
+    @Test
+    fun `re-running restore with the same bundle after a mid-sequence failure completes successfully`() = runTest {
+        val writers = Writers()
+        writers.ledger.failNextCalls = 1
+        val document = emptyDocument().copy(
+            ledger = LedgerPayload(accounts = listOf(accountDto("acc-1")), entries = emptyList()),
+            manifest = emptyDocument().manifest.copy(entityCounts = mapOf("accounts" to 1)),
+        )
+        val json = BackupCodec.encode(document)
+        val useCase = writers.useCase()
+
+        val firstResult = useCase.invoke(json)
+        assertIs<RestoreResult.Failed>(firstResult)
+
+        val secondResult = useCase.invoke(json)
+
+        assertEquals(RestoreResult.Success, secondResult)
+        assertEquals(listOf("acc-1"), writers.ledger.accounts.map { it.id })
+        assertEquals(1, writers.budgets.replaceAllCallCount)
+        assertEquals(1, writers.recurring.replaceAllCallCount)
+        assertEquals(1, writers.goals.replaceAllCallCount)
     }
 
     @Test

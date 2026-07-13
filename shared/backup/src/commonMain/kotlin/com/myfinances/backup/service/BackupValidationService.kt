@@ -24,13 +24,72 @@ class BackupValidationService {
             throw UnsupportedBackupVersionException(document.manifest.backupFormatVersion)
         }
 
-        val accountIds = document.ledger.accounts.map { it.id }.toSet()
-        val categoryIds = document.categorization.categories.map { it.id }.toSet()
-        val incomeSourceIds = document.sources.sources.map { it.id }.toSet()
-        val ledgerEntryIds = document.ledger.entries.map { it.id }.toSet()
-        val recurringTemplateIds = document.recurring.templates.map { it.id }.toSet()
-        val recurringOccurrenceIds = document.recurring.occurrences.map { it.id }.toSet()
-        val savingsGoalIds = document.goals.goals.map { it.id }.toSet()
+        // a naive `.map { it.id }.toSet()` silently collapses two entities that share an id
+        // down to one set entry — the bundle would then pass every reference check below and
+        // only blow up later at a Room primary-key constraint mid-restore. Every id-bearing
+        // collection is checked explicitly here, before any set is built, so a duplicate id
+        // is rejected up front instead of surfacing as a confusing write-time crash.
+        fun requireUniqueIds(ids: List<String>, entityName: String) {
+            val seen = mutableSetOf<String>()
+            for (id in ids) {
+                if (!seen.add(id)) {
+                    throw BackupValidationException("backup bundle contains duplicate $entityName id '$id'")
+                }
+            }
+        }
+
+        val accountIdList = document.ledger.accounts.map { it.id }
+        val categoryIdList = document.categorization.categories.map { it.id }
+        val incomeSourceIdList = document.sources.sources.map { it.id }
+        val ledgerEntryIdList = document.ledger.entries.map { it.id }
+        val recurringTemplateIdList = document.recurring.templates.map { it.id }
+        val recurringOccurrenceIdList = document.recurring.occurrences.map { it.id }
+        val savingsGoalIdList = document.goals.goals.map { it.id }
+        val budgetIdList = document.budgets.budgets.map { it.id }
+        val goalContributionIdList = document.goals.contributions.map { it.id }
+
+        requireUniqueIds(accountIdList, "account")
+        requireUniqueIds(categoryIdList, "category")
+        requireUniqueIds(incomeSourceIdList, "income source")
+        requireUniqueIds(ledgerEntryIdList, "ledger entry")
+        requireUniqueIds(recurringTemplateIdList, "recurring template")
+        requireUniqueIds(recurringOccurrenceIdList, "recurring occurrence")
+        requireUniqueIds(savingsGoalIdList, "savings goal")
+        requireUniqueIds(budgetIdList, "budget")
+        requireUniqueIds(goalContributionIdList, "goal contribution")
+
+        // the manifest's entityCounts is the producer's own claim about how many rows of
+        // each kind it packed into the bundle; cross-checking it against what actually
+        // decoded catches a tampered or buggy producer before any writer runs. A count
+        // absent from the manifest is tolerated (older producers may not have stamped
+        // every key) — only an explicit mismatch is rejected.
+        val actualCounts = mapOf(
+            "accounts" to accountIdList.size,
+            "ledgerEntries" to ledgerEntryIdList.size,
+            "categories" to categoryIdList.size,
+            "incomeSources" to incomeSourceIdList.size,
+            "recurringTemplates" to recurringTemplateIdList.size,
+            "recurringOccurrences" to recurringOccurrenceIdList.size,
+            "budgets" to budgetIdList.size,
+            "savingsGoals" to savingsGoalIdList.size,
+            "goalContributions" to goalContributionIdList.size,
+        )
+        actualCounts.forEach { (entityName, actualCount) ->
+            val declaredCount = document.manifest.entityCounts[entityName] ?: return@forEach
+            if (declaredCount != actualCount) {
+                throw BackupValidationException(
+                    "backup manifest declares $declaredCount '$entityName' but the bundle contains $actualCount",
+                )
+            }
+        }
+
+        val accountIds = accountIdList.toSet()
+        val categoryIds = categoryIdList.toSet()
+        val incomeSourceIds = incomeSourceIdList.toSet()
+        val ledgerEntryIds = ledgerEntryIdList.toSet()
+        val recurringTemplateIds = recurringTemplateIdList.toSet()
+        val recurringOccurrenceIds = recurringOccurrenceIdList.toSet()
+        val savingsGoalIds = savingsGoalIdList.toSet()
 
         fun requireReference(exists: Boolean, message: () -> String) {
             if (!exists) throw BackupValidationException(message())

@@ -29,7 +29,16 @@ val onboardingModule = module {
         RoomOnboardingStateRepository(get<OnboardingDatabase>().onboardingStateDao())
     }
 
-    factory { SetupUseCase(get(), get(), get(), get(), get(), get()) }
+    factory {
+        SetupUseCase(
+            categoryTreeSeeder = get(),
+            createAccountUseCase = get(),
+            accountRepository = get(),
+            createIncomeSourceUseCase = get(),
+            incomeSourceRepository = get(),
+            onboardingStateRepository = get(),
+        )
+    }
     factory { HasCompletedSetupUseCase(get()) }
     factory { HydrateBaseCurrencyUseCase(get(), get()) }
 }

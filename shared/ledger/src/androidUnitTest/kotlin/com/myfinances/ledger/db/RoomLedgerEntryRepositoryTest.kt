@@ -252,4 +252,58 @@ class RoomLedgerEntryRepositoryTest {
         assertEquals(setOf("post-3", "post-4"), loaded?.postings?.map { it.id }?.toSet())
         assertEquals(2, database.postingDao().getByEntry("entry-1").size)
     }
+
+    private fun stubIncome(id: String, accountId: String = "acc-1") = LedgerEntry(
+        id = id,
+        entryType = EntryType.INCOME,
+        postings = listOf(
+            Posting(
+                id = "post-$id",
+                ledgerEntryId = id,
+                accountId = accountId,
+                amount = BigDecimal.parseString("25.00"),
+                currency = CurrencyCode("USD"),
+            ),
+        ),
+        occurredAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
+        recordedAt = Instant.fromEpochMilliseconds(1_700_000_000_000L),
+    )
+
+    @Test
+    fun `getAll returns every row, recovering a single corrupt debt row instead of throwing`() = runTest {
+        repository.saveEntry(stubIncome("entry-good-1"))
+        repository.saveEntry(stubIncome("entry-corrupt"))
+        repository.saveEntry(stubIncome("entry-good-2"))
+
+        // Directly corrupt one row's debt_* columns at the entity level (LedgerEntryEntity
+        // itself carries no invariant preventing this — only the domain LedgerEntry does),
+        // simulating the kind of partial write that a crash mid-save or manual DB edit
+        // could produce.
+        val corruptRow = requireNotNull(database.ledgerEntryDao().getById("entry-corrupt"))
+        database.ledgerEntryDao().update(
+            corruptRow.copy(debtDirection = "OWE", debtCounterpartyName = null, debtStatus = "OPEN"),
+        )
+
+        val all = repository.getAll().first()
+
+        assertEquals(setOf("entry-good-1", "entry-corrupt", "entry-good-2"), all.map { it.id }.toSet())
+        assertNull(all.single { it.id == "entry-corrupt" }.debtInfo)
+    }
+
+    @Test
+    fun `getByAccount returns every row, recovering a single corrupt debt row instead of throwing`() = runTest {
+        repository.saveEntry(stubIncome("entry-good-1"))
+        repository.saveEntry(stubIncome("entry-corrupt"))
+        repository.saveEntry(stubIncome("entry-good-2"))
+
+        val corruptRow = requireNotNull(database.ledgerEntryDao().getById("entry-corrupt"))
+        database.ledgerEntryDao().update(
+            corruptRow.copy(debtDirection = "OWE", debtCounterpartyName = null, debtStatus = "OPEN"),
+        )
+
+        val forAccount = repository.getByAccount("acc-1").first()
+
+        assertEquals(setOf("entry-good-1", "entry-corrupt", "entry-good-2"), forAccount.map { it.id }.toSet())
+        assertNull(forAccount.single { it.id == "entry-corrupt" }.debtInfo)
+    }
 }

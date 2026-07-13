@@ -13,6 +13,7 @@ import kotlinx.datetime.Clock
  */
 class FakeIncomeSourceRepository(
     initialSources: List<IncomeSource> = emptyList(),
+    private val throwOnCreate: Throwable? = null,
 ) : IncomeSourceRepository {
 
     private val sources = linkedMapOf<String, IncomeSource>().apply {
@@ -23,6 +24,7 @@ class FakeIncomeSourceRepository(
         private set
 
     override suspend fun create(source: IncomeSource) {
+        throwOnCreate?.let { throw it }
         createCallCount++
         sources[source.id] = source
     }

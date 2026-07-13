@@ -34,6 +34,60 @@ import kotlinx.serialization.json.Json
 fun LedgerEntryEntity.toDomain(
     postings: List<Posting>,
     categoryAllocations: List<CategoryAllocation> = emptyList(),
+): LedgerEntry = buildLedgerEntry(
+    postings = postings,
+    categoryAllocations = categoryAllocations,
+    debtInfo = reconstructDebtInfo(
+        direction = debtDirection,
+        counterpartyName = debtCounterpartyName,
+        status = debtStatus,
+        settledAt = debtSettledAt,
+    ),
+)
+
+/**
+ * Lenient counterpart to [toDomain]: isolates a single corrupted row's debt columns
+ * instead of throwing through the whole call. Used by the repository's `Flow`-returning
+ * read path ([RoomLedgerEntryRepository.getAll]/[RoomLedgerEntryRepository.getByAccount]),
+ * where one bad row must not take down the dashboard, entry list, and every report by
+ * failing the entire `Flow<List<LedgerEntry>>`.
+ *
+ * When [reconstructDebtInfo] rejects this row's `debt_*` columns as corrupt, the entry is
+ * still returned in full — with `debtInfo = null` — because the entry's monetary amount
+ * (its postings) must still appear in totals; only that row's debt classification is
+ * sacrificed. [onCorruptDebtInfo] is invoked with a descriptive message so the corruption
+ * is not silently swallowed; it defaults to [println] since commonMain has no logging
+ * facility of its own — callers on a platform with real logging can inject their own hook.
+ */
+fun LedgerEntryEntity.toDomainOrRecover(
+    postings: List<Posting>,
+    categoryAllocations: List<CategoryAllocation> = emptyList(),
+    onCorruptDebtInfo: (String) -> Unit = { println(it) },
+): LedgerEntry {
+    val debtInfo = try {
+        reconstructDebtInfo(
+            direction = debtDirection,
+            counterpartyName = debtCounterpartyName,
+            status = debtStatus,
+            settledAt = debtSettledAt,
+        )
+    } catch (e: IllegalStateException) {
+        onCorruptDebtInfo(corruptionMessage(e))
+        null
+    } catch (e: IllegalArgumentException) {
+        onCorruptDebtInfo(corruptionMessage(e))
+        null
+    }
+    return buildLedgerEntry(postings, categoryAllocations, debtInfo)
+}
+
+private fun LedgerEntryEntity.corruptionMessage(cause: Throwable): String =
+    "Corrupt debt columns for ledger entry '$id', recovering with debtInfo=null: ${cause.message}"
+
+private fun LedgerEntryEntity.buildLedgerEntry(
+    postings: List<Posting>,
+    categoryAllocations: List<CategoryAllocation>,
+    debtInfo: DebtInfo?,
 ): LedgerEntry = LedgerEntry(
     id = id,
     entryType = EntryType.valueOf(entryType),
@@ -51,12 +105,7 @@ fun LedgerEntryEntity.toDomain(
     archivedAt = archivedAt?.let { Instant.fromEpochMilliseconds(it) },
     categoryAllocations = categoryAllocations,
     tags = Json.decodeFromString(tags),
-    debtInfo = reconstructDebtInfo(
-        direction = debtDirection,
-        counterpartyName = debtCounterpartyName,
-        status = debtStatus,
-        settledAt = debtSettledAt,
-    ),
+    debtInfo = debtInfo,
 )
 
 /**
@@ -74,7 +123,8 @@ private fun reconstructDebtInfo(
     status: String?,
     settledAt: Long?,
 ): DebtInfo? {
-    val coreColumnsSet = listOf(direction, counterpartyName, status).count { it != null }
+    val coreColumns = listOf(direction, counterpartyName, status)
+    val coreColumnsSet = coreColumns.count { it != null }
     return when (coreColumnsSet) {
         0 -> {
             check(settledAt == null) {
@@ -83,7 +133,7 @@ private fun reconstructDebtInfo(
             }
             null
         }
-        3 -> DebtInfo(
+        coreColumns.size -> DebtInfo(
             direction = DebtDirection.valueOf(requireNotNull(direction)),
             counterpartyName = requireNotNull(counterpartyName),
             status = DebtStatus.valueOf(requireNotNull(status)),

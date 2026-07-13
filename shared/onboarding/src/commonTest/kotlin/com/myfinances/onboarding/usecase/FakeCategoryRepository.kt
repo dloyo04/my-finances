@@ -14,6 +14,7 @@ import kotlinx.datetime.Clock
  */
 class FakeCategoryRepository(
     initialCategories: List<Category> = emptyList(),
+    private val throwOnCreateAll: Throwable? = null,
 ) : CategoryRepository {
 
     private val categories = linkedMapOf<String, Category>().apply {
@@ -28,6 +29,7 @@ class FakeCategoryRepository(
     }
 
     override suspend fun createAll(categories: List<Category>) {
+        throwOnCreateAll?.let { throw it }
         createAllCallCount++
         categories.forEach { this.categories[it.id] = it }
     }

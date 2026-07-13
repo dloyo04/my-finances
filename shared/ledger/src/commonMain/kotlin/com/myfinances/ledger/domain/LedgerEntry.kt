@@ -27,7 +27,8 @@ import kotlinx.datetime.Instant
  *
  * Tags ([tags]) are free-form, user-defined labels attached to an entry — empty by default.
  * Use [withTag]/[withoutTag] to add or remove a tag immutably, and [hasTag] to test exact,
- * case-sensitive containment (e.g. for a contains-filter over a stream of entries).
+ * case-sensitive containment (e.g. for a contains-filter over a stream of entries). This tag
+ * CRUD surface has no caller yet — it is awaiting the future tag-editing UI layer.
  *
  * [debtInfo] marks an entry as Debt Mode (money owed by or to a counterparty) — null for the
  * overwhelming majority of entries that carry no debt semantics. Use [LedgerEntry.matchesDebtFilter]
@@ -112,9 +113,13 @@ data class LedgerEntry(
     /**
      * Returns a copy with [tag] added, matched exactly (case-sensitive). Idempotent — a tag
      * already present is not duplicated.
+     *
+     * @throws IllegalArgumentException if [tag] is blank or whitespace-only.
      */
-    fun withTag(tag: String): LedgerEntry =
-        if (tag in tags) this else copy(tags = tags + tag)
+    fun withTag(tag: String): LedgerEntry {
+        require(tag.isNotBlank()) { "tag must not be blank" }
+        return if (tag in tags) this else copy(tags = tags + tag)
+    }
 
     /**
      * Returns a copy with every exact, case-sensitive occurrence of [tag] removed. A no-op

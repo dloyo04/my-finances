@@ -32,21 +32,29 @@ class SetupUseCase(
 ) {
     suspend operator fun invoke(input: SetupInput): SetupResult {
         // 1. Seed default categories (idempotent — no-op if any category already exists).
-        categoryTreeSeeder.seedIfEmpty()
+        try {
+            categoryTreeSeeder.seedIfEmpty()
+        } catch (t: Throwable) {
+            return SetupResult.FailedAt(SetupResult.Step.CATEGORY_SEED, t)
+        }
 
         // 2. Create the first account, unless a re-run already created it under this id —
         // resuming an interrupted setup must not attempt to insert a duplicate account.
-        if (accountRepository.getById(input.account.id) == null) {
-            createAccountUseCase(
-                Account(
-                    id = input.account.id,
-                    name = input.account.name,
-                    accountType = input.account.accountType,
-                    currency = input.account.currency,
-                    openingBalance = input.account.openingBalance,
-                    openingDate = input.account.openingDate,
-                ),
-            )
+        try {
+            if (accountRepository.getById(input.account.id) == null) {
+                createAccountUseCase(
+                    Account(
+                        id = input.account.id,
+                        name = input.account.name,
+                        accountType = input.account.accountType,
+                        currency = input.account.currency,
+                        openingBalance = input.account.openingBalance,
+                        openingDate = input.account.openingDate,
+                    ),
+                )
+            }
+        } catch (t: Throwable) {
+            return SetupResult.FailedAt(SetupResult.Step.ACCOUNT, t)
         }
 
         // 3. Validate the chosen base currency against the supported catalog, then persist
@@ -55,15 +63,23 @@ class SetupUseCase(
         if (!CurrencyDefinition.isValid(input.baseCurrency.value)) {
             return SetupResult.FailedAt(SetupResult.Step.BASE_CURRENCY)
         }
-        onboardingStateRepository.persistBaseCurrency(input.baseCurrency)
+        try {
+            onboardingStateRepository.persistBaseCurrency(input.baseCurrency)
+        } catch (t: Throwable) {
+            return SetupResult.FailedAt(SetupResult.Step.BASE_CURRENCY, t)
+        }
 
         // 4. Create the optional first income source, unless a re-run already created it
         // under this id — resuming an interrupted setup must not attempt to insert a
         // duplicate income source, which would otherwise crash on a primary-key conflict.
-        input.incomeSource?.let { source ->
-            if (incomeSourceRepository.getById(source.id) == null) {
-                createIncomeSourceUseCase(source.id, source.name)
+        try {
+            input.incomeSource?.let { source ->
+                if (incomeSourceRepository.getById(source.id) == null) {
+                    createIncomeSourceUseCase(source.id, source.name)
+                }
             }
+        } catch (t: Throwable) {
+            return SetupResult.FailedAt(SetupResult.Step.INCOME_SOURCE, t)
         }
 
         // 5. Mark first-run setup complete. This MUST be the last step, unconditional on

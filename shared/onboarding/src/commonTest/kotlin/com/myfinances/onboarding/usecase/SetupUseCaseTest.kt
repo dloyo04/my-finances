@@ -253,6 +253,54 @@ class SetupUseCaseTest {
         }
 
     @Test
+    fun `invoke fails at CATEGORY_SEED step and carries the thrown cause when seeding throws`() = runTest {
+        val failure = IllegalStateException("category seed boom")
+        val categoryRepository = FakeCategoryRepository(throwOnCreateAll = failure)
+        val useCase = buildUseCase(categoryRepository = categoryRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
+
+        assertEquals(SetupResult.FailedAt(SetupResult.Step.CATEGORY_SEED, failure), result)
+    }
+
+    @Test
+    fun `invoke fails at ACCOUNT step and carries the thrown cause when account creation throws`() = runTest {
+        val failure = IllegalStateException("account create boom")
+        val accountRepository = FakeAccountRepository(throwOnCreate = failure)
+        val useCase = buildUseCase(accountRepository = accountRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
+
+        assertEquals(SetupResult.FailedAt(SetupResult.Step.ACCOUNT, failure), result)
+    }
+
+    @Test
+    fun `invoke fails at BASE_CURRENCY step and carries the thrown cause when persisting throws`() = runTest {
+        val failure = IllegalStateException("persist boom")
+        val onboardingStateRepository = FakeOnboardingStateRepository(throwOnPersistBaseCurrency = failure)
+        val useCase = buildUseCase(onboardingStateRepository = onboardingStateRepository)
+
+        val result = useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD")))
+
+        assertEquals(SetupResult.FailedAt(SetupResult.Step.BASE_CURRENCY, failure), result)
+    }
+
+    @Test
+    fun `invoke fails at INCOME_SOURCE step and carries the thrown cause when income source creation throws`() =
+        runTest {
+            val failure = IllegalStateException("income source create boom")
+            val incomeSourceRepository = FakeIncomeSourceRepository(throwOnCreate = failure)
+            val useCase = buildUseCase(incomeSourceRepository = incomeSourceRepository)
+            val incomeSource = FirstIncomeSourceInput(id = "income-1", name = "Salary")
+
+            val result = useCase(
+                SetupInput(account = account, baseCurrency = CurrencyCode("USD"), incomeSource = incomeSource),
+            )
+
+            assertEquals(SetupResult.FailedAt(SetupResult.Step.INCOME_SOURCE, failure), result)
+        }
+
+    @Test
     fun `invoke re-run after setup already complete remains idempotent across every step`() = runTest {
         val incomeSource = FirstIncomeSourceInput(id = "income-1", name = "Salary")
         val categoryRepository = FakeCategoryRepository(

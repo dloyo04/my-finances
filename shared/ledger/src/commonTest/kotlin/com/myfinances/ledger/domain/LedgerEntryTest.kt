@@ -418,6 +418,22 @@ class LedgerEntryTest {
     }
 
     @Test
+    fun `withTag rejects an empty tag`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+        assertFailsWith<IllegalArgumentException> {
+            entry.withTag("")
+        }
+    }
+
+    @Test
+    fun `withTag rejects a whitespace-only tag`() {
+        val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
+        assertFailsWith<IllegalArgumentException> {
+            entry.withTag("   ")
+        }
+    }
+
+    @Test
     fun `withTag exact-matches case-sensitively`() {
         val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
         val tagged = entry.withTag("Vacation").withTag("vacation")

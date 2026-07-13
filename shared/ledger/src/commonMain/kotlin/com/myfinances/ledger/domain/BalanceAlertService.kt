@@ -9,6 +9,9 @@ import com.myfinances.money.Money
  *
  * This service is stateless and has NO I/O; it does not compute the balance itself —
  * the caller supplies an already-derived [Money] value (e.g. from [BalanceService]).
+ *
+ * This is a domain API with no caller yet — it is awaiting the future balance-alert UI
+ * layer (notifications/badges) that will invoke [classify] per account.
  */
 class BalanceAlertService {
 

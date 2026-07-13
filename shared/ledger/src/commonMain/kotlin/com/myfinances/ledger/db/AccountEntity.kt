@@ -3,6 +3,7 @@ package com.myfinances.ledger.db
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.myfinances.ledger.domain.Account
 
 /**
  * Room persistence adapter for [com.myfinances.ledger.domain.Account].
@@ -32,5 +33,8 @@ data class AccountEntity(
     @ColumnInfo(name = "minimum_balance_amount") val minimumBalanceAmount: String? = null,
     @ColumnInfo(name = "minimum_balance_currency_code") val minimumBalanceCurrencyCode: String? = null,
     @ColumnInfo(name = "alert_enabled", defaultValue = "0") val alertEnabled: Boolean = false,
-    @ColumnInfo(name = "warning_threshold_ratio", defaultValue = "1.2") val warningThresholdRatio: Double = 1.2,
+    @ColumnInfo(
+        name = "warning_threshold_ratio",
+        defaultValue = Account.DEFAULT_WARNING_THRESHOLD_RATIO_SQL,
+    ) val warningThresholdRatio: Double = Account.DEFAULT_WARNING_THRESHOLD_RATIO,
 )
