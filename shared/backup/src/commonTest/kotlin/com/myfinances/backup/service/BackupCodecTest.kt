@@ -9,8 +9,8 @@ import com.myfinances.backup.data.dto.GoalsPayload
 import com.myfinances.backup.data.dto.LedgerPayload
 import com.myfinances.backup.data.dto.RecurringPayload
 import com.myfinances.backup.data.dto.SourcesPayload
+import com.myfinances.backup.domain.BackupValidationException
 import kotlinx.datetime.Instant
-import kotlinx.serialization.SerializationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -43,9 +43,20 @@ class BackupCodecTest {
     }
 
     @Test
-    fun `decode throws on malformed JSON instead of returning a partial document`() {
-        assertFailsWith<SerializationException> {
+    fun `decode throws the unified backup validation exception on malformed JSON instead of a raw serialization exception`() {
+        assertFailsWith<BackupValidationException> {
             BackupCodec.decode("{ not valid json")
         }
+    }
+
+    @Test
+    fun `decode succeeds and preserves known fields when the JSON carries an unknown extra field`() {
+        val original = emptyDocument()
+        val json = BackupCodec.encode(original)
+        val jsonWithExtraField = json.replaceFirst("{", "{\"futureField\":\"from-a-newer-app-version\",")
+
+        val decoded = BackupCodec.decode(jsonWithExtraField)
+
+        assertEquals(original, decoded)
     }
 }
