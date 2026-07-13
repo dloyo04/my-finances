@@ -52,6 +52,9 @@ class RestoreBackupUseCase(
         val document = BackupCodec.decode(json)
         val plan = validationService.validate(document)
 
+        // deliberately left unguarded: if capturing the safety snapshot itself fails, there
+        // is no recovery path to hand back, so that failure propagates as a thrown
+        // exception rather than a RestoreResult.Failed — restore must not proceed without one
         val safetySnapshot = createBackupUseCase()
 
         val writeSteps: List<Pair<RestoreModule, suspend () -> Unit>> = listOf(

@@ -45,6 +45,9 @@ kotlin {
             implementation(libs.kotlin.test.junit)
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.test.core)
+            implementation(libs.sqlite.framework)
         }
     }
 }
@@ -60,5 +63,11 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
     }
 }

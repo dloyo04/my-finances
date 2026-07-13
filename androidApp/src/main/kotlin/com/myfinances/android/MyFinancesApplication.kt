@@ -1,6 +1,7 @@
 package com.myfinances.android
 
 import android.app.Application
+import com.myfinances.backup.di.backupModule
 import com.myfinances.budgets.di.budgetsAndroidModule
 import com.myfinances.budgets.di.budgetsModule
 import com.myfinances.categorization.di.categorizationAndroidModule
@@ -56,6 +57,7 @@ class MyFinancesApplication : Application() {
                 goalsModule,
                 onboardingAndroidModule,
                 onboardingModule,
+                backupModule,
             )
         }
 
