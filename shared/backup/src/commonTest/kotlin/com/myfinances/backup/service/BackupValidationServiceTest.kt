@@ -75,6 +75,7 @@ class BackupValidationServiceTest {
     fun `validate carries every known account through into the restore plan`() {
         val document = emptyDocument().copy(
             ledger = LedgerPayload(accounts = listOf(accountDto("acc-1")), entries = emptyList()),
+            manifest = emptyDocument().manifest.copy(entityCounts = mapOf("accounts" to 1)),
         )
 
         val plan = validationService.validate(document)
@@ -129,5 +130,52 @@ class BackupValidationServiceTest {
         assertFailsWith<BackupValidationException> {
             validationService.validate(document)
         }
+    }
+
+    @Test
+    fun `validate rejects a bundle with a duplicate account id`() {
+        val document = emptyDocument().copy(
+            ledger = LedgerPayload(accounts = listOf(accountDto("acc-1"), accountDto("acc-1")), entries = emptyList()),
+        )
+
+        assertFailsWith<BackupValidationException> {
+            validationService.validate(document)
+        }
+    }
+
+    @Test
+    fun `validate rejects a bundle with a duplicate category id`() {
+        val category = CategoryDto(id = "cat-1", name = "Groceries", kind = "EXPENSE")
+        val document = emptyDocument().copy(
+            categorization = CategorizationPayload(categories = listOf(category, category)),
+        )
+
+        assertFailsWith<BackupValidationException> {
+            validationService.validate(document)
+        }
+    }
+
+    @Test
+    fun `validate rejects a bundle whose manifest entity count does not match the actual payload size`() {
+        val document = emptyDocument().copy(
+            ledger = LedgerPayload(accounts = listOf(accountDto("acc-1")), entries = emptyList()),
+            manifest = emptyDocument().manifest.copy(entityCounts = mapOf("accounts" to 0)),
+        )
+
+        assertFailsWith<BackupValidationException> {
+            validationService.validate(document)
+        }
+    }
+
+    @Test
+    fun `validate accepts a bundle whose manifest entity count matches the actual payload size`() {
+        val document = emptyDocument().copy(
+            ledger = LedgerPayload(accounts = listOf(accountDto("acc-1")), entries = emptyList()),
+            manifest = emptyDocument().manifest.copy(entityCounts = mapOf("accounts" to 1)),
+        )
+
+        val plan = validationService.validate(document)
+
+        assertEquals(listOf("acc-1"), plan.accounts.map { it.id })
     }
 }
