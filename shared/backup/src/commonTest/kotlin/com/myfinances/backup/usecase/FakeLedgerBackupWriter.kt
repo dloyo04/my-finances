@@ -14,9 +14,20 @@ class FakeLedgerBackupWriter : LedgerBackupWriter {
     var replaceAllCallCount: Int = 0
         private set
 
+    /**
+     * When positive, the next [replaceAll] call throws instead of writing and decrements
+     * this counter — simulating a transient mid-restore failure so a test can prove a
+     * retry with the same bundle recovers.
+     */
+    var failNextCalls: Int = 0
+
     override suspend fun replaceAll(accounts: List<Account>, entries: List<LedgerEntry>) {
+        replaceAllCallCount++
+        if (failNextCalls > 0) {
+            failNextCalls--
+            throw IllegalStateException("simulated ledger writer failure")
+        }
         this.accounts = accounts
         this.entries = entries
-        replaceAllCallCount++
     }
 }
