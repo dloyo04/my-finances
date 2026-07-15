@@ -82,6 +82,30 @@ class RoomAccountRepositoryTest {
     }
 
     @Test
+    fun `update on an existing account replaces its fields`() = runTest {
+        repository.create(stubAccount())
+
+        repository.update(stubAccount().copy(name = "Renamed"))
+
+        assertEquals("Renamed", repository.getById("acc-1")?.name)
+        assertEquals(1, repository.getAll().first().size)
+    }
+
+    /**
+     * Pins the contract every [com.myfinances.ledger.repository.AccountRepository] test
+     * double must mirror: `update` is backed by Room's `@Update`, which matches on the
+     * primary key and touches zero rows when it finds none. It never inserts. A fake that
+     * upserts instead lets a test pass against a row the real adapter would have dropped.
+     */
+    @Test
+    fun `update on an unknown id does not insert the account`() = runTest {
+        repository.update(stubAccount(id = "missing"))
+
+        assertNull(repository.getById("missing"))
+        assertTrue(repository.getAll().first().isEmpty())
+    }
+
+    @Test
     fun `archive removes the account from getActive but keeps it in getAll`() = runTest {
         repository.create(stubAccount())
 

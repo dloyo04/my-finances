@@ -3,6 +3,7 @@ package com.myfinances.backup.usecase
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.backup.data.dto.BACKUP_FORMAT_VERSION
 import com.myfinances.backup.data.dto.BackupDocument
+import com.myfinances.backup.service.BackupExportService
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.ledger.domain.Account
@@ -40,6 +41,7 @@ class CreateBackupUseCaseTest {
         budgetRepository = FakeBudgetRepository(),
         savingsGoalRepository = FakeSavingsGoalRepository(),
         goalContributionRepository = FakeGoalContributionRepository(),
+        exportService = BackupExportService(),
         appVersion = appVersion,
         clock = FixedClock(createdAt),
     )

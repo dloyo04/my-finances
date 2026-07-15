@@ -37,11 +37,10 @@ class CreateBackupUseCase(
     private val budgetRepository: BudgetRepository,
     private val savingsGoalRepository: SavingsGoalRepository,
     private val goalContributionRepository: GoalContributionRepository,
+    private val exportService: BackupExportService,
     private val appVersion: String,
     private val clock: Clock,
 ) {
-
-    private val exportService = BackupExportService()
 
     suspend operator fun invoke(): String {
         val snapshot = BackupSnapshot(

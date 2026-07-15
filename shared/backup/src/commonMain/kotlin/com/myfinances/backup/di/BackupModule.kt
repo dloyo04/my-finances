@@ -1,5 +1,6 @@
 package com.myfinances.backup.di
 
+import com.myfinances.backup.service.BackupExportService
 import com.myfinances.backup.service.BackupValidationService
 import com.myfinances.backup.usecase.CreateBackupUseCase
 import com.myfinances.backup.usecase.RestoreBackupUseCase
@@ -20,12 +21,19 @@ import org.koin.dsl.module
  * The `"backupAppVersion"` binding is a placeholder until a platform adapter wires the
  * real installed app version (e.g. Android's `BuildConfig.VERSION_NAME`) in — the backup
  * manifest's `appVersion` field is informational only and never validated against it.
+ *
+ * `Clock` is qualified rather than bound as the app-wide default: it is a cross-cutting
+ * concept this module happens to need, not one it owns, and an unqualified binding here
+ * would silently override (or be overridden by) any other module that binds one. When a
+ * second capability needs an injected clock, extract a composition-root module and bind it
+ * there once instead of widening this.
  */
 val backupModule = module {
-    single<Clock> { Clock.System }
+    single<Clock>(named("backupClock")) { Clock.System }
     single(named("backupAppVersion")) { "unknown" }
 
     single { BackupValidationService() }
+    single { BackupExportService() }
 
     factory {
         CreateBackupUseCase(
@@ -38,8 +46,9 @@ val backupModule = module {
             budgetRepository = get(),
             savingsGoalRepository = get(),
             goalContributionRepository = get(),
+            exportService = get(),
             appVersion = get(named("backupAppVersion")),
-            clock = get(),
+            clock = get(named("backupClock")),
         )
     }
 
