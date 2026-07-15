@@ -2,7 +2,7 @@ package com.myfinances.backup.data.mapper
 
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull

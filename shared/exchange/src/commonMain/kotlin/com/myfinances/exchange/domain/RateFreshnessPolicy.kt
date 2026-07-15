@@ -38,9 +38,9 @@ class RateFreshnessPolicy {
     fun classify(effectiveDate: LocalDate, now: LocalDate): RateFreshnessLevel {
         val ageInDays = now.toEpochDays() - effectiveDate.toEpochDays()
         return when {
-            ageInDays <= 0 -> RateFreshnessLevel.FRESH
-            ageInDays == 1 -> RateFreshnessLevel.STALE_WARNING
-            ageInDays in 2..6 -> RateFreshnessLevel.INCIDENT
+            ageInDays <= 0L -> RateFreshnessLevel.FRESH
+            ageInDays == 1L -> RateFreshnessLevel.STALE_WARNING
+            ageInDays in 2L..6L -> RateFreshnessLevel.INCIDENT
             else -> RateFreshnessLevel.HARD_FAILURE
         }
     }

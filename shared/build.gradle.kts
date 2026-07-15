@@ -1,10 +1,18 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kmp.library)
 }
 
 kotlin {
-    androidTarget {
+    android {
+        namespace = "com.myfinances.shared"
+        compileSdk = 37
+        minSdk = 26
+
+        // Host tests are opt-in under the KMP library plugin; without this the
+        // androidHostTest source set is never compiled or run.
+        withHostTestBuilder {}.configure {}
+
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
@@ -39,23 +47,9 @@ kotlin {
             implementation(libs.koin.android)
         }
 
-        getByName("androidUnitTest").dependencies {
+        getByName("androidHostTest").dependencies {
             implementation(libs.kotlin.test.junit)
             implementation(libs.junit)
         }
-    }
-}
-
-android {
-    namespace = "com.myfinances.shared"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 26
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
     }
 }

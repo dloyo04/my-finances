@@ -2,7 +2,7 @@ package com.myfinances.categorization.db
 
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /** Converts a persisted [CategoryEntity] back into the domain [Category] it represents. */
 fun CategoryEntity.toDomain(): Category = Category(

@@ -1,7 +1,7 @@
 package com.myfinances.ledger.domain
 
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * The unified economic record — income, expense, transfer, or adjustment.

@@ -4,7 +4,7 @@ import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * In-memory fake of `ledger`'s [LedgerEntryRepository] so recurring's use-case tests can

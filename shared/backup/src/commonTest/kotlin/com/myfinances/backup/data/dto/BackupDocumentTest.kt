@@ -1,6 +1,6 @@
 package com.myfinances.backup.data.dto
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test

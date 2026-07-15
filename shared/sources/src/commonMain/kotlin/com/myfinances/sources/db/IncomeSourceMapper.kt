@@ -1,7 +1,7 @@
 package com.myfinances.sources.db
 
 import com.myfinances.sources.domain.IncomeSource
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /** Converts a persisted [IncomeSourceEntity] back into the domain [IncomeSource] it represents. */
 fun IncomeSourceEntity.toDomain(): IncomeSource = IncomeSource(

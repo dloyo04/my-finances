@@ -5,7 +5,7 @@ import com.myfinances.recurring.domain.RecurringTemplateStatus
 import com.myfinances.recurring.repository.RecurringTemplateRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
 
 /**

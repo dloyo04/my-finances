@@ -1,13 +1,26 @@
+import com.android.build.api.variant.HostTestBuilder
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
-    androidTarget {
+    android {
+        namespace = "com.myfinances.ledger"
+        compileSdk = 37
+        minSdk = 26
+
+        // Host tests are opt-in under the KMP library plugin; without this the
+        // androidHostTest source set is never compiled or run. Robolectric needs the
+        // merged Android resources on the test classpath.
+        withHostTestBuilder {}.configure {
+            isIncludeAndroidResources = true
+        }
+
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
             freeCompilerArgs.addAll("-Xexpect-actual-classes")
@@ -37,7 +50,7 @@ kotlin {
             implementation(libs.koin.android)
         }
 
-        getByName("androidUnitTest").dependencies {
+        getByName("androidHostTest").dependencies {
             implementation(libs.kotlin.test.junit)
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
@@ -59,30 +72,15 @@ dependencies {
     add("kspCommonMainMetadata", libs.room.compiler)
 }
 
-android {
-    namespace = "com.myfinances.ledger"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 26
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-        }
-    }
-
-    // Exposes the Room schema history as a test asset so MigrationTestHelper can load
-    // each versioned schema JSON when validating a migration.
-    sourceSets {
-        getByName("test") {
-            assets.srcDirs("$projectDir/schemas")
-        }
+// Exposes the Room schema history as a host-test asset so MigrationTestHelper can load each
+// versioned schema JSON when validating a migration. The helper reads them through the
+// instrumentation context's assets, so they must land on the test asset path or every
+// migration test fails to find its starting schema.
+androidComponents {
+    onVariants { variant ->
+        variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]
+            ?.sources
+            ?.assets
+            ?.addStaticSourceDirectory("$projectDir/schemas")
     }
 }

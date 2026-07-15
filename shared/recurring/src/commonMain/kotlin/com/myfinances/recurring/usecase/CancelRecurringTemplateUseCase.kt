@@ -2,7 +2,7 @@ package com.myfinances.recurring.usecase
 
 import com.myfinances.recurring.domain.RecurringTemplateStatus
 import com.myfinances.recurring.repository.RecurringTemplateRepository
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Cancels a recurring template, permanently excluding it from processing.

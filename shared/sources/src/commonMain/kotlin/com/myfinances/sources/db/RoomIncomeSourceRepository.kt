@@ -4,7 +4,7 @@ import com.myfinances.sources.domain.IncomeSource
 import com.myfinances.sources.repository.IncomeSourceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * Room-backed adapter for [IncomeSourceRepository], delegating to [IncomeSourceDao].

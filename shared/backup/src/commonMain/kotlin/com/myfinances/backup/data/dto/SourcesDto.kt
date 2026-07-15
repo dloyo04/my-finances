@@ -1,7 +1,7 @@
 package com.myfinances.backup.data.dto
 
 import com.myfinances.backup.data.serialization.InstantIsoSerializer
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.serialization.Serializable
 
 @Serializable

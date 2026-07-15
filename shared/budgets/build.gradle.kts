@@ -1,12 +1,23 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
 }
 
 kotlin {
-    androidTarget {
+    android {
+        namespace = "com.myfinances.budgets"
+        compileSdk = 37
+        minSdk = 26
+
+        // Host tests are opt-in under the KMP library plugin; without this the
+        // androidHostTest source set is never compiled or run. Robolectric needs the
+        // merged Android resources on the test classpath.
+        withHostTestBuilder {}.configure {
+            isIncludeAndroidResources = true
+        }
+
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
             freeCompilerArgs.addAll("-Xexpect-actual-classes")
@@ -38,7 +49,7 @@ kotlin {
             implementation(libs.koin.android)
         }
 
-        getByName("androidUnitTest").dependencies {
+        getByName("androidHostTest").dependencies {
             implementation(libs.kotlin.test.junit)
             implementation(libs.junit)
             implementation(libs.kotlinx.coroutines.test)
@@ -57,24 +68,4 @@ dependencies {
     // KSP for Room code generation
     add("kspAndroid", libs.room.compiler)
     add("kspCommonMainMetadata", libs.room.compiler)
-}
-
-android {
-    namespace = "com.myfinances.budgets"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 26
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-        }
-    }
 }

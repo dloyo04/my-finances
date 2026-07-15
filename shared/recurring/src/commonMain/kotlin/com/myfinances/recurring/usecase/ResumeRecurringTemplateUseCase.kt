@@ -2,7 +2,7 @@ package com.myfinances.recurring.usecase
 
 import com.myfinances.recurring.domain.RecurringTemplateStatus
 import com.myfinances.recurring.repository.RecurringTemplateRepository
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Resumes a [com.myfinances.recurring.domain.RecurringTemplateStatus.PAUSED] template back

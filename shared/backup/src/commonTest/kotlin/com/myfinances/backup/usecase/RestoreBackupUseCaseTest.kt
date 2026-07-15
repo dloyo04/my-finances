@@ -20,8 +20,8 @@ import com.myfinances.backup.domain.UnsupportedBackupVersionException
 import com.myfinances.backup.service.BackupCodec
 import com.myfinances.backup.service.BackupValidationService
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -8,7 +8,7 @@ import com.myfinances.recurring.domain.RecurringOccurrence
 import com.myfinances.recurring.domain.RecurringOccurrenceStatus
 import com.myfinances.recurring.domain.RecurringTemplate
 import com.myfinances.recurring.domain.RecurringTemplateStatus
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

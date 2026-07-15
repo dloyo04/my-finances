@@ -11,7 +11,7 @@ import com.myfinances.backup.data.dto.RecurringPayload
 import com.myfinances.backup.data.dto.SourcesPayload
 import com.myfinances.backup.data.mapper.toDto
 import com.myfinances.backup.domain.BackupSnapshot
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Assembles a [BackupSnapshot] — the domain objects gathered from every in-scope module —

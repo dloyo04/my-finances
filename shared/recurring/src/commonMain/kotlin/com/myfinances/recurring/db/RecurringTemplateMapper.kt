@@ -6,7 +6,7 @@ import com.myfinances.money.Money
 import com.myfinances.recurring.domain.RecurringFrequency
 import com.myfinances.recurring.domain.RecurringTemplate
 import com.myfinances.recurring.domain.RecurringTemplateStatus
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
 /** Converts a persisted [RecurringTemplateEntity] back into the domain [RecurringTemplate] it represents. */

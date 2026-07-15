@@ -2,7 +2,7 @@ package com.myfinances.goals.domain
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * A single contribution (or withdrawal, via a negative [delta]) toward a MANUAL-mode

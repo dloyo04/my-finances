@@ -2,7 +2,7 @@ package com.myfinances.ledger.domain
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 

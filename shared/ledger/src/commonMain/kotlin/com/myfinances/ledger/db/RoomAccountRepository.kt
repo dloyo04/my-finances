@@ -4,7 +4,7 @@ import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.repository.AccountRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * Room-backed adapter for [AccountRepository], delegating to [AccountDao].

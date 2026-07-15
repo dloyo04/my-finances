@@ -1,6 +1,6 @@
 package com.myfinances.sources.domain
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * A dimension/tag applied to ledger entries to attribute income to its origin

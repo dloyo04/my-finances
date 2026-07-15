@@ -5,7 +5,7 @@ import com.myfinances.goals.domain.GoalContribution
 import com.myfinances.goals.repository.GoalContributionRepository
 import com.myfinances.goals.repository.SavingsGoalRepository
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Records a manual contribution (or withdrawal, via a negative [Money] delta) toward a

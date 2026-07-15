@@ -5,7 +5,7 @@ import com.myfinances.money.Money
 import com.myfinances.recurring.domain.RecurringFrequency
 import com.myfinances.recurring.domain.RecurringTemplate
 import com.myfinances.recurring.repository.RecurringTemplateRepository
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
 /**

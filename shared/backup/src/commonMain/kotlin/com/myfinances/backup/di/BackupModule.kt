@@ -3,7 +3,7 @@ package com.myfinances.backup.di
 import com.myfinances.backup.service.BackupValidationService
 import com.myfinances.backup.usecase.CreateBackupUseCase
 import com.myfinances.backup.usecase.RestoreBackupUseCase
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 

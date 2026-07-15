@@ -5,7 +5,7 @@ import com.myfinances.goals.domain.ContributionSource
 import com.myfinances.goals.domain.GoalContribution
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /** Converts a persisted [GoalContributionEntity] back into the domain [GoalContribution] it represents. */
 fun GoalContributionEntity.toDomain(): GoalContribution = GoalContribution(

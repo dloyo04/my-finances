@@ -10,7 +10,7 @@ import com.myfinances.ledger.domain.AccountType
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -21,7 +21,7 @@ class CreateBackupUseCaseTest {
 
     private val usd = CurrencyCode("USD")
 
-    private class FixedClock(private val instant: Instant) : kotlinx.datetime.Clock {
+    private class FixedClock(private val instant: Instant) : kotlin.time.Clock {
         override fun now(): Instant = instant
     }
 
