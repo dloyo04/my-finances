@@ -32,11 +32,14 @@ Razones concretas, no estéticas:
 
 | Restricción | Consecuencia |
 |---|---|
-| El blur real de backdrop requiere **API 31+**; `minSdk = 26` | ~18% de usuarios no tiene blur real. **No es grave** — ver §5. |
-| La librería está en `0.0.1-alpha02` | Puede romper o quedar abandonada. Ya nos mordió una vez (R1). |
+| `vibrancy`/`lens` requieren **API 33+**, el blur **API 31+**, y `minSdk = 26` | Tres tiers de efectos sobre el mismo componente (§5). |
+| La librería está en `0.0.1-alpha02` y **toca todos los componentes** (D11) | Puede romper o quedar abandonada. Ya nos mordió una vez (R1). Su radio de impacto es toda la UI — por eso el aislamiento importa más, no menos. |
 | iOS más adelante | El vidrio usa SkSL en iOS y AGSL en Android. Mismo componente, distinto motor. |
+| El costo de render puede obligar a bajar efectos por tipo de superficie (R3) | Decisión de performance = cambio de preset, nunca de componente. |
 
-Con el estilo cableado adentro de cada componente, eso son tres reescrituras. Con estilo inyectado, son **tres implementaciones de una interfaz**.
+Con el estilo cableado adentro de cada componente, eso son cuatro reescrituras. Con estilo inyectado, son **cuatro implementaciones de una interfaz**.
+
+> Este documento ya cambió de objetivo una vez —de "translucidez en todo" a "liquid glass completo en todo" (D11)— y costó **una línea** en el composition root. Cero componentes tocados. Esa es la prueba de que el contrato paga.
 
 ### Las tres capas
 
@@ -214,60 +217,64 @@ El diseño pide `4,812.65` · `−Bs. 640.00` · `+$ 450.00` · `Bs. 12,480`.
 
 ## 5. Estrategia de vidrio
 
-### El hallazgo que define todo
+### Objetivo: liquid glass completo, en todas las superficies
 
-Hay **dos blurs distintos** en el diseño, y confundirlos lleva a conclusiones equivocadas:
+**Decidido por el equipo (D11).** Blur + saturación + `vibrancy` + refracción `lens`, en todos los componentes — no solo en dock y sheets.
+
+### Por qué el mockup no lo muestra (y no hay que dejarse engañar)
+
+El diseño es HTML, y **`backdrop-filter` de CSS no puede hacer refracción.** Su lista completa de filtros es: `blur`, `brightness`, `contrast`, `drop-shadow`, `grayscale`, `hue-rotate`, `invert`, `opacity`, `saturate`, `sepia`. No hay desplazamiento ni refracción en la especificación.
+
+Por eso el mockup dice:
+
+```js
+backdropFilter: 'blur(28px) saturate(180%)'
+```
+
+Eso **no es el techo del diseño. Es el techo de CSS.** El mockup expresa la mejor aproximación que el navegador permite; la intención es liquid glass real.
+
+> **Regla:** el mockup HTML es la fuente de verdad para **tokens, layout y color** — no para las capacidades del motor de render. Donde CSS no llega, manda la intención declarada, no la limitación de la herramienta.
+
+### Los dos blurs (para no confundirlos)
 
 ```js
 filter: blur(70px)          // el FONDO se difumina a sí mismo (los blobs)
-backdropFilter: blur(28px)  // la CARD difumina lo que tiene DETRÁS
+backdropFilter: blur(28px)  // la SUPERFICIE difumina lo que tiene detrás
 ```
 
-**Los blobs ya vienen difuminados a 70–80px.** El fondo no tiene detalle de alta frecuencia. Y un blur gaussiano es un filtro pasa-bajos: **difuminar algo que ya es liso no hace prácticamente nada.**
+Los blobs ya vienen difuminados a 70–80px, así que el fondo no tiene detalle de alta frecuencia y el **blur** de las cards aporta poco sobre él. Pero **`lens` no difumina: deforma.** Curva lo que hay detrás en los **bordes** de la forma, y la aberración cromática mete franjas de color en el canto. Eso se ve sobre cualquier fondo — liso o no — porque es geometría del borde, no filtrado de contenido. Es la firma visual del liquid glass.
 
-La sensación de vidrio de las cards no viene del blur. Viene de:
+### Los tres tiers
 
-```js
-background: 'rgba(255,255,255,.38)',                                    // translucidez
-border: '1px solid rgba(255,255,255,.75)',                              // canto
-boxShadow: '0 14px 34px -16px …, inset 0 1px 0 rgba(255,255,255,.85)',  // sombra + highlight
-```
+Cada uno es una experiencia **completa**. Ninguno se ve roto.
 
-**Todo eso es Compose puro en API 26.** Contraste verificado: texto `#0B1F3B` sobre card al 38% encima de un blob verde → **11.67:1**. Pasa WCAG AA holgado.
-
-### Dónde el blur real SÍ se gana el sueldo
-
-Sobre **contenido**, no sobre el fondo:
-
-| Superficie | Qué tiene detrás | ¿Necesita blur real? |
-|---|---|---|
-| Cards, account cards, donut, lista | El mesh gradient (ya liso) | **No** |
-| Íconos del header | El mesh gradient | **No** |
-| **Dock** | La lista de movimientos scrolleando por debajo | **Sí** |
-| **Bottom sheets / diálogos** | La pantalla entera | **Sí** |
-
-### Los presets
-
-| Preset | Módulo | API | Uso |
-|---|---|---|---|
-| `TranslucentSurfaceStyle` | `core/designsystem` | **26+** | **El default.** Translucidez + borde + sombra + highlight. Reproduce el diseño en todas las cards. |
-| `GlassSurfaceStyle` | `core/ui-glass` | 31+ | `drawBackdrop` con `blur(28f)` + `colorControls(saturation=1.8f)`. **Solo dock y sheets.** Degrada a `TranslucentSurfaceStyle`. |
-
-**No hay preset de vibrancy/lens.** El diseño no usa `vibrancy`, `lens`, refracción ni shaders custom — solo `blur` + `saturate` + translucidez. Construir hoy un `GlassVibrantSurfaceStyle` que nadie usa sería exactamente el R4 de este documento.
+| Preset | Módulo | API | Base | Efectos |
+|---|---|---|---|---|
+| `GlassSurfaceStyle` | `core/ui-glass` | **33+** | **~72%** | **El objetivo.** `blur(28f)` + `colorControls(saturation=1.8f)` + `vibrancy()` + `lens(refracción + aberración cromática)` + highlight + innerShadow |
+| `GlassBasicSurfaceStyle` | `core/ui-glass` | 31–32 | ~10% | `blur(28f)` + `colorControls(saturation=1.8f)` + highlight. **Exactamente el mockup.** |
+| `TranslucentSurfaceStyle` | `core/designsystem` | 26+ | ~18% | Translucidez `rgba(255,255,255,.38)` + borde + sombra + highlight. Muy cerca del mockup. Contraste verificado: **11.67:1**, pasa WCAG AA holgado. |
 
 **Degradación en construcción, no en el call site:**
 
 ```kotlin
-fun glassSurfaceStyle(backdrop: LayerBackdrop): SurfaceStyle =
-    if (supportsBackdropBlur()) RealGlassSurfaceStyle(backdrop)
-    else TranslucentSurfaceStyle
+fun glassSurfaceStyle(backdrop: LayerBackdrop): SurfaceStyle = when {
+    supportsShaders()      -> FullGlassSurfaceStyle(backdrop)   // API 33+
+    supportsBackdropBlur() -> GlassBasicSurfaceStyle(backdrop)  // API 31-32
+    else                   -> TranslucentSurfaceStyle           // API 26-30
+}
 ```
 
-Así es **testeable**: un test verifica que en API 26 el preset ES `TranslucentSurfaceStyle`. Nada de `if (Build.VERSION…)` esparcido por las features.
+**Testeable**: un test verifica que en API 26 el preset ES `TranslucentSurfaceStyle`, y en API 31 ES `GlassBasicSurfaceStyle`. Nada de `if (Build.VERSION…)` esparcido por las features.
 
-### Qué pierde el 18% (API 26–30)
+### El pago del contrato
 
-Solo esto: el dock y los sheets no difuminan el contenido que pasa por detrás — quedan translúcidos sin blur. **Las 29 pantallas se ven prácticamente idénticas.** No hay variante flat que diseñar.
+Cambiar el objetivo de "translucidez en todo" a "liquid glass completo en todo" cuesta **una línea en el composition root**:
+
+```kotlin
+CompositionLocalProvider(LocalSurfaceStyle provides glassSurfaceStyle(backdrop)) { … }
+```
+
+Cero componentes tocados, cero features tocadas. Ese es exactamente el motivo de existir de `SurfaceStyle`.
 
 ---
 
@@ -325,7 +332,8 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 | D2 | Navegación: Compose Navigation multiplatform vs Voyager vs Decompose. | **ABIERTA.** Se resuelve en el slice 3. |
 | D3 | ¿Screenshot testing? | ✅ **Roborazzi.** El proyecto ya tiene Robolectric cableado (`libs.robolectric`, los `@RunWith(RobolectricTestRunner::class)` de los tests de DI), y Roborazzi corre encima. Paparazzi queda descartado: es solo Android y no acompaña a CMP. |
 | D4 | Backdrop del vidrio. | ✅ **Ya estaba en el diseño** — mesh gradient de 5 blobs, especificado al detalle (§3). Vía `Brush.radialGradient`. |
-| D5 | ¿Hay que diseñar una variante flat para el 18%? | ✅ **NO — la pregunta estaba mal planteada.** El vidrio del diseño es translucidez + borde + sombra, todo API 26. El blur solo importa en dock y sheets. Ver §5. |
+| D5 | ¿Hay que diseñar una variante flat para el 18%? | ✅ **NO.** `TranslucentSurfaceStyle` (translucidez + borde + sombra, API 26) reproduce el mockup con contraste 11.67:1. No hay pantalla que dibujar — es un preset, no un rediseño. |
+| D11 | ¿Liquid glass completo en todo, o solo en dock/sheets? | ✅ **COMPLETO, EN TODAS LAS SUPERFICIES.** Blur + saturación + `vibrancy` + `lens`. El mockup muestra solo blur+saturate porque **CSS no puede hacer refracción** — es el techo del navegador, no el del diseño (ver §5). Consecuencias asumidas: el tier de API 33 vuelve a importar (~72% lo ve completo), y **R3 pasa a ser el riesgo principal, a medir en el slice 1**. |
 | D6 | Display mono: `TokenSheet` dice 40, `Dashboard` renderiza 42. | ✅ **42.** Manda la pantalla, no la hoja de tokens. Pendiente: corregir el `TokenSheet`. |
 | D7 | Formato de dinero: símbolos o códigos, y dónde vive. | ✅ **Símbolos (`$`, `Bs.`, `₮`), formateador en `:shared:money`.** Reglas completas en §4. |
 | D8 | Biyuyito: ¿vectorizar o rasterizar los 6 emotes? | ✅ **Vectorizar.** Ya son SVG en el diseño (paths a mano). Camino: SVG → vector drawable XML → `composeResources/drawable/`, que CMP lee desde `commonMain` (sirve para iOS). PNG sería 6 emotes × 5 densidades = 30 assets, sin tintado y borrosos en pantallas grandes. |
@@ -342,19 +350,36 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 
 `0.0.1-alpha02` esconde `LayerBackdrop` en `com.kashif_e.backdrop.backdrops`, **no** en la raíz `com.kashif_e.backdrop` (donde solo vive la interfaz `Backdrop`). Costó un error de compilación en 4 archivos en el experimento de julio 2026.
 
-**Mitigación:** `core/ui-glass` la aísla. Y tras el hallazgo de §5, la librería solo hace falta para **dock y sheets** — su superficie de daño es mínima. Si rompe, las 29 pantallas siguen renderizando con `TranslucentSurfaceStyle`.
+Con D11 la librería está **en el camino crítico de toda la UI**, no en un rincón. Eso sube la apuesta: una alpha sostiene el look de las 29 pantallas.
 
-### R2 — El 18% sin blur real (API 26–30)
+**Mitigación:** `core/ui-glass` la aísla — es el único módulo que la importa. Si la librería rompe, cambia de API o queda abandonada, el daño es **un módulo y un preset**: las 29 pantallas siguen renderizando con `TranslucentSurfaceStyle`, que reproduce el mockup. El aislamiento no es ceremonia; es lo que convierte "se rompió el build entero" en "perdimos la refracción hasta que la arreglemos".
 
-Datos de [apilevels.com](https://apilevels.com/) (Statcounter, abril 2026): API 26+ = 96.1% · API 31+ = 78.8%. Normalizado sobre nuestra base: **~18% sin blur de backdrop.**
+### R2 — Distribución de tiers
+
+Datos de [apilevels.com](https://apilevels.com/) (Statcounter, abril 2026, uso acumulado): API 26+ = 96.1% · API 31+ = 78.8% · API 33+ = 68.9%. Normalizado sobre nuestra base (`/96.1`):
+
+| Tier | Base | Qué ve |
+|---|---|---|
+| Liquid glass completo (33+) | **~72%** | El objetivo de D11 |
+| Blur + saturación (31–32) | ~10% | Exactamente el mockup |
+| Translucidez (26–30) | ~18% | Muy cerca del mockup |
 
 Ese 18% son gama baja y teléfonos viejos — el perfil de quien más necesita una app para controlar su plata.
 
-**Mitigación:** ya resuelta por diseño (§5). Pierden el blur en dock y sheets. **Nada más.**
+**Mitigación:** los tres tiers son experiencias completas (§5). Ninguno se ve roto ni "degradado a la vista": el peor caso es el mockup original.
 
-### R3 — Costo de render
+### R3 — Costo de render — **el riesgo abierto principal**
 
-**Mitigación:** el vidrio real va solo en dock y sheets — superficies grandes, pocas, y ya era donde lo necesitábamos. **Nunca por fila de lista.** Las cards usan translucidez pura, que no cuesta nada.
+`lens` + `vibrancy` + `blur` en **cada superficie** (D11) es un shader por frame por elemento. En `TransactionsList` scrolleando, eso puede ser decenas de superficies con shader simultáneas. Es el riesgo más probable de todo el documento.
+
+**No se mitiga con teoría — se mide.** El slice 1 es el lugar: kit de componentes + lista larga + profiler, en un device real de gama media, no en el emulador.
+
+Palancas disponibles si aparece el problema, **en este orden**:
+1. `drawPlainBackdrop` (sin highlight/shadow) donde el canto no aporte.
+2. Bajar `lens` solo en filas de lista, conservándolo en cards y dock.
+3. Un tier intermedio: `GlassBasicSurfaceStyle` para listas, full glass para el resto.
+
+Las tres son cambios de **preset**, no de componente — el contrato ya las soporta. **Ninguna decisión de performance debería obligar a tocar `core/ui`.**
 
 ### R4 — "Código que nadie ejercita"
 
