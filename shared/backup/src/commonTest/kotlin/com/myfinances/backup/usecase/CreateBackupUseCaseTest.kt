@@ -3,6 +3,7 @@ package com.myfinances.backup.usecase
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.backup.data.dto.BACKUP_FORMAT_VERSION
 import com.myfinances.backup.data.dto.BackupDocument
+import com.myfinances.backup.service.BackupExportService
 import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.ledger.domain.Account
@@ -10,7 +11,7 @@ import com.myfinances.ledger.domain.AccountType
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -21,7 +22,7 @@ class CreateBackupUseCaseTest {
 
     private val usd = CurrencyCode("USD")
 
-    private class FixedClock(private val instant: Instant) : kotlinx.datetime.Clock {
+    private class FixedClock(private val instant: Instant) : kotlin.time.Clock {
         override fun now(): Instant = instant
     }
 
@@ -40,6 +41,7 @@ class CreateBackupUseCaseTest {
         budgetRepository = FakeBudgetRepository(),
         savingsGoalRepository = FakeSavingsGoalRepository(),
         goalContributionRepository = FakeGoalContributionRepository(),
+        exportService = BackupExportService(),
         appVersion = appVersion,
         clock = FixedClock(createdAt),
     )

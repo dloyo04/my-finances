@@ -7,7 +7,7 @@ import com.myfinances.ledger.domain.Posting
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Input for [CreateTransferUseCase].

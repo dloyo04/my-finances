@@ -6,7 +6,7 @@ import com.myfinances.goals.domain.GoalContribution
 import com.myfinances.goals.domain.SavingsGoal
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

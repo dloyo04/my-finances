@@ -10,7 +10,7 @@ import com.myfinances.backup.data.dto.LedgerPayload
 import com.myfinances.backup.data.dto.RecurringPayload
 import com.myfinances.backup.data.dto.SourcesPayload
 import com.myfinances.backup.domain.BackupValidationException
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

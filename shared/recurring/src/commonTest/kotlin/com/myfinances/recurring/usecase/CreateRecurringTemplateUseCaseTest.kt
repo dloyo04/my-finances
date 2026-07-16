@@ -6,7 +6,7 @@ import com.myfinances.money.Money
 import com.myfinances.recurring.domain.RecurringFrequency
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

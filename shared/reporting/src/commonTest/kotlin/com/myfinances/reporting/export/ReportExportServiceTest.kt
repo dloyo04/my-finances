@@ -11,7 +11,7 @@ import com.myfinances.reporting.domain.AccountBalance
 import com.myfinances.reporting.domain.CashFlowEntry
 import com.myfinances.reporting.domain.CategoryBreakdownEntry
 import com.myfinances.reporting.domain.ProfitAndLossReport
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

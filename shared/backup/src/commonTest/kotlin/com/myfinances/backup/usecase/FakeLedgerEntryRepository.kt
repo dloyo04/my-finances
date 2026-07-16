@@ -4,7 +4,7 @@ import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /** In-memory fake of [LedgerEntryRepository] for backup-module unit tests. */
 class FakeLedgerEntryRepository(
@@ -19,7 +19,11 @@ class FakeLedgerEntryRepository(
         entries[entry.id] = entry
     }
 
+    // Mirrors RoomLedgerEntryRepository: update replaces a *stored* entry. An unknown id
+    // matches no row and its postings then violate the ledger_entry_id foreign key, so the
+    // real write throws and stores nothing. Pinned by RoomLedgerEntryRepositoryTest.
     override suspend fun update(entry: LedgerEntry) {
+        check(entries.containsKey(entry.id)) { "cannot update unknown entry ${entry.id}" }
         entries[entry.id] = entry
     }
 

@@ -4,7 +4,7 @@ import com.myfinances.goals.domain.SavingsGoal
 import com.myfinances.goals.repository.SavingsGoalRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 

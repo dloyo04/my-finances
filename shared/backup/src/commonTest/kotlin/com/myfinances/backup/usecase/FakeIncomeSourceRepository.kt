@@ -4,7 +4,7 @@ import com.myfinances.sources.domain.IncomeSource
 import com.myfinances.sources.repository.IncomeSourceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /** In-memory fake of [IncomeSourceRepository] for backup-module unit tests. */
 class FakeIncomeSourceRepository(

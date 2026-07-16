@@ -23,7 +23,7 @@ import com.myfinances.backup.data.dto.SourcesPayload
 import com.myfinances.backup.domain.BackupValidationException
 import com.myfinances.backup.domain.UnsupportedBackupVersionException
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

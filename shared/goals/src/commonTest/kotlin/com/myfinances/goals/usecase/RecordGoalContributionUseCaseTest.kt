@@ -7,7 +7,7 @@ import com.myfinances.goals.domain.SavingsGoal
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs

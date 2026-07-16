@@ -11,7 +11,7 @@ class CategoryTreeServiceTest {
         id: String,
         name: String,
         parentId: String? = null,
-        archivedAt: kotlinx.datetime.Instant? = null,
+        archivedAt: kotlin.time.Instant? = null,
     ) = Category(id = id, name = name, parentId = parentId, kind = CategoryKind.EXPENSE, archivedAt = archivedAt)
 
     // --- happy path -----------------------------------------------------
@@ -124,7 +124,7 @@ class CategoryTreeServiceTest {
 
     @Test
     fun `an archived sibling does not block reusing its name`() {
-        val archivedFood = category(id = "cat-food", name = "Food", archivedAt = kotlinx.datetime.Instant.DISTANT_PAST)
+        val archivedFood = category(id = "cat-food", name = "Food", archivedAt = kotlin.time.Instant.DISTANT_PAST)
         val existing = listOf(archivedFood)
 
         val result = service.validateCreate(
@@ -302,7 +302,7 @@ class CategoryTreeServiceTest {
     @Test
     fun `creating under an archived parent is rejected`() {
         val existing = listOf(
-            category(id = "cat-food", name = "Food", archivedAt = kotlinx.datetime.Instant.DISTANT_PAST),
+            category(id = "cat-food", name = "Food", archivedAt = kotlin.time.Instant.DISTANT_PAST),
         )
 
         val result = service.validateCreate(existing, name = "Groceries", parentId = "cat-food")
@@ -313,7 +313,7 @@ class CategoryTreeServiceTest {
     @Test
     fun `moving under an archived parent is rejected`() {
         val existing = listOf(
-            category(id = "cat-food", name = "Food", archivedAt = kotlinx.datetime.Instant.DISTANT_PAST),
+            category(id = "cat-food", name = "Food", archivedAt = kotlin.time.Instant.DISTANT_PAST),
             category(id = "cat-transport", name = "Transportation"),
         )
 
@@ -343,7 +343,7 @@ class CategoryTreeServiceTest {
     fun `moving into a parent whose only same-name child is archived is valid`() {
         val existing = listOf(
             category(id = "cat-food", name = "Food"),
-            category(id = "cat-food-other", name = "Other", parentId = "cat-food", archivedAt = kotlinx.datetime.Instant.DISTANT_PAST),
+            category(id = "cat-food-other", name = "Other", parentId = "cat-food", archivedAt = kotlin.time.Instant.DISTANT_PAST),
             category(id = "cat-transport", name = "Transportation"),
             category(id = "cat-transport-other", name = "Other", parentId = "cat-transport"),
         )

@@ -77,7 +77,7 @@ class CreateCategoryUseCaseTest {
                     id = "food",
                     name = "Food",
                     kind = CategoryKind.EXPENSE,
-                    archivedAt = kotlinx.datetime.Instant.DISTANT_PAST,
+                    archivedAt = kotlin.time.Instant.DISTANT_PAST,
                 ),
             ),
         )

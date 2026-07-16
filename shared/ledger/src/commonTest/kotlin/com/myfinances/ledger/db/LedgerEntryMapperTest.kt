@@ -6,7 +6,7 @@ import com.myfinances.ledger.domain.DebtStatus
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -166,7 +166,7 @@ class LedgerEntryMapperTest {
             debtSettledAt = null,
         )
 
-        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()), onCorruptDebtInfo = {})
 
         assertNull(recovered.debtInfo)
         assertEquals("e-1", recovered.id)
@@ -199,7 +199,7 @@ class LedgerEntryMapperTest {
             debtSettledAt = now.toEpochMilliseconds(),
         )
 
-        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()), onCorruptDebtInfo = {})
 
         assertNull(recovered.debtInfo)
     }
@@ -213,7 +213,7 @@ class LedgerEntryMapperTest {
             debtSettledAt = null,
         )
 
-        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()), onCorruptDebtInfo = {})
 
         assertNull(recovered.debtInfo)
     }

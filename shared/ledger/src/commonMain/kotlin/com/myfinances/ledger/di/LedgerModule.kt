@@ -33,6 +33,7 @@ val ledgerModule = module {
             postingDao = database.postingDao(),
             ledgerWriteDao = database.ledgerWriteDao(),
             categoryAllocationDao = database.categoryAllocationDao(),
+            corruptionReporter = get(),
         )
     }
     single<LedgerBackupWriter> { RoomLedgerBackupWriter(get<AppDatabase>().ledgerWriteDao()) }

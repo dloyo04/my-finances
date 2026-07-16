@@ -4,7 +4,7 @@ import com.myfinances.categorization.domain.Category
 import com.myfinances.categorization.repository.CategoryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * Room-backed adapter for [CategoryRepository], delegating to [CategoryDao].

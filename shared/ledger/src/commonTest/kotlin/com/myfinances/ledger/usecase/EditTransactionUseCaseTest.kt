@@ -6,7 +6,7 @@ import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.domain.Posting
 import com.myfinances.money.CurrencyCode
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

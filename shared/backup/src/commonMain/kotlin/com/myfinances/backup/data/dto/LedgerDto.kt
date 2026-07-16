@@ -4,7 +4,7 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.backup.data.serialization.BigDecimalSerializer
 import com.myfinances.backup.data.serialization.InstantIsoSerializer
 import com.myfinances.backup.data.serialization.LocalDateIsoSerializer
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 

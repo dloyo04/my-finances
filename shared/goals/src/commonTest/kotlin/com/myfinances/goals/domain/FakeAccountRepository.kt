@@ -4,7 +4,7 @@ import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.repository.AccountRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /** In-memory fake of [AccountRepository] for goals-module unit tests. */
 class FakeAccountRepository(

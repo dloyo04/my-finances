@@ -3,7 +3,7 @@ package com.myfinances.goals.domain
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals

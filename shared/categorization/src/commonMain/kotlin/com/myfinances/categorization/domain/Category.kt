@@ -1,6 +1,6 @@
 package com.myfinances.categorization.domain
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * A node in the user's category tree, used to classify ledger entries.

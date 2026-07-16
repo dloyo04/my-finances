@@ -4,7 +4,7 @@ import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.repository.AccountRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /** In-memory fake of [AccountRepository] for backup-module unit tests. */
 class FakeAccountRepository(
@@ -29,8 +29,12 @@ class FakeAccountRepository(
 
     override fun getAll(): Flow<List<Account>> = flowOf(accounts.values.toList())
 
+    // Mirrors RoomAccountRepository: update is backed by Room's @Update, which touches zero
+    // rows when the id is unknown and never inserts. Pinned by RoomAccountRepositoryTest.
     override suspend fun update(account: Account) {
-        accounts[account.id] = account
+        if (accounts.containsKey(account.id)) {
+            accounts[account.id] = account
+        }
     }
 
     override suspend fun getById(id: String): Account? = accounts[id]

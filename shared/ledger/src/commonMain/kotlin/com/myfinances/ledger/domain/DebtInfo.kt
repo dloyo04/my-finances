@@ -1,6 +1,6 @@
 package com.myfinances.ledger.domain
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Debt Mode marking for a [LedgerEntry] — tracks money owed by the user ([DebtDirection.OWE])

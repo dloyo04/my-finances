@@ -13,7 +13,7 @@ import com.myfinances.recurring.repository.RecurringOccurrenceRepository
 import com.myfinances.recurring.repository.RecurringTemplateRepository
 import com.myfinances.sources.repository.IncomeSourceRepository
 import kotlinx.coroutines.flow.first
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * I/O wrapper use case that assembles a portable backup bundle: the only place in the
@@ -37,11 +37,10 @@ class CreateBackupUseCase(
     private val budgetRepository: BudgetRepository,
     private val savingsGoalRepository: SavingsGoalRepository,
     private val goalContributionRepository: GoalContributionRepository,
+    private val exportService: BackupExportService,
     private val appVersion: String,
     private val clock: Clock,
 ) {
-
-    private val exportService = BackupExportService()
 
     suspend operator fun invoke(): String {
         val snapshot = BackupSnapshot(

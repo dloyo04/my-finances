@@ -31,8 +31,12 @@ interface AccountRepository {
      */
     suspend fun archiveIfNotLastActive(id: String): Boolean {
         val active = getActive().first()
-        val isLastActiveAccount = active.size <= 1 && active.any { it.id == id }
-        if (isLastActiveAccount) return false
+        // An unknown or already-archived id is absent from the active set. Both must be
+        // rejected before archiving: falling through would report a success that never
+        // happened, and would rewrite an already-archived account's archivedAt, destroying
+        // the original soft-delete timestamp.
+        if (active.none { it.id == id }) return false
+        if (active.size <= 1) return false
         archive(id)
         return true
     }

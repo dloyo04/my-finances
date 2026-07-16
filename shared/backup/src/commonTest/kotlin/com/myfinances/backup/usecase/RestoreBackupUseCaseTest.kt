@@ -18,10 +18,11 @@ import com.myfinances.backup.domain.RestoreModule
 import com.myfinances.backup.domain.RestoreResult
 import com.myfinances.backup.domain.UnsupportedBackupVersionException
 import com.myfinances.backup.service.BackupCodec
+import com.myfinances.backup.service.BackupExportService
 import com.myfinances.backup.service.BackupValidationService
 import kotlinx.coroutines.test.runTest
-import kotlinx.datetime.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,6 +74,7 @@ class RestoreBackupUseCaseTest {
             budgetRepository = FakeBudgetRepository(),
             savingsGoalRepository = FakeSavingsGoalRepository(),
             goalContributionRepository = FakeGoalContributionRepository(),
+            exportService = BackupExportService(),
             appVersion = "1.0.0",
             clock = Clock.System,
         )

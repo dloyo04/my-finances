@@ -2,7 +2,7 @@ package com.myfinances.ledger.domain
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.money.CurrencyCode
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue

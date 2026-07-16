@@ -5,7 +5,7 @@ import com.myfinances.ledger.domain.Account
 import com.myfinances.ledger.domain.AccountType
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 
 /**

@@ -6,7 +6,7 @@ import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 
 /**
  * In-memory fake of [AccountRepository] for use-case unit tests.
@@ -30,14 +30,9 @@ class FakeAccountRepository(
         accounts[id] = existing.copy(archivedAt = Clock.System.now())
     }
 
-    override suspend fun archiveIfNotLastActive(id: String): Boolean {
-        val existing = accounts[id] ?: return false
-        if (existing.archivedAt != null) return false
-        val activeCount = accounts.values.count { it.archivedAt == null }
-        if (activeCount <= 1) return false
-        accounts[id] = existing.copy(archivedAt = Clock.System.now())
-        return true
-    }
+    // archiveIfNotLastActive is deliberately not overridden: the port's default now matches
+    // RoomAccountRepository's contract, and duplicating it here is what let this fake and
+    // the other five drift apart in the first place.
 
     override fun getActive(): Flow<List<Account>> =
         flowOf(accounts.values.filter { it.archivedAt == null })
@@ -45,8 +40,12 @@ class FakeAccountRepository(
     override fun getAll(): Flow<List<Account>> =
         flowOf(accounts.values.toList())
 
+    // Mirrors RoomAccountRepository: update is backed by Room's @Update, which touches zero
+    // rows when the id is unknown and never inserts. Pinned by RoomAccountRepositoryTest.
     override suspend fun update(account: Account) {
-        accounts[account.id] = account
+        if (accounts.containsKey(account.id)) {
+            accounts[account.id] = account
+        }
     }
 
     override suspend fun getById(id: String): Account? = accounts[id]
@@ -67,7 +66,11 @@ class FakeLedgerEntryRepository(
         entries[entry.id] = entry
     }
 
+    // Mirrors RoomLedgerEntryRepository: update replaces a *stored* entry. An unknown id
+    // matches no row and its postings then violate the ledger_entry_id foreign key, so the
+    // real write throws and stores nothing. Pinned by RoomLedgerEntryRepositoryTest.
     override suspend fun update(entry: LedgerEntry) {
+        check(entries.containsKey(entry.id)) { "cannot update unknown entry ${entry.id}" }
         entries[entry.id] = entry
     }
 
