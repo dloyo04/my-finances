@@ -151,6 +151,33 @@ class RoomAccountRepositoryTest {
         assertTrue(active.size == 1, "one active account must always remain")
     }
 
+    /**
+     * The same two cases [com.myfinances.ledger.repository.AccountRepositoryDefaultTest]
+     * pins on the port's default, asserted here against the real adapter so the two
+     * implementations of this contract cannot drift apart again.
+     */
+    @Test
+    fun `archiveIfNotLastActive reports false for an unknown id`() = runTest {
+        repository.create(stubAccount(id = "acc-1"))
+        repository.create(stubAccount(id = "acc-2"))
+
+        assertTrue(!repository.archiveIfNotLastActive("missing"))
+
+        assertEquals(2, repository.getActive().first().size, "no account may be touched")
+    }
+
+    @Test
+    fun `archiveIfNotLastActive reports false for an already-archived account`() = runTest {
+        repository.create(stubAccount(id = "acc-1"))
+        repository.create(stubAccount(id = "acc-2"))
+        repository.archive("acc-2")
+        val originalArchivedAt = repository.getById("acc-2")?.archivedAt
+
+        assertTrue(!repository.archiveIfNotLastActive("acc-2"))
+
+        assertEquals(originalArchivedAt, repository.getById("acc-2")?.archivedAt)
+    }
+
     @Test
     fun `archiveIfNotLastActive rejects archiving the resulting last active account`() = runTest {
         repository.create(stubAccount(id = "acc-1"))

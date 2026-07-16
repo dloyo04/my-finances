@@ -30,14 +30,9 @@ class FakeAccountRepository(
         accounts[id] = existing.copy(archivedAt = Clock.System.now())
     }
 
-    override suspend fun archiveIfNotLastActive(id: String): Boolean {
-        val existing = accounts[id] ?: return false
-        if (existing.archivedAt != null) return false
-        val activeCount = accounts.values.count { it.archivedAt == null }
-        if (activeCount <= 1) return false
-        accounts[id] = existing.copy(archivedAt = Clock.System.now())
-        return true
-    }
+    // archiveIfNotLastActive is deliberately not overridden: the port's default now matches
+    // RoomAccountRepository's contract, and duplicating it here is what let this fake and
+    // the other five drift apart in the first place.
 
     override fun getActive(): Flow<List<Account>> =
         flowOf(accounts.values.filter { it.archivedAt == null })
