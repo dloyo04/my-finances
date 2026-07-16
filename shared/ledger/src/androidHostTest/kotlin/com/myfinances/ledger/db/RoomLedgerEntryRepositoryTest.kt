@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -59,6 +60,26 @@ class RoomLedgerEntryRepositoryTest {
         if (::database.isInitialized && database.isOpen) {
             database.close()
         }
+    }
+
+    /**
+     * Pins the contract every [com.myfinances.ledger.repository.LedgerEntryRepository] test
+     * double must mirror: `update` replaces *a stored* entry. Given an id that was never
+     * stored, `updateEntryRow` (Room's `@Update`) matches nothing, and the postings that
+     * follow it in the same transaction hit the `ledger_entry_id` foreign key — so the
+     * write fails loudly and the database is left untouched. A double that upserts instead
+     * reports success for a call production rejects.
+     *
+     * The exact type is SQLite-implementation-defined; what is pinned is that it throws.
+     */
+    @Test
+    fun `update on an unknown id fails instead of inserting the entry`() = runTest {
+        assertFailsWith<Exception> {
+            repository.update(stubTransfer(id = "ghost"))
+        }
+
+        assertNull(repository.getById("ghost"))
+        assertTrue(database.postingDao().getByEntry("ghost").isEmpty(), "no orphan postings may survive")
     }
 
     private fun stubTransfer(
