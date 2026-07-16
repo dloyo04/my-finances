@@ -55,14 +55,16 @@ fun LedgerEntryEntity.toDomain(
  * When [reconstructDebtInfo] rejects this row's `debt_*` columns as corrupt, the entry is
  * still returned in full — with `debtInfo = null` — because the entry's monetary amount
  * (its postings) must still appear in totals; only that row's debt classification is
- * sacrificed. [onCorruptDebtInfo] is invoked with a descriptive message so the corruption
- * is not silently swallowed; it defaults to [println] since commonMain has no logging
- * facility of its own — callers on a platform with real logging can inject their own hook.
+ * sacrificed. Since the caller cannot tell afterwards that the row was damaged,
+ * [onCorruptDebtInfo] is the only trace it happened and is required: commonMain has no
+ * logging facility of its own, so where the report goes is the caller's to decide — the
+ * repository routes it to a [com.myfinances.ledger.diagnostics.DataCorruptionReporter] the
+ * platform binds.
  */
 fun LedgerEntryEntity.toDomainOrRecover(
     postings: List<Posting>,
     categoryAllocations: List<CategoryAllocation> = emptyList(),
-    onCorruptDebtInfo: (String) -> Unit = { println(it) },
+    onCorruptDebtInfo: (String) -> Unit,
 ): LedgerEntry {
     val debtInfo = try {
         reconstructDebtInfo(

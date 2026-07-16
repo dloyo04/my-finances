@@ -7,6 +7,7 @@ import com.myfinances.categorization.di.categorizationModule
 import com.myfinances.ledger.db.AppDatabase
 import com.myfinances.ledger.db.createAppDatabase
 import com.myfinances.ledger.di.ledgerModule
+import com.myfinances.ledger.diagnostics.DataCorruptionReporter
 import com.myfinances.onboarding.usecase.HasCompletedSetupUseCase
 import com.myfinances.onboarding.usecase.HydrateBaseCurrencyUseCase
 import com.myfinances.onboarding.usecase.SetupUseCase
@@ -46,6 +47,9 @@ class OnboardingDiGraphTest {
         single<AppDatabase> {
             createAppDatabase(context = androidContext(), driver = AndroidSQLiteDriver())
         }
+        // Stands in for the real ledgerAndroidModule, so it must supply every platform
+        // binding ledgerModule resolves — not just the database.
+        single<DataCorruptionReporter> { DataCorruptionReporter { } }
     }
 
     @Test

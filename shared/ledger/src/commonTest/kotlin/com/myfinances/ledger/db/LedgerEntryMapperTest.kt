@@ -166,7 +166,7 @@ class LedgerEntryMapperTest {
             debtSettledAt = null,
         )
 
-        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()), onCorruptDebtInfo = {})
 
         assertNull(recovered.debtInfo)
         assertEquals("e-1", recovered.id)
@@ -199,7 +199,7 @@ class LedgerEntryMapperTest {
             debtSettledAt = now.toEpochMilliseconds(),
         )
 
-        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()), onCorruptDebtInfo = {})
 
         assertNull(recovered.debtInfo)
     }
@@ -213,7 +213,7 @@ class LedgerEntryMapperTest {
             debtSettledAt = null,
         )
 
-        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()))
+        val recovered = corrupt.toDomainOrRecover(postings = listOf(posting()), onCorruptDebtInfo = {})
 
         assertNull(recovered.debtInfo)
     }

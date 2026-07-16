@@ -14,6 +14,7 @@ import com.myfinances.goals.di.goalsModule
 import com.myfinances.ledger.db.AppDatabase
 import com.myfinances.ledger.db.createAppDatabase
 import com.myfinances.ledger.di.ledgerModule
+import com.myfinances.ledger.diagnostics.DataCorruptionReporter
 import com.myfinances.recurring.di.recurringAndroidModule
 import com.myfinances.recurring.di.recurringModule
 import com.myfinances.sources.di.sourcesAndroidModule
@@ -54,6 +55,9 @@ class BackupDiGraphTest {
         single<AppDatabase> {
             createAppDatabase(context = androidContext(), driver = AndroidSQLiteDriver())
         }
+        // Stands in for the real ledgerAndroidModule, so it must supply every platform
+        // binding ledgerModule resolves — not just the database.
+        single<DataCorruptionReporter> { DataCorruptionReporter { } }
     }
 
     @Test

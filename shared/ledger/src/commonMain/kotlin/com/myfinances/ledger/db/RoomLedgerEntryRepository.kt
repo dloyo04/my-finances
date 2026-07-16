@@ -1,5 +1,6 @@
 package com.myfinances.ledger.db
 
+import com.myfinances.ledger.diagnostics.DataCorruptionReporter
 import com.myfinances.ledger.domain.LedgerEntry
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,7 @@ class RoomLedgerEntryRepository(
     private val postingDao: PostingDao,
     private val ledgerWriteDao: LedgerWriteDao,
     private val categoryAllocationDao: CategoryAllocationDao,
+    private val corruptionReporter: DataCorruptionReporter,
     private val allocationIdFactory: () -> String = { uuidString() },
 ) : LedgerEntryRepository {
 
@@ -64,13 +66,15 @@ class RoomLedgerEntryRepository(
     // getByAccount/getAll use the lenient toDomainOrRecover instead of the strict toDomain:
     // a single row with corrupt debt_* columns must not fail the whole Flow<List<LedgerEntry>>
     // and take down the dashboard, entry list, and every report that observes it. The
-    // corrupted row is still returned (debtInfo = null) with its corruption logged.
+    // corrupted row is still returned (debtInfo = null) and reported through
+    // corruptionReporter, which is the only trace left that the row was damaged.
     override fun getByAccount(accountId: String): Flow<List<LedgerEntry>> =
         ledgerEntryDao.getByAccountWithPostings(accountId).map { relations ->
             relations.map { relation ->
                 relation.entry.toDomainOrRecover(
                     relation.postings.map { it.toDomain() },
                     relation.categoryAllocations.map { it.toDomain() },
+                    onCorruptDebtInfo = corruptionReporter::report,
                 )
             }
         }
@@ -81,6 +85,7 @@ class RoomLedgerEntryRepository(
                 relation.entry.toDomainOrRecover(
                     relation.postings.map { it.toDomain() },
                     relation.categoryAllocations.map { it.toDomain() },
+                    onCorruptDebtInfo = corruptionReporter::report,
                 )
             }
         }

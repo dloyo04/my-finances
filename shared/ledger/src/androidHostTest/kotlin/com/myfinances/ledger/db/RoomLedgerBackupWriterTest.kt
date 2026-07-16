@@ -57,6 +57,9 @@ class RoomLedgerBackupWriterTest {
             postingDao = database.postingDao(),
             ledgerWriteDao = database.ledgerWriteDao(),
             categoryAllocationDao = database.categoryAllocationDao(),
+            // This test writes and reads back its own well-formed entries; a corruption
+            // report here would mean the writer produced a row the mapper rejects.
+            corruptionReporter = { error("unexpected corruption report: $it") },
         )
     }
 

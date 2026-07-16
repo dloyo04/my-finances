@@ -10,8 +10,11 @@ kotlin {
         minSdk = 26
 
         // Host tests are opt-in under the KMP library plugin; without this the
-        // androidHostTest source set is never compiled or run.
-        withHostTestBuilder {}.configure {}
+        // androidHostTest source set is never compiled or run. Robolectric needs the
+        // merged Android resources on the test classpath.
+        withHostTestBuilder {}.configure {
+            isIncludeAndroidResources = true
+        }
 
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
@@ -50,6 +53,10 @@ kotlin {
         getByName("androidHostTest").dependencies {
             implementation(libs.kotlin.test.junit)
             implementation(libs.junit)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.test.core)
+            implementation(libs.sqlite.framework)
         }
     }
 }

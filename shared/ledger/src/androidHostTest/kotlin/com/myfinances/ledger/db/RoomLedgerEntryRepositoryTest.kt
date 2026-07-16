@@ -37,6 +37,7 @@ class RoomLedgerEntryRepositoryTest {
 
     private lateinit var database: AppDatabase
     private lateinit var repository: RoomLedgerEntryRepository
+    private val reportedCorruptions = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -47,11 +48,13 @@ class RoomLedgerEntryRepositoryTest {
             .setDriver(AndroidSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.IO)
             .build()
+        reportedCorruptions.clear()
         repository = RoomLedgerEntryRepository(
             ledgerEntryDao = database.ledgerEntryDao(),
             postingDao = database.postingDao(),
             ledgerWriteDao = database.ledgerWriteDao(),
             categoryAllocationDao = database.categoryAllocationDao(),
+            corruptionReporter = { reportedCorruptions.add(it) },
         )
     }
 
@@ -60,6 +63,34 @@ class RoomLedgerEntryRepositoryTest {
         if (::database.isInitialized && database.isOpen) {
             database.close()
         }
+    }
+
+    /**
+     * The recovery path exists so one corrupt row cannot fail the whole
+     * `Flow<List<LedgerEntry>>`. Because nothing downstream can tell the row was damaged,
+     * the report is the only trace it happened — so it must reach the injected port, not a
+     * stdout the platform never collects.
+     */
+    @Test
+    fun `getAll reports a corrupt row through the injected reporter and still returns it`() = runTest {
+        repository.saveEntry(stubTransfer())
+        // A debt direction with no counterparty: a shape reconstructDebtInfo rejects, and one
+        // no domain write can produce — only a partial migration or an external edit can.
+        // Written through the DAO to bypass the domain invariants that make it unreachable.
+        val stored = database.ledgerEntryDao().getById("entry-1")!!
+        database.ledgerWriteDao().updateEntryRow(
+            stored.copy(debtDirection = "OWE", debtCounterpartyName = null, debtStatus = "OPEN"),
+        )
+
+        val entries = repository.getAll().first()
+
+        assertEquals(1, entries.size, "the corrupt row must still be returned")
+        assertNull(entries.first().debtInfo, "only the debt classification is sacrificed")
+        assertEquals(1, reportedCorruptions.size, "the corruption must be reported exactly once")
+        assertTrue(
+            reportedCorruptions.first().contains("entry-1"),
+            "the report must identify the row: ${reportedCorruptions.first()}",
+        )
     }
 
     /**
