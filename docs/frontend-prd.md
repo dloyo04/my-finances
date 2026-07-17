@@ -319,7 +319,7 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 1. **Compila en `commonMain`** — con target iOS declarado, esto es un error de build, no disciplina.
 2. Cada componente nuevo: `@Preview` + screenshot test.
 3. TDD estricto: RED verificado antes de tocar producción.
-4. `./gradlew test` verde, y **tests declarados == tests ejecutados** (ver R4).
+4. `./gradlew check` verde, y **tests declarados == tests ejecutados** (ver R4).
 5. Review 4R según tier de riesgo.
 
 ---
