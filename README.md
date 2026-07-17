@@ -10,7 +10,9 @@ bottlenecks and leaks.
 ## Stack
 
 - **Kotlin Multiplatform** (Android-first; iOS-ready domain)
-- **Compose Multiplatform** — UI
+- **Compose Multiplatform** — UI. `core/designsystem` is the first CMP module; `androidApp`
+  still boots a placeholder screen on androidx Compose until the shell lands (see
+  `docs/frontend-prd.md` §7)
 - **Room KMP** over SQLite (`commonMain` `@Database` + `BundledSQLiteDriver`)
 - **Hexagonal / screaming architecture** — domain core in pure Kotlin, no framework
   dependencies; persistence and UI are adapters
@@ -30,7 +32,7 @@ rewrite.
 | `shared:reporting` | Dashboard, search/filters, CSV export, quick-entry defaults |
 | `shared:onboarding` | First-run wizard + default seeding |
 | `shared:security` | PIN + biometric app lock |
-| `androidApp` | Compose Multiplatform Android UI |
+| `androidApp` | Android app shell + Room wiring. UI is a placeholder; the real one is being built in `core/*` and `feature/*` |
 
 ## Build
 

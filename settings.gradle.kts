@@ -29,6 +29,7 @@ dependencyResolutionManagement {
 rootProject.name = "MyFinances"
 
 include(":androidApp")
+include(":core:designsystem")
 include(":shared")
 include(":shared:money")
 include(":shared:exchange")
