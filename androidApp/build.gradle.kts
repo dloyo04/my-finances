@@ -40,7 +40,6 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(project(":shared:ledger"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.activity.compose)
