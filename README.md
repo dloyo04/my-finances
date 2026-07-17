@@ -36,7 +36,7 @@ rewrite.
 
 ```bash
 ./gradlew projects        # list modules
-./gradlew testDebugUnitTest  # run unit tests
+./gradlew check           # run all tests
 ```
 
 Requires JDK 21 and an Android SDK (path configured in `local.properties`).

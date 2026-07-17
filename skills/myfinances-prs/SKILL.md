@@ -43,7 +43,7 @@ Load this skill when:
 
 ## Verify
 ```bash
-./gradlew :<module>:testDebugUnitTest
+./gradlew :<module>:testAndroidHostTest
 ```
 <expected output: N tests, 0 failures>
 
@@ -98,7 +98,7 @@ gh pr create \
 Accounts are the container money sits in; their invariants must hold before anything books against them.
 
 ## Verify
-./gradlew :shared:ledger:testDebugUnitTest
+./gradlew :shared:ledger:testAndroidHostTest
 # Expected: 13 tests, 0 failures
 
 ## Follow-ups

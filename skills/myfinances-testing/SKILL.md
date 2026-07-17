@@ -30,6 +30,7 @@ Load this skill when:
 - Domain tests (entities, services, value types) have ZERO framework dependencies — no Room, no Hilt, no Coroutines test scheduler unless the domain class is async.
 - Test invariants that the `init {}` block enforces by expecting thrown exceptions. Use `assertFailsWith<IllegalArgumentException>`.
 - Pure domain layer tests run first and fastest — they are the primary safety net. Integration and UI tests come later.
+- A KMP module only compiles and runs `androidHostTest` if its build file opts in with `withHostTestBuilder {}` inside `kotlin { android { } }`. Without it the module reports BUILD SUCCESSFUL while running zero tests. When a new module's tests pass suspiciously fast, confirm the run count before believing it.
 
 ## What to Test Per Layer
 
@@ -88,23 +89,24 @@ class LedgerEntryTest {
 2. Implement the smallest correct production code that makes it pass (GREEN) — no speculative logic.
 3. Refactor only when tests are green; re-run after each change to stay green.
 4. Keep all domain tests in `commonTest` using `kotlin.test` — no JUnit or Android test APIs.
-5. Run `./gradlew :<module>:testDebugUnitTest` before committing to confirm no regressions.
+5. Run `./gradlew :<module>:testAndroidHostTest` before committing to confirm no regressions.
 
 ## Commands
 
 ```bash
-# Run all shared:money tests
-./gradlew :shared:money:testDebugUnitTest
+# One module — the everyday TDD loop
+./gradlew :shared:money:testAndroidHostTest
+./gradlew :shared:ledger:testAndroidHostTest
 
-# Run all shared:ledger tests
-./gradlew :shared:ledger:testDebugUnitTest
+# One module, every KMP target, aggregated report
+./gradlew :shared:money:allTests
 
-# Run all shared tests
-./gradlew :shared:testDebugUnitTest
-
-# Run all tests
-./gradlew test
+# Everything
+./gradlew check
 ```
+
+This is an AGP 9 KMP layout: there is no `testDebugUnitTest` and no bare `test` task.
+Verify any task name with `./gradlew :<module>:tasks --all` before trusting it.
 
 ## Output Contract
 

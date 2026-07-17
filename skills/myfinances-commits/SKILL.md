@@ -34,7 +34,7 @@ Load this skill when:
 Before committing:
 - [ ] The diff has one clear purpose.
 - [ ] Tests for this behavior are staged alongside the production code.
-- [ ] `./gradlew :<module>:testDebugUnitTest` passes on this commit alone.
+- [ ] `./gradlew :<module>:testAndroidHostTest` passes on this commit alone.
 - [ ] Message is imperative, specific, and under 72 characters on the subject line.
 - [ ] No debug artifacts, no `console.log`, no commented-out code included.
 
@@ -64,7 +64,7 @@ git commit -m "feat(ledger): add BalanceService deriving balance from posting su
 
 1. Confirm the diff has a single clear purpose before staging; split if it mixes concerns.
 2. Stage production code and its tests together — never leave tests for a separate commit.
-3. Run `./gradlew :<module>:testDebugUnitTest` and confirm all tests pass on this commit alone.
+3. Run `./gradlew :<module>:testAndroidHostTest` and confirm all tests pass on this commit alone — check the reported test count, not just the exit code.
 4. Write the subject line: `<type>(<scope>): <imperative outcome>` under 72 characters, no task IDs.
 5. Run `git commit -m "..."` with the exact command produced; verify with `git log --oneline -1`.
 

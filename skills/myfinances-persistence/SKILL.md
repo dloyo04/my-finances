@@ -51,7 +51,7 @@ Load this skill when:
 2. Write mapper functions (`toDomain()` / `toEntity()`) in the same `data/` package to convert between layers.
 3. Implement the repository in `data/` against the port interface defined in `domain/`.
 4. Wrap multi-row writes (e.g. LedgerEntry + Postings) in a `@Transaction` DAO function.
-5. Add or update the Room schema migration in `AppDatabase` and verify with `./gradlew :<module>:testDebugUnitTest`.
+5. Add or update the Room schema migration in `AppDatabase` and verify with `./gradlew :<module>:testAndroidHostTest`.
 
 ## BigDecimal Storage
 

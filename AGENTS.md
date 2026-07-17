@@ -42,19 +42,24 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 
 ```bash
 # Build (check compilation)
-./gradlew :shared:compileDebugKotlinAndroid :androidApp:compileDebugKotlin
+./gradlew :shared:compileAndroidMain :androidApp:compileDebugKotlin
 
 # Test a single module
-./gradlew :shared:money:testDebugUnitTest
-./gradlew :shared:ledger:testDebugUnitTest
-./gradlew :shared:exchange:testDebugUnitTest
+./gradlew :shared:money:testAndroidHostTest
+./gradlew :shared:ledger:testAndroidHostTest
+./gradlew :shared:exchange:testAndroidHostTest
 
-# Test all shared modules
-./gradlew :shared:testDebugUnitTest
+# Test one module across every KMP target, aggregated report
+./gradlew :shared:money:allTests
 
 # Full test run
-./gradlew test
+./gradlew check
 ```
+
+This is an AGP 9 KMP layout. There is no `testDebugUnitTest`, no bare `test`, and no
+`compileDebugKotlinAndroid`. Verify a task exists with `./gradlew :<module>:tasks --all`
+before putting it in a doc — a task name that does not exist fails loudly, but a test
+suite that never runs passes silently.
 
 ## Commit Convention
 
