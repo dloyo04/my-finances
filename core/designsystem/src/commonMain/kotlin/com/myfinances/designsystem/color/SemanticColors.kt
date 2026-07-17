@@ -18,15 +18,15 @@ data class BiyuyoSemanticColors(
 )
 
 val lightBiyuyoSemanticColors = BiyuyoSemanticColors(
-    income = SemanticColors(fg = Color(0xFF1F6F54), bg = Color(0xFFDCF2E7)),
+    income = SemanticColors(fg = Color(0xFF1F6F54), bg = Color(0xFFDCEEE4)),
     expense = SemanticColors(fg = Color(0xFFE0654F), bg = Color(0xFFFBE6E0)),
-    transfer = SemanticColors(fg = Color(0xFF556785), bg = Color(0xFFE6EAF1)),
+    transfer = SemanticColors(fg = Color(0xFF6E96C4), bg = Color(0xFFE6EDF5)),
     adjustment = SemanticColors(fg = Color(0xFFC79118), bg = null),
 )
 
 val darkBiyuyoSemanticColors = BiyuyoSemanticColors(
-    income = SemanticColors(fg = Color(0xFF5FB88A), bg = Color(0xFF123528)),
+    income = SemanticColors(fg = Color(0xFF5FB88A), bg = Color(0xFF173A2D)),
     expense = SemanticColors(fg = Color(0xFFF0987F), bg = Color(0xFF3A211C)),
-    transfer = SemanticColors(fg = Color(0xFF9DB0D0), bg = Color(0xFF1E2532)),
+    transfer = SemanticColors(fg = Color(0xFFB7D0E8), bg = Color(0xFF1F2C38)),
     adjustment = SemanticColors(fg = Color(0xFFE6B44E), bg = null),
 )

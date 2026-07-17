@@ -7,12 +7,12 @@ import kotlin.test.assertNull
 
 class SemanticColorsTest {
     @Test
-    fun `light semantic roles with backgrounds match the design token sheet`() {
+    fun `light semantic roles with backgrounds match the Biyuyo palette`() {
         assertEquals(
             listOf(
-                Color(0xFF1F6F54) to Color(0xFFDCF2E7),
+                Color(0xFF1F6F54) to Color(0xFFDCEEE4),
                 Color(0xFFE0654F) to Color(0xFFFBE6E0),
-                Color(0xFF556785) to Color(0xFFE6EAF1),
+                Color(0xFF6E96C4) to Color(0xFFE6EDF5),
             ),
             with(lightBiyuyoSemanticColors) {
                 listOf(
@@ -25,12 +25,12 @@ class SemanticColorsTest {
     }
 
     @Test
-    fun `dark semantic roles with backgrounds match the design token sheet`() {
+    fun `dark semantic roles with backgrounds match the Biyuyo palette`() {
         assertEquals(
             listOf(
-                Color(0xFF5FB88A) to Color(0xFF123528),
+                Color(0xFF5FB88A) to Color(0xFF173A2D),
                 Color(0xFFF0987F) to Color(0xFF3A211C),
-                Color(0xFF9DB0D0) to Color(0xFF1E2532),
+                Color(0xFFB7D0E8) to Color(0xFF1F2C38),
             ),
             with(darkBiyuyoSemanticColors) {
                 listOf(
