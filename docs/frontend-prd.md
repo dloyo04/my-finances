@@ -147,6 +147,8 @@ family=JetBrains+Mono:wght@400;500;600;700
 TextStyle(fontFeatureSettings = "tnum")   // va en el TEMA, no en cada call site
 ```
 
+> **Nota (slice 0).** El código fija la forma citada `fontFeatureSettings = "\"tnum\""` (con comillas internas), no `"tnum"` como en el snippet de arriba — contradice literalmente esta línea. `TextPaint.setFontFeatureSettings` de Android documenta su formato como "igual al atributo CSS `font-feature-settings`", y esa gramática exige el tag entre comillas; `tnum` sin comillas solo funciona en Android por tolerancia de Minikin, y el motor de iOS (Skia) es una incógnita. Fijar la forma estrictamente conforme a CSS elimina esa variable antes de verificar si iOS honra `tnum` en absoluto.
+
 Fuentes **empaquetadas** en `composeResources/font/`, no descargadas: Google Fonts downloadable es solo Android y necesitamos iOS.
 
 ### Iconografía
@@ -333,12 +335,14 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 | D3 | ¿Screenshot testing? | ✅ **Roborazzi.** El proyecto ya tiene Robolectric cableado (`libs.robolectric`, los `@RunWith(RobolectricTestRunner::class)` de los tests de DI), y Roborazzi corre encima. Paparazzi queda descartado: es solo Android y no acompaña a CMP. |
 | D4 | Backdrop del vidrio. | ✅ **Ya estaba en el diseño** — mesh gradient de 5 blobs, especificado al detalle (§3). Vía `Brush.radialGradient`. |
 | D5 | ¿Hay que diseñar una variante flat para el 18%? | ✅ **NO.** `TranslucentSurfaceStyle` (translucidez + borde + sombra, API 26) reproduce el mockup con contraste 11.67:1. No hay pantalla que dibujar — es un preset, no un rediseño. |
-| D11 | ¿Liquid glass completo en todo, o solo en dock/sheets? | ✅ **COMPLETO, EN TODAS LAS SUPERFICIES.** Blur + saturación + `vibrancy` + `lens`. El mockup muestra solo blur+saturate porque **CSS no puede hacer refracción** — es el techo del navegador, no el del diseño (ver §5). Consecuencias asumidas: el tier de API 33 vuelve a importar (~72% lo ve completo), y **R3 pasa a ser el riesgo principal, a medir en el slice 1**. |
 | D6 | Display mono: `TokenSheet` dice 40, `Dashboard` renderiza 42. | ✅ **42.** Manda la pantalla, no la hoja de tokens. Pendiente: corregir el `TokenSheet`. |
 | D7 | Formato de dinero: símbolos o códigos, y dónde vive. | ✅ **Símbolos (`$`, `Bs.`, `₮`), formateador en `:shared:money`.** Reglas completas en §4. |
 | D8 | Biyuyito: ¿vectorizar o rasterizar los 6 emotes? | ✅ **Vectorizar.** Ya son SVG en el diseño (paths a mano). Camino: SVG → vector drawable XML → `composeResources/drawable/`, que CMP lee desde `commonMain` (sirve para iOS). PNG sería 6 emotes × 5 densidades = 30 assets, sin tintado y borrosos en pantallas grandes. |
 | D9 | Switch de tema. | ✅ **Va en `Configuracion`, slice 7.** Tres estados (Sistema / Claro / Oscuro), **no un booleano**, default = Sistema. Requiere persistencia — almacenamiento que hoy no existe. |
 | D10 | ¿Eliminar ARS del catálogo de `:shared:money`? | **ABIERTA.** Recomendado: sí. ARS y USD comparten `$` y el selector del onboarding listaría dos filas idénticas. Toca `:shared:money`. |
+| D11 | ¿Liquid glass completo en todo, o solo en dock/sheets? | ✅ **COMPLETO, EN TODAS LAS SUPERFICIES.** Blur + saturación + `vibrancy` + `lens`. El mockup muestra solo blur+saturate porque **CSS no puede hacer refracción** — es el techo del navegador, no el del diseño (ver §5). Consecuencias asumidas: el tier de API 33 vuelve a importar (~72% lo ve completo), y **R3 pasa a ser el riesgo principal, a medir en el slice 1**. |
+| D12 | ¿Material3: alinear el BOM de `androidApp` a la alpha de CMP, fijar el material3 de CMP a estable, o mantener `core/ui` sin Material3 para siempre? | **ABIERTA.** El slice 0 la difiere deliberadamente — no depende de `compose.material3` en absoluto — pero el slice 1 ya no puede seguir difiriéndola. Lean no vinculante registrado en el slice 0: sin Material3 para siempre (cada componente del PRD es a medida, y `Surface`/`Card` pelearían con `SurfaceStyle`); la decisión queda en manos del slice 1. |
+| D14 | El radio `card 20–26` de §3, ¿son dos tamaños reales o imprecisión de la hoja de tokens? | ✅ **26, token único.** Aplicando D6 (la pantalla manda sobre la hoja de tokens): `Dashboard` renderiza su `glassCardStyle` con `borderRadius: '26px'`. No se pre-divide en `cardSmall`/`cardLarge` sin un consumidor real (ver R4). |
 
 > **Regla de proceso (a raíz de un incidente, 2026-07-16).** Cuando el diseño se contradice a sí mismo, o falta un dato, **va a esta tabla y se pregunta**. No se resuelve en silencio dentro de una sección de tokens. **Una decisión disfrazada de transcripción es peor que una decisión mal tomada: nadie sabe que se tomó.** Ver la nota de iconografía en §3.
 
