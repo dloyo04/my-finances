@@ -176,21 +176,23 @@ Radios: `input 14` · `card 20–26` · `pill 999` · `dock 24` · `account card
 
 ### Fondo — mesh gradient
 
-El fondo **no** es `#EEF3F0` plano. Es ese color con **5 blobs desenfocados** encima (`inset:0`, `pointer-events:none`, `z-index:0`):
+> **Corrección (slice 0c).** La tabla de 5 blobs que aparecía antes en esta sección salía de `Dashboard.dc.html`, confirmada como la pantalla **pre-rediseño**. Las tres pantallas posteriores al rediseño (`AccountsList`, `Categorias`, `Reportes`) no usan blobs: usan un `background-image: radial-gradient(...)` de **3 stops**, byte-idéntico entre las tres. La tabla de 5 blobs queda **superada** por la de abajo; no describe ninguna pantalla vigente.
 
-| # | Posición | Tamaño | Color | Blur | Opacidad |
-|---|---|---|---|---|---|
-| 1 | `top:-70 left:-50` | 240 | `#1F6F54` (primary) | 70 | .32 |
-| 2 | `top:-30 right:-70` | 210 | `#2F6FB0` (azul) | 70 | .28 |
-| 3 | `top:160 left:30%` | 200 | `#E0654F` (coral) | 80 | .16 |
-| 4 | `top:480 left:-40` | 220 | `#2F6FB0` | 80 | .16 |
-| 5 | `top:620 right:-50` | 220 | `#1F6F54` | 80 | .18 |
+El fondo **no** es `#EEF3F0` plano. Es ese color con un degradado radial de 3 stops encima:
 
-Todos círculos (`border-radius:999px`).
+| # | Centro | Color | Alfa | Stop final |
+|---|---|---|---|---|
+| 1 | `12% 6%` | `#1F6F54` (primary) | .24 | transparente al 42% |
+| 2 | `92% 10%` | `#2F6FB0` (azul) | .20 | transparente al 42% |
+| 3 | `55% 88%` | `#E0654F` (coral) | .12 | transparente al 48% |
+
+**El porcentaje del stop final es una fracción del radio "farthest-corner", no del ancho.** `radial-gradient(circle at X Y, ...)` en CSS usa por defecto el sizing `farthest-corner`: el porcentaje se mide contra la distancia desde el centro hasta la esquina **más lejana** del área, no contra el ancho ni el alto por separado. Una implementación que use el ancho como base da un degradado demasiado angosto.
+
+**El stop final es el color de inicio con alfa 0, nunca `Color.Transparent`.** `Color.Transparent` es negro transparente; bajo la interpolación no premultiplicada de Compose, eso arrastra la rampa hacia gris cerca del final. El color debe conservar su RGB y solo bajar el alfa a 0.
 
 **Implementación: `Brush.radialGradient`, no `Modifier.blur()`.** Un degradado radial de color a transparente **es** un círculo difuminado — y funciona en API 26, mientras que `Modifier.blur()` es API 31+. Mismo resultado, cero restricción.
 
-> `#2F6FB0` **no está en la paleta del `TokenSheet`** — solo existe en el fondo. Entra al tema como `backdropBlue`, no como rol semántico.
+> `#2F6FB0` **no está en la paleta del `TokenSheet`** — solo existe en el fondo. Entra al tema como `backdropBlue`, no como rol semántico. Verde y coral coinciden numéricamente con `primary` y `expense.fg`, pero se declaran como constantes propias del mesh: esos roles cambian de valor en modo oscuro, y el mesh no.
 
 ---
 
@@ -339,7 +341,7 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 | D1 | ¿KMP con target iOS desde el inicio? | ✅ **KMP desde el slice 0.** Todos los `core/*` y `feature/*` nacen con `iosArm64`/`iosSimulatorArm64` declarado aunque no haya app iOS. Retrofitear multiplatform es caro, y el compilador de `commonMain` es el único guardián real de que no se filtre código Android. **Convierte el paso 1 del "listo" en un error de build.** |
 | D2 | Navegación: Compose Navigation multiplatform vs Voyager vs Decompose. | **ABIERTA.** Se resuelve en el slice 3. |
 | D3 | ¿Screenshot testing? | ✅ **Roborazzi.** El proyecto ya tiene Robolectric cableado (`libs.robolectric`, los `@RunWith(RobolectricTestRunner::class)` de los tests de DI), y Roborazzi corre encima. Paparazzi queda descartado: es solo Android y no acompaña a CMP. |
-| D4 | Backdrop del vidrio. | ✅ **Ya estaba en el diseño** — mesh gradient de 5 blobs, especificado al detalle (§3). Vía `Brush.radialGradient`. |
+| D4 | Backdrop del vidrio. | ✅ **Ya estaba en el diseño** — mesh gradient, especificado al detalle (§3; corregido en slice 0c a 3 stops radiales, la tabla de 5 blobs quedó superada). Vía `Brush.radialGradient`. |
 | D5 | ¿Hay que diseñar una variante flat para el 18%? | ✅ **NO.** `TranslucentSurfaceStyle` (translucidez + borde + sombra, API 26) reproduce el mockup con contraste 11.67:1. No hay pantalla que dibujar — es un preset, no un rediseño. |
 | D6 | Display mono: `TokenSheet` dice 40, `Dashboard` renderiza 42. | ✅ **42.** Manda la pantalla, no la hoja de tokens. Pendiente: corregir el `TokenSheet`. |
 | D7 | Formato de dinero: símbolos o códigos, y dónde vive. | ✅ **Símbolos (`$`, `Bs.`, `₮`), formateador en `:shared:money`.** Reglas completas en §4. |
