@@ -111,12 +111,18 @@ Ese último punto es el test. **Si no lo podés previsualizar con constantes, no
 
 | Rol | Claro | Fondo claro | Oscuro | Fondo oscuro | Icono |
 |---|---|---|---|---|---|
-| Ingreso | `#1F6F54` | `#DCF2E7` | `#5FB88A` | `#123528` | `arrow-down-left` |
+| Ingreso | `#1F6F54` | `#DCEEE4` | `#5FB88A` | `#173A2D` | `arrow-down-left` |
 | Gasto | `#E0654F` | `#FBE6E0` | `#F0987F` | `#3A211C` | `arrow-up-right` |
-| Transferencia | `#556785` | `#E6EAF1` | `#9DB0D0` | `#1E2532` | `arrows-left-right` |
+| Transferencia | `#6E96C4` | `#E6EDF5` | `#B7D0E8` | `#1F2C38` | `arrows-left-right` |
 | Ajuste | `#C79118` | — | `#E6B44E` | — | `sliders-horizontal` |
 
-Categorías (donut): claro `#1F6F54 #2C8CB8 #C79118 #B3241A #B0B8B1` · oscuro `#5FB88A #5FB8E6 #E6B44E #FF6B5A #7C8B84`
+Fuente: `PaletteBiyuyo.dc.html` (ver D15). El `TokenSheet` trae valores viejos de Transferencia y de los fondos de Ingreso/Transferencia.
+
+Categorías (donut): claro `#B3241A #2C8CB8 #C79118 #8A5CC0 #3E9B6C` · oscuro `#FF6B5A #5FB8E6 #E6B44E #B98CE6 #7FD1A8`
+
+El orden importa — es el que renderiza el donut de `Reportes.dc.html` (rojo, azul, ámbar, morado, verde), no una lista cualquiera.
+
+**Ojo, son dos sistemas distintos.** Lo de arriba es la paleta de **series del donut** (5, ordenada). El árbol de `Categorias.dc.html` usa otra cosa: **8 colores nombrados** (`green red amber blue purple teal pink orange`), cada uno con su fondo claro/oscuro para el chip del icono. Ese segundo sistema entra cuando se construya la pantalla de categorías, no en el slice 0.
 
 > **Regla de accesibilidad, literal del diseño:** *"Nunca solo color — siempre + signo, icono y etiqueta."*
 > Un ingreso no es "lo verde": es `+`, flecha y palabra. **Requisito de componente:** `EntryRow` recibe signo e icono, no solo un color.
@@ -342,7 +348,10 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 | D10 | ¿Eliminar ARS del catálogo de `:shared:money`? | **ABIERTA.** Recomendado: sí. ARS y USD comparten `$` y el selector del onboarding listaría dos filas idénticas. Toca `:shared:money`. |
 | D11 | ¿Liquid glass completo en todo, o solo en dock/sheets? | ✅ **COMPLETO, EN TODAS LAS SUPERFICIES.** Blur + saturación + `vibrancy` + `lens`. El mockup muestra solo blur+saturate porque **CSS no puede hacer refracción** — es el techo del navegador, no el del diseño (ver §5). Consecuencias asumidas: el tier de API 33 vuelve a importar (~72% lo ve completo), y **R3 pasa a ser el riesgo principal, a medir en el slice 1**. |
 | D12 | ¿Material3: alinear el BOM de `androidApp` a la alpha de CMP, fijar el material3 de CMP a estable, o mantener `core/ui` sin Material3 para siempre? | **ABIERTA.** El slice 0 la difiere deliberadamente — no depende de `compose.material3` en absoluto — pero el slice 1 ya no puede seguir difiriéndola. Lean no vinculante registrado en el slice 0: sin Material3 para siempre (cada componente del PRD es a medida, y `Surface`/`Card` pelearían con `SurfaceStyle`); la decisión queda en manos del slice 1. |
+| D13 | ¿`Ajuste` se renderiza alguna vez como chip relleno (con fondo)? | ✅ **No — solo foreground, nunca chip relleno.** Verificado en código: `ReconciliationResult.kt:23-24` muestra que `AdjustmentEntry` lo produce `ReconciliationService`, nunca el usuario. Por eso el guion en su fila de §3 no era un olvido. Modelado como `SemanticColors.bg: Color?` — el tipo mínimo que no puede mentir. |
 | D14 | El radio `card 20–26` de §3, ¿son dos tamaños reales o imprecisión de la hoja de tokens? | ✅ **26, token único.** Aplicando D6 (la pantalla manda sobre la hoja de tokens): `Dashboard` renderiza su `glassCardStyle` con `borderRadius: '26px'`. No se pre-divide en `cardSmall`/`cardLarge` sin un consumidor real (ver R4). |
+| D15 | El proyecto de diseño trae **dos** fuentes de color que no coinciden: `TokenSheet.dc.html` y `PaletteBiyuyo.dc.html`. ¿Cuál manda? | ✅ **`PaletteBiyuyo` manda; el `TokenSheet` es referencia vieja.** Se titula "Paleta nueva — Verde + Azul" y argumenta cada rol en prosa: *"Transferencia = azul pálido (`#6E96C4`): movimiento neutro, discreto."* La transcripción inicial de §3 había tomado Transferencia (`#556785`) y dos fondos del `TokenSheet`; corregido. **La paleta de categorías no está en ninguna de las dos** — sale del donut de `Reportes.dc.html`, y también estaba mal (solo 2 de 5 colores coincidían). Regla general: **verificar contra la pantalla que lo renderiza**, no contra la hoja que lo resume — es D6 otra vez. |
+| D16 | Opacidad del vidrio claro: `Dashboard` usa `rgba(255,255,255,.38)`, `Categorias`/`Reportes` usan `.42`. | **ABIERTA.** Se resuelve al escribir `TranslucentSurfaceStyle` (slice 0c). Los bordes también difieren (`.75` vs `.72`). Tres pantallas contra una favorece `.42`, pero el §5 de este PRD cita `.38`. **No inventar un promedio** — elegir una y registrarla acá. |
 
 > **Regla de proceso (a raíz de un incidente, 2026-07-16).** Cuando el diseño se contradice a sí mismo, o falta un dato, **va a esta tabla y se pregunta**. No se resuelve en silencio dentro de una sección de tokens. **Una decisión disfrazada de transcripción es peor que una decisión mal tomada: nadie sabe que se tomó.** Ver la nota de iconografía en §3.
 
