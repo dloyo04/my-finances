@@ -1,0 +1,70 @@
+package com.myfinances.designsystem.typography
+
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+
+/** The design's five named text styles, built from the two vendored font families. */
+data class BiyuyoTypography(
+    val display: TextStyle,
+    val headline: TextStyle,
+    val title: TextStyle,
+    val body: TextStyle,
+    val label: TextStyle,
+)
+
+/**
+ * Digit feature tag for figures that must keep a fixed advance width when
+ * their value changes. Pinned to the CSS-conformant quoted tag form, not the
+ * bare form the PRD's type-scale snippet shows: `TextPaint.setFontFeatureSettings`
+ * documents its grammar as matching the CSS `font-feature-settings` property,
+ * which requires the tag in quotes, and whether iOS/Skia tolerates the bare
+ * form the way Android's parser does is unverified. The quoted form removes
+ * that variable.
+ */
+private const val TABULAR_FIGURES = "\"tnum\""
+
+/**
+ * Builds the design's type scale. Font families are parameters rather than
+ * resolved inside this function: [org.jetbrains.compose.resources.Font] is
+ * itself `@Composable`, so resolving the families here would require a
+ * Compose runtime to construct even a single [TextStyle], making scenarios
+ * like the tabular-figures tag unassertable in a plain unit test.
+ *
+ * Only [display] carries the tabular-figures tag. The design applies
+ * `font-feature-settings:'tnum'` to exactly two elements — the balance and the
+ * clock — and both are JetBrains Mono, so the tag is already a no-op there.
+ * It is kept on [display] to state the intent the design states. The Hanken
+ * styles deliberately go without: tabular figures widen digits to a fixed
+ * advance, which is what a column of amounts wants and what running prose
+ * does not.
+ */
+fun biyuyoTypography(hanken: FontFamily, mono: FontFamily): BiyuyoTypography = BiyuyoTypography(
+    display = TextStyle(
+        fontFamily = mono,
+        fontSize = 42.sp,
+        fontWeight = FontWeight.Bold,
+        fontFeatureSettings = TABULAR_FIGURES,
+    ),
+    headline = TextStyle(
+        fontFamily = hanken,
+        fontSize = 28.sp,
+        fontWeight = FontWeight.Bold,
+    ),
+    title = TextStyle(
+        fontFamily = hanken,
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+    ),
+    body = TextStyle(
+        fontFamily = hanken,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    label = TextStyle(
+        fontFamily = hanken,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+    ),
+)
