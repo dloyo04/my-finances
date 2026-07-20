@@ -32,11 +32,13 @@ private const val TABULAR_FIGURES = "\"tnum\""
  * Compose runtime to construct even a single [TextStyle], making scenarios
  * like the tabular-figures tag unassertable in a plain unit test.
  *
- * Every style carries the tabular-figures tag, per the design's directive
- * that it belongs in the theme, not at each call site. On [mono] this is a
- * no-op — JetBrains Mono's digits already share one advance width by being
- * monospaced — but it is what keeps digits in [hanken]-rendered figures (the
- * dashboard clock) from shifting width as their value changes.
+ * Only [display] carries the tabular-figures tag. The design applies
+ * `font-feature-settings:'tnum'` to exactly two elements — the balance and the
+ * clock — and both are JetBrains Mono, so the tag is already a no-op there.
+ * It is kept on [display] to state the intent the design states. The Hanken
+ * styles deliberately go without: tabular figures widen digits to a fixed
+ * advance, which is what a column of amounts wants and what running prose
+ * does not.
  */
 fun biyuyoTypography(hanken: FontFamily, mono: FontFamily): BiyuyoTypography = BiyuyoTypography(
     display = TextStyle(
@@ -49,24 +51,20 @@ fun biyuyoTypography(hanken: FontFamily, mono: FontFamily): BiyuyoTypography = B
         fontFamily = hanken,
         fontSize = 28.sp,
         fontWeight = FontWeight.Bold,
-        fontFeatureSettings = TABULAR_FIGURES,
     ),
     title = TextStyle(
         fontFamily = hanken,
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
-        fontFeatureSettings = TABULAR_FIGURES,
     ),
     body = TextStyle(
         fontFamily = hanken,
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
-        fontFeatureSettings = TABULAR_FIGURES,
     ),
     label = TextStyle(
         fontFamily = hanken,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
-        fontFeatureSettings = TABULAR_FIGURES,
     ),
 )

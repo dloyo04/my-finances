@@ -35,14 +35,14 @@ class BiyuyoTypographyTest {
     }
 
     @Test
-    fun `every style pins the CSS-conformant quoted tabular figures tag`() {
+    fun `only the display style pins the CSS-conformant quoted tabular figures tag`() {
         val typography = biyuyoTypography(hanken, mono)
 
+        assertEquals("\"tnum\"", typography.display.fontFeatureSettings)
         assertEquals(
-            List(5) { "\"tnum\"" },
+            listOf(null, null, null, null),
             with(typography) {
                 listOf(
-                    display.fontFeatureSettings,
                     headline.fontFeatureSettings,
                     title.fontFeatureSettings,
                     body.fontFeatureSettings,
