@@ -59,13 +59,17 @@ core/ui-glass     ← preset de vidrio real. ÚNICO módulo que conoce la librer
 
 ```kotlin
 // core/designsystem
+enum class SurfaceRole { Card, Dock, Modal }
+
 @Stable
 interface SurfaceStyle {
-    @Composable fun surfaceModifier(shape: Shape): Modifier
+    @Composable fun surfaceModifier(shape: Shape, role: SurfaceRole = SurfaceRole.Card): Modifier
 }
 
 val LocalSurfaceStyle = staticCompositionLocalOf<SurfaceStyle> { TranslucentSurfaceStyle }
 ```
+
+El rol es un **parámetro**, no un `CompositionLocalProvider` aparte: un modal se abre pasando `role = SurfaceRole.Modal` en el mismo call site, nunca envolviendo el árbol en un provider distinto. `role` gobierna el perfil de color/sombra/highlight; `shape` sigue siendo quien decide el radio — son dos ejes independientes.
 
 ```kotlin
 // core/ui — un componente tonto. Nada acá sabe qué es el vidrio.
@@ -262,7 +266,7 @@ Cada uno es una experiencia **completa**. Ninguno se ve roto.
 |---|---|---|---|---|
 | `GlassSurfaceStyle` | `core/ui-glass` | **33+** | **~72%** | **El objetivo.** `blur(28f)` + `colorControls(saturation=1.8f)` + `vibrancy()` + `lens(refracción + aberración cromática)` + highlight + innerShadow |
 | `GlassBasicSurfaceStyle` | `core/ui-glass` | 31–32 | ~10% | `blur(28f)` + `colorControls(saturation=1.8f)` + highlight. **Exactamente el mockup.** |
-| `TranslucentSurfaceStyle` | `core/designsystem` | 26+ | ~18% | Translucidez `rgba(255,255,255,.38)` + borde + sombra + highlight. Muy cerca del mockup. Contraste verificado: **11.67:1**, pasa WCAG AA holgado. |
+| `TranslucentSurfaceStyle` | `core/designsystem` | 26+ | ~18% | Translucidez **`.42`/`.09`** (claro/oscuro, no `.38` — ver D16) + borde + sombra + highlight (highlight solo en `Card`; `Dock`/`Modal` no lo llevan). Muy cerca del mockup. **No difumina ni satura** — eso es `blur`/`saturate`, propio de los tiers de `core/ui-glass`. Contraste verificado sobre el fondo real (mesh + vidrio), no solo `--bg` plano: `onSurface`/`onSurfaceVariant` ≥ 4.5:1 en ambos temas (ver §8). |
 
 **Degradación en construcción, no en el call site:**
 
@@ -342,7 +346,7 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 | D2 | Navegación: Compose Navigation multiplatform vs Voyager vs Decompose. | **ABIERTA.** Se resuelve en el slice 3. |
 | D3 | ¿Screenshot testing? | ✅ **Roborazzi.** El proyecto ya tiene Robolectric cableado (`libs.robolectric`, los `@RunWith(RobolectricTestRunner::class)` de los tests de DI), y Roborazzi corre encima. Paparazzi queda descartado: es solo Android y no acompaña a CMP. |
 | D4 | Backdrop del vidrio. | ✅ **Ya estaba en el diseño** — mesh gradient, especificado al detalle (§3; corregido en slice 0c a 3 stops radiales, la tabla de 5 blobs quedó superada). Vía `Brush.radialGradient`. |
-| D5 | ¿Hay que diseñar una variante flat para el 18%? | ✅ **NO.** `TranslucentSurfaceStyle` (translucidez + borde + sombra, API 26) reproduce el mockup con contraste 11.67:1. No hay pantalla que dibujar — es un preset, no un rediseño. |
+| D5 | ¿Hay que diseñar una variante flat para el 18%? | ✅ **NO.** `TranslucentSurfaceStyle` (translucidez + borde + sombra, API 26) reproduce el mockup, contraste verificado en §8/D16. No hay pantalla que dibujar — es un preset, no un rediseño. |
 | D6 | Display mono: `TokenSheet` dice 40, `Dashboard` renderiza 42. | ✅ **42.** Manda la pantalla, no la hoja de tokens. Pendiente: corregir el `TokenSheet`. |
 | D7 | Formato de dinero: símbolos o códigos, y dónde vive. | ✅ **Símbolos (`$`, `Bs.`, `₮`), formateador en `:shared:money`.** Reglas completas en §4. |
 | D8 | Biyuyito: ¿vectorizar o rasterizar los 6 emotes? | ✅ **Vectorizar.** Ya son SVG en el diseño (paths a mano). Camino: SVG → vector drawable XML → `composeResources/drawable/`, que CMP lee desde `commonMain` (sirve para iOS). PNG sería 6 emotes × 5 densidades = 30 assets, sin tintado y borrosos en pantallas grandes. |
@@ -353,7 +357,8 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 | D13 | ¿`Ajuste` se renderiza alguna vez como chip relleno (con fondo)? | ✅ **No — solo foreground, nunca chip relleno.** Verificado en código: `ReconciliationResult.kt:23-24` muestra que `AdjustmentEntry` lo produce `ReconciliationService`, nunca el usuario. Por eso el guion en su fila de §3 no era un olvido. Modelado como `SemanticColors.bg: Color?` — el tipo mínimo que no puede mentir. |
 | D14 | El radio `card 20–26` de §3, ¿son dos tamaños reales o imprecisión de la hoja de tokens? | ✅ **26, token único.** Aplicando D6 (la pantalla manda sobre la hoja de tokens): `Dashboard` renderiza su `glassCardStyle` con `borderRadius: '26px'`. No se pre-divide en `cardSmall`/`cardLarge` sin un consumidor real (ver R4). |
 | D15 | El proyecto de diseño trae **dos** fuentes de color que no coinciden: `TokenSheet.dc.html` y `PaletteBiyuyo.dc.html`. ¿Cuál manda? | ✅ **`PaletteBiyuyo` manda; el `TokenSheet` es referencia vieja.** Se titula "Paleta nueva — Verde + Azul" y argumenta cada rol en prosa: *"Transferencia = azul pálido (`#6E96C4`): movimiento neutro, discreto."* La transcripción inicial de §3 había tomado Transferencia (`#556785`) y dos fondos del `TokenSheet`; corregido. **La paleta de categorías no está en ninguna de las dos** — sale del donut de `Reportes.dc.html`, y también estaba mal (solo 2 de 5 colores coincidían). Regla general: **verificar contra la pantalla que lo renderiza**, no contra la hoja que lo resume — es D6 otra vez. |
-| D16 | Opacidad del vidrio claro: `Dashboard` usa `rgba(255,255,255,.38)`, `Categorias`/`Reportes` usan `.42`. | **ABIERTA.** Se resuelve al escribir `TranslucentSurfaceStyle` (slice 0c). Los bordes también difieren (`.75` vs `.72`). Tres pantallas contra una favorece `.42`, pero el §5 de este PRD cita `.38`. **No inventar un promedio** — elegir una y registrarla acá. |
+| D16 | Opacidad del vidrio claro: `Dashboard` usa `rgba(255,255,255,.38)`, `Categorias`/`Reportes` usan `.42`. | ✅ **`.42`, tres pantallas contra una.** `BiyuyoGlassColors` (slice 0c-2): claro `glass=.42`/`glassBorder=.72`/`glassModal=.62`/`glassModalBorder=.85`; oscuro `glass=.09`/`glassBorder=.16`/`glassModal=rgba(22,33,29,.55)`/`glassModalBorder=.14`. `Dashboard`'s `.38` queda descartado — no se promedia. |
+| D17 | Contraste WCAG del vidrio traslúcido sobre el mesh: ¿un único 4.5:1 alcanza para toda la tinta de texto? | ✅ **NO — contrato de dos niveles.** El chequeo original medía solo `onSurface` (11.67:1, un margen que nunca estuvo en riesgo) sobre `--bg` plano, sin el mesh de por medio. Recalculado sobre el compuesto real `background → mesh en su stop más fuerte → vidrio de Card → texto`: `onSurface` y `onSurfaceVariant` cumplen AA (**≥ 4.5:1**) en ambos temas. `onSurface3` es una tinta terciaria de bajo énfasis — nunca cumplió AA en ningún fondo (3.49:1 incluso sobre blanco puro) — y se verifica solo sobre sus superficies sólidas activas (`surface`, `background`) al piso de **3:1**, nunca contra el vidrio ni al 4.5:1. El único lugar donde el diseño combina `onSurface3` con la superficie de chip (`surfaceVariant`, `#E6ECE8`) es la insignia "Cancelado" (estado inactivo) — mide 2.91:1, por debajo incluso del 3:1, y queda diferida al slice 1 como decisión de ese componente puntual (aceptar el estado inactivo tal cual, o pasar esa insignia a `onSurfaceVariant`), no del token. |
 
 > **Regla de proceso (a raíz de un incidente, 2026-07-16).** Cuando el diseño se contradice a sí mismo, o falta un dato, **va a esta tabla y se pregunta**. No se resuelve en silencio dentro de una sección de tokens. **Una decisión disfrazada de transcripción es peor que una decisión mal tomada: nadie sabe que se tomó.** Ver la nota de iconografía en §3.
 
