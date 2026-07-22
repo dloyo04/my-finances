@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  core/ui ships no application; this manifest exists only so Robolectric can
+  resolve the generic androidx.activity.ComponentActivity that
+  androidx.compose.ui.test.junit4.createComposeRule() launches to host
+  Compose content under test. Without it, Robolectric's package manager
+  cannot find a component for the launch intent and every host-test that
+  calls setContent { ... } fails with an activity-resolution RuntimeException.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false" />
+    </application>
+</manifest>

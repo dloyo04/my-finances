@@ -25,6 +25,12 @@ androidx-test-core = "1.7.0"
 ktor = "3.5.1"
 kotlinx-serialization = "1.11.0"
 work = "2.11.2"
+# Compose Multiplatform screenshot testing. Verified via a slice-1 spike:
+# com.android.kotlin.multiplatform.library support landed in 1.52.0, AGP 9.0
+# compatibility in 1.56.0/1.57.0, and Roborazzi's own build now runs on
+# Gradle 9 + the same KMP-library plugin (1.61.0/1.62.0) — matching this
+# repo's AGP 9.3.0 / Gradle 9.6.1 stack.
+roborazzi = "1.70.0"
 
 [libraries]
 # BigNum (multiplatform exact-decimal arithmetic)
@@ -68,6 +74,11 @@ compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 compose-material3 = { module = "androidx.compose.material3:material3" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
+compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
+
+# Roborazzi (Compose screenshot testing)
+roborazzi-core = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 
 # Ktor (network client — exchange-rate sync adapter, androidMain only for now)
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
@@ -100,3 +111,4 @@ compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-m
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 room = { id = "androidx.room", version.ref = "room" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
