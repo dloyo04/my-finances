@@ -14,6 +14,7 @@ data class BiyuyoRadii(
     val dock: Dp = 24.dp,
     val accountCard: Dp = 18.dp,
     val card: Dp = 26.dp,
+    val button: Dp = 16.dp,
 )
 
 val biyuyoRadii = BiyuyoRadii()
