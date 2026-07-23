@@ -1,0 +1,85 @@
+package com.myfinances.ui.entry
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.myfinances.designsystem.BiyuyoTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * One golden per theme with an expense and an income row stacked, proving
+ * the icon-tile/title/amount paint pairing renders distinctly per semantic
+ * role — mirroring [com.myfinances.ui.chip.ChipScreenshotTest]'s same-frame
+ * comparison convention.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class EntryRowScreenshotTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun `expense and income rows render distinctly in light theme`() {
+        composeTestRule.setContent {
+            BiyuyoTheme(darkTheme = false) {
+                Column {
+                    EntryRow(
+                        icon = { BasicText(text = "↑") },
+                        iconContainerColor = BiyuyoTheme.semanticColors.expense.bg,
+                        title = "Groceries",
+                        subtitle = "Cash · Today",
+                        amount = "−Bs. 640",
+                        amountColor = BiyuyoTheme.semanticColors.expense.fg,
+                    )
+                    EntryRow(
+                        icon = { BasicText(text = "↓") },
+                        iconContainerColor = BiyuyoTheme.semanticColors.income.bg,
+                        title = "Salary",
+                        subtitle = "Bank · Yesterday",
+                        amount = "+USD 450",
+                        amountColor = BiyuyoTheme.semanticColors.income.fg,
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `expense and income rows render distinctly in dark theme`() {
+        composeTestRule.setContent {
+            BiyuyoTheme(darkTheme = true) {
+                Column {
+                    EntryRow(
+                        icon = { BasicText(text = "↑") },
+                        iconContainerColor = BiyuyoTheme.semanticColors.expense.bg,
+                        title = "Groceries",
+                        subtitle = "Cash · Today",
+                        amount = "−Bs. 640",
+                        amountColor = BiyuyoTheme.semanticColors.expense.fg,
+                    )
+                    EntryRow(
+                        icon = { BasicText(text = "↓") },
+                        iconContainerColor = BiyuyoTheme.semanticColors.income.bg,
+                        title = "Salary",
+                        subtitle = "Bank · Yesterday",
+                        amount = "+USD 450",
+                        amountColor = BiyuyoTheme.semanticColors.income.fg,
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+}
