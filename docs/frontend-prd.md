@@ -6,7 +6,7 @@
 > Fuentes de verdad:
 > - **Diseño**: proyecto Claude Design `MyFinances` (`3cb60293-b719-486e-8960-aac4dbac21cb`) — 29 pantallas. Manda **la pantalla** sobre la hoja de tokens cuando discrepan (ver D6).
 > - **Backend**: `AGENTS.md` — 13 módulos `:shared:*`, hexagonal, ya construido.
-> - **Liquid glass**: [KMPLiquidGlass](https://github.com/Kashif-E/KMPLiquidGlass) — `io.github.kashif-mehmood-km:backdrop:0.0.1-alpha02`.
+> - **Liquid glass**: [backdrop](https://github.com/Kyant0/backdrop) — `io.github.kyant0:backdrop:2.0.0` (ver D18).
 
 ---
 
@@ -53,7 +53,7 @@ core/designsystem  ← tokens, tema, y el CONTRATO SurfaceStyle.
 core/ui-glass     ← preset de vidrio real. ÚNICO módulo que conoce la librería backdrop.
 ```
 
-**Regla de oro: `core/ui` no depende de `core/ui-glass`.** La flecha va al revés. Si `core/ui` importa `com.kashif_e.backdrop`, el diseño se rompió.
+**Regla de oro: `core/ui` no depende de `core/ui-glass`.** La flecha va al revés. Si `core/ui` importa `com.kyant.backdrop`, el diseño se rompió.
 
 ### El contrato
 
@@ -359,6 +359,7 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 | D15 | El proyecto de diseño trae **dos** fuentes de color que no coinciden: `TokenSheet.dc.html` y `PaletteBiyuyo.dc.html`. ¿Cuál manda? | ✅ **`PaletteBiyuyo` manda; el `TokenSheet` es referencia vieja.** Se titula "Paleta nueva — Verde + Azul" y argumenta cada rol en prosa: *"Transferencia = azul pálido (`#6E96C4`): movimiento neutro, discreto."* La transcripción inicial de §3 había tomado Transferencia (`#556785`) y dos fondos del `TokenSheet`; corregido. **La paleta de categorías no está en ninguna de las dos** — sale del donut de `Reportes.dc.html`, y también estaba mal (solo 2 de 5 colores coincidían). Regla general: **verificar contra la pantalla que lo renderiza**, no contra la hoja que lo resume — es D6 otra vez. |
 | D16 | Opacidad del vidrio claro: `Dashboard` usa `rgba(255,255,255,.38)`, `Categorias`/`Reportes` usan `.42`. | ✅ **`.42`, tres pantallas contra una.** `BiyuyoGlassColors` (slice 0c-2): claro `glass=.42`/`glassBorder=.72`/`glassModal=.62`/`glassModalBorder=.85`; oscuro `glass=.09`/`glassBorder=.16`/`glassModal=rgba(22,33,29,.55)`/`glassModalBorder=.14`. `Dashboard`'s `.38` queda descartado — no se promedia. |
 | D17 | Contraste WCAG del vidrio traslúcido sobre el mesh: ¿un único 4.5:1 alcanza para toda la tinta de texto? | ✅ **NO — contrato de dos niveles.** El chequeo original medía solo `onSurface` (11.67:1, un margen que nunca estuvo en riesgo) sobre `--bg` plano, sin el mesh de por medio. Recalculado sobre el compuesto real `background → mesh en su stop más fuerte → vidrio de Card → texto`: `onSurface` y `onSurfaceVariant` cumplen AA (**≥ 4.5:1**) en ambos temas. `onSurface3` es una tinta terciaria de bajo énfasis — nunca cumplió AA en ningún fondo (3.49:1 incluso sobre blanco puro) — y se verifica solo sobre sus superficies sólidas activas (`surface`, `background`) al piso de **3:1**, nunca contra el vidrio ni al 4.5:1. El único lugar donde el diseño combina `onSurface3` con la superficie de chip (`surfaceVariant`, `#E6ECE8`) es la insignia "Cancelado" (estado inactivo) — mide 2.91:1, por debajo incluso del 3:1, y queda diferida al slice 1 como decisión de ese componente puntual (aceptar el estado inactivo tal cual, o pasar esa insignia a `onSurfaceVariant`), no del token. |
+| D18 | La librería de vidrio original (`0.0.1-alpha02`, R1) quedó abandonada — ¿migrar? | ✅ **Migrado a `io.github.kyant0:backdrop:2.0.0`.** Qué cambió: se cambió a una librería distinta y más madura — `io.github.kyant0:backdrop` (otro proyecto, otro mantenedor, no el autor original) — en su **release estable 2.0.0**, con soporte CMP verificado (Android + iOS), reemplazando la `0.0.1-alpha02` original. Por qué: una release 2.0.0 estable es una base de dependencia mucho más sólida que una alpha con un bug de paquete ya conocido (`LayerBackdrop` escondido fuera de la raíz, ver R1); el punto de R1 sobre aislar la dependencia en `core/ui-glass` sigue vigente igual, ahora contra una versión que no debería romper de nuevo bajo el pie. Estado: ✅ (slice 2, `feat/ui-glass-basic-tier`). |
 
 > **Regla de proceso (a raíz de un incidente, 2026-07-16).** Cuando el diseño se contradice a sí mismo, o falta un dato, **va a esta tabla y se pregunta**. No se resuelve en silencio dentro de una sección de tokens. **Una decisión disfrazada de transcripción es peor que una decisión mal tomada: nadie sabe que se tomó.** Ver la nota de iconografía en §3.
 
@@ -366,11 +367,11 @@ Un SDD change por slice. PRs encadenados **< 400 líneas** (arriba dispara revie
 
 ## 9. Riesgos
 
-### R1 — La librería de vidrio está en alpha y ya nos mordió
+### R1 — La librería de vidrio ya nos mordió una vez (histórico, mitigado en D18)
 
-`0.0.1-alpha02` esconde `LayerBackdrop` en `com.kashif_e.backdrop.backdrops`, **no** en la raíz `com.kashif_e.backdrop` (donde solo vive la interfaz `Backdrop`). Costó un error de compilación en 4 archivos en el experimento de julio 2026.
+El `0.0.1-alpha02` original (grupo Maven anterior, previo a la migración de D18) escondía `LayerBackdrop` en un subpaquete `.backdrops`, **no** en la raíz de la librería (donde solo vivía la interfaz `Backdrop`). Costó un error de compilación en 4 archivos en el experimento de julio 2026.
 
-Con D11 la librería está **en el camino crítico de toda la UI**, no en un rincón. Eso sube la apuesta: una alpha sostiene el look de las 29 pantallas.
+Con D11 la librería está **en el camino crítico de toda la UI**, no en un rincón. Eso subía la apuesta: una alpha sostenía el look de las 29 pantallas. **D18 resuelve el punto de fondo:** el proyecto migró a `io.github.kyant0:backdrop:2.0.0`, una librería distinta y más madura (otro mantenedor) en release estable — el riesgo de "alpha abandonada" queda mitigado, aunque el razonamiento de aislamiento de abajo sigue vigente frente a cualquier dependencia externa.
 
 **Mitigación:** `core/ui-glass` la aísla — es el único módulo que la importa. Si la librería rompe, cambia de API o queda abandonada, el daño es **un módulo y un preset**: las 29 pantallas siguen renderizando con `TranslucentSurfaceStyle`, que reproduce el mockup. El aislamiento no es ceremonia; es lo que convierte "se rompió el build entero" en "perdimos la refracción hasta que la arreglemos".
 
