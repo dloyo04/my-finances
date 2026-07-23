@@ -41,6 +41,7 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.foundation)
             implementation(compose.components.resources)
+            implementation(compose.components.uiToolingPreview)
             // The only capability core/ui is allowed to depend on: tokens,
             // BiyuyoTheme, and the SurfaceStyle contract. Never :shared:*,
             // never core/ui-glass.
