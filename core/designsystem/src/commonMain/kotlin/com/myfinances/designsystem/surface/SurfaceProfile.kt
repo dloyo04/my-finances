@@ -3,6 +3,7 @@ package com.myfinances.designsystem.surface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.myfinances.designsystem.color.BiyuyoColors
 import com.myfinances.designsystem.color.BiyuyoGlassColors
 
 /**
@@ -90,3 +91,53 @@ internal fun translucentProfile(role: SurfaceRole, glass: BiyuyoGlassColors): Su
             shadowColor = Color.Transparent,
         )
     }
+
+/**
+ * The neutral (no-tint) opaque background per role for the solid tier: Card
+ * and Modal both settle on the base [BiyuyoColors.surface], Dock steps up to
+ * [BiyuyoColors.surfaceVariant] — the same role split the translucent tier
+ * draws from `glass`/`glassModal`, just against opaque tokens instead of
+ * glass ones.
+ */
+private fun neutralBackground(role: SurfaceRole, colors: BiyuyoColors): Color =
+    when (role) {
+        SurfaceRole.Card -> colors.surface
+        SurfaceRole.Dock -> colors.surfaceVariant
+        SurfaceRole.Modal -> colors.surface
+    }
+
+/**
+ * Each role's neutral shadow elevation for the solid tier, reusing the same
+ * calibration constants as [translucentProfile] — the solid tier's Card and
+ * Dock cast the same shadow the glass tier does; only the fill differs.
+ */
+private fun neutralShadowElevation(role: SurfaceRole): Dp =
+    when (role) {
+        SurfaceRole.Card -> cardShadowElevation
+        SurfaceRole.Dock -> dockShadowElevation
+        SurfaceRole.Modal -> 0.dp
+    }
+
+/**
+ * Maps a [SurfaceRole] to its [SurfaceProfile] for the solid (opaque) tier.
+ * With no [tint], a role gets its neutral fill, a hairline neutral
+ * [BiyuyoColors.outline] border and its usual shadow. A non-null [tint]
+ * overrides the fill outright (Decision 2: the exact token the caller
+ * passes, no alpha derivation) and flattens the surface into a plain tinted
+ * chip — no border (it would compete visually with the fill) and no shadow
+ * (a tinted chip sits flush with its container, not elevated above it). No
+ * role ever carries an inset highlight here: that top-edge highlight is a
+ * translucency affordance the opaque tier has no reason to imitate.
+ */
+internal fun solidProfile(role: SurfaceRole, colors: BiyuyoColors, tint: Color?): SurfaceProfile {
+    val isTinted = tint != null
+
+    return SurfaceProfile(
+        background = tint ?: neutralBackground(role, colors),
+        borderColor = if (isTinted) Color.Transparent else colors.outline,
+        borderWidth = surfaceBorderWidth,
+        highlight = null,
+        shadowElevation = if (isTinted) 0.dp else neutralShadowElevation(role),
+        shadowColor = if (isTinted) Color.Transparent else shadowColor,
+    )
+}

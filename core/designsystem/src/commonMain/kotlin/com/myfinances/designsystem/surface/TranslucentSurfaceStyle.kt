@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Dp
 import com.myfinances.designsystem.LocalBiyuyoGlassColors
@@ -51,6 +52,16 @@ internal fun Modifier.topEdgeHighlight(shape: Shape, color: Color, thickness: Dp
 private val topEdgeHighlightThickness = Dp(1f)
 
 /**
+ * A non-null [tint]'s composite alpha over the glass background. A
+ * calibration constant, not a design token: it keeps the tint readable as a
+ * subtle wash rather than replacing the glass tier's own translucency the
+ * way [SolidSurfaceStyle] replaces its fill outright. Expect this to move
+ * once compared side-by-side with a tinted glass reference screen — only the
+ * null path (no composite at all) is frozen by test.
+ */
+private const val tintOverlayAlpha = 0.35f
+
+/**
  * The translucent (API 26+) surface tier — the base [SurfaceStyle] every
  * screen renders with until the blurred glass tiers are wired in.
  * Complete and standalone for all three [SurfaceRole]s: no `Build.VERSION`
@@ -78,13 +89,22 @@ private val topEdgeHighlightThickness = Dp(1f)
  *
  * Visual-only: no `kotlin.test` reaches a rendered Modifier chain. What IS
  * under test is which role gets which profile field — see
- * [translucentProfile] and its tests.
+ * [translucentProfile] and its tests. Compositing a non-null [tint] is
+ * likewise visual-only and unreachable from `kotlin.test`: it happens here,
+ * inline in the modifier chain, rather than in [translucentProfile] — whose
+ * signature and tests stay untouched — because it is a rendering detail of
+ * this tier, not a decision about which role gets which profile field.
  */
 internal object TranslucentSurfaceStyle : SurfaceStyle {
     @Composable
-    override fun surfaceModifier(shape: Shape, role: SurfaceRole): Modifier {
+    override fun surfaceModifier(shape: Shape, role: SurfaceRole, tint: Color?): Modifier {
         val glass = LocalBiyuyoGlassColors.current
         val profile = translucentProfile(role, glass)
+        val background = if (tint != null) {
+            tint.copy(alpha = tintOverlayAlpha).compositeOver(profile.background)
+        } else {
+            profile.background
+        }
 
         var modifier: Modifier = Modifier
             .shadow(
@@ -94,7 +114,7 @@ internal object TranslucentSurfaceStyle : SurfaceStyle {
                 ambientColor = profile.shadowColor,
                 spotColor = profile.shadowColor,
             )
-            .background(profile.background, shape)
+            .background(background, shape)
 
         val highlight = profile.highlight
         if (highlight != null) {
