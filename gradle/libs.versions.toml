@@ -31,6 +31,10 @@ work = "2.11.2"
 # Gradle 9 + the same KMP-library plugin (1.61.0/1.62.0) — matching this
 # repo's AGP 9.3.0 / Gradle 9.6.1 stack.
 roborazzi = "1.70.0"
+# Real liquid-glass rendering (blur/colorControls/vibrancy/lens) behind the
+# SurfaceStyle contract. Stable release, not the stale kashif-mehmood-km
+# rc-only artifact the frontend PRD originally named.
+backdrop = "2.0.0"
 
 [libraries]
 # BigNum (multiplatform exact-decimal arithmetic)
@@ -79,6 +83,9 @@ compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 # Roborazzi (Compose screenshot testing)
 roborazzi-core = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
+
+# Backdrop (real liquid-glass blur/vibrancy effects for core/ui-glass)
+backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
 
 # Ktor (network client — exchange-rate sync adapter, androidMain only for now)
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }

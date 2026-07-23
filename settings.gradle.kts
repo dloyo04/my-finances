@@ -31,6 +31,7 @@ rootProject.name = "MyFinances"
 include(":androidApp")
 include(":core:designsystem")
 include(":core:ui")
+include(":core:ui-glass")
 include(":shared")
 include(":shared:money")
 include(":shared:exchange")
