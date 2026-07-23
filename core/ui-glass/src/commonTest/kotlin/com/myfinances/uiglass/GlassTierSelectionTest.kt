@@ -65,7 +65,7 @@ class GlassTierSelectionTest {
     }
 
     @Test
-    fun `runtime shader only without render effect selects the fallback tier, never an inverted tier`() {
+    fun `runtime shader only without render effect selects the fallback tier and never an inverted tier`() {
         val result = selectGlassTier(
             renderEffectSupported = false,
             runtimeShaderSupported = true,
