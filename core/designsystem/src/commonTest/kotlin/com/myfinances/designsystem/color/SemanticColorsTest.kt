@@ -43,10 +43,18 @@ class SemanticColorsTest {
     }
 
     @Test
-    fun `adjustment foreground matches the design token sheet and has no background`() {
+    fun `adjustment matches the design token sheet's warning container`() {
         assertEquals(Color(0xFFC79118), lightBiyuyoSemanticColors.adjustment.fg)
-        assertNull(lightBiyuyoSemanticColors.adjustment.bg)
+        assertEquals(Color(0xFFF7EFD9), lightBiyuyoSemanticColors.adjustment.bg)
         assertEquals(Color(0xFFE6B44E), darkBiyuyoSemanticColors.adjustment.fg)
-        assertNull(darkBiyuyoSemanticColors.adjustment.bg)
+        assertEquals(Color(0xFF332711), darkBiyuyoSemanticColors.adjustment.bg)
+    }
+
+    @Test
+    fun `destructive is an action accent with no pale container background`() {
+        assertEquals(Color(0xFFB3241A), lightBiyuyoSemanticColors.destructive.fg)
+        assertNull(lightBiyuyoSemanticColors.destructive.bg)
+        assertEquals(Color(0xFFFF6B5A), darkBiyuyoSemanticColors.destructive.fg)
+        assertNull(darkBiyuyoSemanticColors.destructive.bg)
     }
 }
