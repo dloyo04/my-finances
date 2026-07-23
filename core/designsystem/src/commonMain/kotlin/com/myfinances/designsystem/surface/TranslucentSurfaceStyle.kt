@@ -33,8 +33,12 @@ import com.myfinances.designsystem.LocalBiyuyoGlassColors
  * Visual-only: no `kotlin.test` reaches the geometry, the clip, or whether
  * this reads as a highlight to the eye. Verified against the Categorias,
  * Reportes and AccountsList reference screens by inspection.
+ *
+ * Public: `core/ui-glass`'s full glass tier reuses this modifier directly
+ * rather than duplicating the geometry — the thickness stays a caller-owned
+ * parameter, so no calibration constant leaks across the module boundary.
  */
-internal fun Modifier.topEdgeHighlight(shape: Shape, color: Color, thickness: Dp): Modifier =
+fun Modifier.topEdgeHighlight(shape: Shape, color: Color, thickness: Dp): Modifier =
     drawWithCache {
         val path = Path().apply {
             addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache))

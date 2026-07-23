@@ -52,8 +52,12 @@ val LocalBiyuyoRadii = staticCompositionLocalOf<BiyuyoRadii> { error(REQUIRES_TH
  * limit, unchanged by this refactor: this proves the constant the default
  * resolves to, never `staticCompositionLocalOf`'s provide/read wiring —
  * that stays visual-only.
+ *
+ * Public: `core/ui-glass`'s degradation fallback needs a way to reach the
+ * base tier without naming [TranslucentSurfaceStyle] itself, which stays
+ * internal to this module.
  */
-internal fun defaultSurfaceStyle(): SurfaceStyle = TranslucentSurfaceStyle
+fun defaultSurfaceStyle(): SurfaceStyle = TranslucentSurfaceStyle
 
 /**
  * The deliberate exception to the seven `error()` defaults above:

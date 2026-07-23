@@ -12,6 +12,11 @@ import kotlin.test.assertSame
  * built from — asserting it resolves to [TranslucentSurfaceStyle] proves the
  * constant, not `staticCompositionLocalOf`'s provide/read wiring, which stays
  * visual-only.
+ *
+ * [defaultSurfaceStyle] was promoted internal -> public so `core/ui-glass`'s
+ * degradation fallback can reach the base tier without naming
+ * [TranslucentSurfaceStyle] directly. This assertion is the proof that the
+ * visibility change left its resolved value unchanged.
  */
 class BiyuyoThemeTest {
     @Test
