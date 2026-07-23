@@ -92,9 +92,19 @@ val LocalBiyuyoTypography = compositionLocalOf<BiyuyoTypography> { error(REQUIRE
  * allocations: consistency with [com.myfinances.designsystem.typography.biyuyoFontFamilies]'s
  * own committed reasoning against a decorative `remember` is worth more than
  * caching them here.
+ *
+ * [surfaceStyle] is the swappable seam onto [LocalSurfaceStyle]: flipping
+ * glass↔solid for an entire subtree is a one-line change at the call site
+ * (`BiyuyoTheme(surfaceStyle = SolidSurfaceStyle) { ... }`), never a
+ * per-component edit. Defaults to [TranslucentSurfaceStyle], so every
+ * existing no-arg call site keeps its current rendering unchanged.
  */
 @Composable
-fun BiyuyoTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun BiyuyoTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    surfaceStyle: SurfaceStyle = TranslucentSurfaceStyle,
+    content: @Composable () -> Unit,
+) {
     val colors = if (darkTheme) darkBiyuyoColors else lightBiyuyoColors
     val semanticColors = if (darkTheme) darkBiyuyoSemanticColors else lightBiyuyoSemanticColors
     val categoryPalette = if (darkTheme) darkCategoryPalette else lightCategoryPalette
@@ -110,7 +120,7 @@ fun BiyuyoTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable
         LocalBiyuyoGlassColors provides glassColors,
         LocalBiyuyoSpacing provides biyuyoSpacing,
         LocalBiyuyoRadii provides biyuyoRadii,
-        LocalSurfaceStyle provides TranslucentSurfaceStyle,
+        LocalSurfaceStyle provides surfaceStyle,
         LocalBiyuyoTypography provides typography,
         content = content,
     )
