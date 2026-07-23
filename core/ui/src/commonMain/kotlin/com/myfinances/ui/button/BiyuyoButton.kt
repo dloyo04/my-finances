@@ -1,6 +1,5 @@
 package com.myfinances.ui.button
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -9,9 +8,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.surface.SolidSurfaceStyle
+import com.myfinances.designsystem.surface.SurfaceRole
+import com.myfinances.designsystem.surface.SurfaceStyle
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 // `org.jetbrains.compose.ui.tooling.preview.Preview` (imported above) is
@@ -30,45 +33,45 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  */
 internal enum class ButtonVariant { Filled, Tonal, Outlined, Text }
 
-/** One variant's resolved fill / border / label colors. */
-private data class ButtonPaint(val background: Color, val border: Color?, val content: Color)
+/**
+ * One variant's border and label colors. The fill itself is resolved
+ * separately by [fillTint] + the injected [SurfaceStyle]: `Filled`/`Tonal`
+ * have a surface fill to switch, `Outlined`/`Text` never do.
+ */
+private data class ButtonPaint(val border: Color?, val content: Color)
 
 /**
  * Resolves [variant]'s [ButtonPaint] from theme tokens only — no new colors,
- * no `:shared:*`, no material3. There is no `onPrimary` token in
- * [com.myfinances.designsystem.color.BiyuyoColors], so filled buttons borrow
- * `colors.background` as their label color: in both themes it sits at the
- * opposite brightness extreme from `colors.primary` (near-white on the dark
- * light-theme green, near-black on the light dark-theme green), giving
- * contrast without inventing a token this slice was not asked to add.
+ * no `:shared:*`, no material3.
+ *
+ * `Filled`'s label is pure [Color.White], not a theme token: there is no
+ * `onPrimary` token in [com.myfinances.designsystem.color.BiyuyoColors], and
+ * the design source (the AddEntry CTA and the token-sheet demo) renders `#fff`
+ * on the opaque primary fill in both themes — white is the design's
+ * on-primary text for a saturated fill, not a derived approximation.
  */
 @Composable
 private fun buttonPaint(variant: ButtonVariant): ButtonPaint {
     val colors = BiyuyoTheme.colors
     return when (variant) {
-        ButtonVariant.Filled -> ButtonPaint(
-            background = colors.primary,
-            border = null,
-            content = colors.background,
-        )
+        ButtonVariant.Filled -> ButtonPaint(border = null, content = Color.White)
+        ButtonVariant.Tonal -> ButtonPaint(border = null, content = colors.primary)
+        ButtonVariant.Outlined -> ButtonPaint(border = colors.primary, content = colors.primary)
+        ButtonVariant.Text -> ButtonPaint(border = null, content = colors.primary)
+    }
+}
 
-        ButtonVariant.Tonal -> ButtonPaint(
-            background = colors.surfaceVariant,
-            border = null,
-            content = colors.primary,
-        )
-
-        ButtonVariant.Outlined -> ButtonPaint(
-            background = Color.Transparent,
-            border = colors.primary,
-            content = colors.primary,
-        )
-
-        ButtonVariant.Text -> ButtonPaint(
-            background = Color.Transparent,
-            border = null,
-            content = colors.primary,
-        )
+/**
+ * The fill tint [Filled]/[Tonal] hand to [SurfaceStyle.surfaceModifier], or
+ * `null` for [Outlined]/[Text] (which have no fill — see [BiyuyoButton]).
+ */
+@Composable
+private fun fillTint(variant: ButtonVariant): Color? {
+    val colors = BiyuyoTheme.colors
+    return when (variant) {
+        ButtonVariant.Filled -> colors.primary
+        ButtonVariant.Tonal -> colors.surfaceVariant
+        ButtonVariant.Outlined, ButtonVariant.Text -> null
     }
 }
 
@@ -79,9 +82,27 @@ private val buttonBorderWidth = 1.dp
 
 /**
  * Shared implementation the four public button composables delegate to.
- * Deliberately has NO `style: SurfaceStyle` parameter: a filled button's
- * fill is a deliberate opaque brand color, never a translucent glass tier —
- * unlike the surface-bearing atoms in sibling packages (e.g. [com.myfinances.ui.badge.StatusBadge]).
+ *
+ * [style] only matters for `Filled`/`Tonal`: they route their fill through
+ * [SurfaceStyle.surfaceModifier], so a caller can switch a button's fill
+ * between the opaque and glass tiers. `Outlined`/`Text` never draw a fill,
+ * so they ignore it entirely.
+ *
+ * Defaults to [SolidSurfaceStyle], NOT [com.myfinances.designsystem.LocalSurfaceStyle.current]:
+ * a button is a call to action, not a passive container, and must read as an
+ * opaque brand-colored (or tonal) fill even inside a screen whose ambient
+ * `BiyuyoTheme` ran with the translucent tier — the app-wide default. A
+ * caller that explicitly wants a glass-tinted button passes
+ * `style = BiyuyoTheme.surfaceStyle` (the ambient tier, translucent unless
+ * that screen's `BiyuyoTheme` overrides it) — the internal translucent
+ * implementation itself is not visible outside `:core:designsystem`; every
+ * existing no-arg call site keeps today's opaque rendering unchanged.
+ *
+ * Disabled state fades the whole rendered button — fill, border and label —
+ * with a single [Modifier.alpha] rather than per-color alpha multiplication:
+ * the fill is no longer a plain color this function owns (it is whatever
+ * [style] draws), so there is no single background color left to fade in
+ * isolation.
  */
 @Composable
 internal fun BiyuyoButton(
@@ -89,6 +110,7 @@ internal fun BiyuyoButton(
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    style: SurfaceStyle = SolidSurfaceStyle,
     modifier: Modifier = Modifier,
 ) {
     val radii = BiyuyoTheme.radii
@@ -96,15 +118,19 @@ internal fun BiyuyoButton(
     val typography = BiyuyoTheme.typography
     val shape = RoundedCornerShape(radii.button)
     val paint = buttonPaint(variant)
+    val tint = fillTint(variant)
     val fade = if (enabled) 1f else DISABLED_ALPHA
 
-    var buttonModifier = modifier
-        .background(paint.background.copy(alpha = paint.background.alpha * fade), shape)
+    var buttonModifier = modifier.alpha(fade)
+
+    if (tint != null) {
+        buttonModifier = buttonModifier.then(style.surfaceModifier(shape, SurfaceRole.Card, tint = tint))
+    }
 
     if (paint.border != null) {
         buttonModifier = buttonModifier.border(
             width = buttonBorderWidth,
-            color = paint.border.copy(alpha = paint.border.alpha * fade),
+            color = paint.border,
             shape = shape,
         )
     }
@@ -116,33 +142,47 @@ internal fun BiyuyoButton(
     BasicText(
         text = label,
         modifier = buttonModifier,
-        style = typography.body.copy(color = paint.content.copy(alpha = paint.content.alpha * fade)),
+        style = typography.body.copy(color = paint.content),
     )
 }
 
-/** Opaque brand fill — the primary call to action. */
+/**
+ * Opaque brand fill — the primary call to action. [style] defaults to
+ * [SolidSurfaceStyle], not the ambient
+ * [com.myfinances.designsystem.LocalSurfaceStyle] — see [BiyuyoButton] for
+ * why.
+ */
 @Composable
 fun FilledButton(
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    style: SurfaceStyle = SolidSurfaceStyle,
     modifier: Modifier = Modifier,
 ) {
-    BiyuyoButton(ButtonVariant.Filled, label, onClick, enabled, modifier)
+    BiyuyoButton(ButtonVariant.Filled, label, onClick, enabled, style, modifier)
 }
 
-/** Soft-fill secondary action. */
+/**
+ * Soft-fill secondary action. [style] defaults to [SolidSurfaceStyle], not
+ * the ambient [com.myfinances.designsystem.LocalSurfaceStyle] — see
+ * [BiyuyoButton] for why.
+ */
 @Composable
 fun TonalButton(
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    style: SurfaceStyle = SolidSurfaceStyle,
     modifier: Modifier = Modifier,
 ) {
-    BiyuyoButton(ButtonVariant.Tonal, label, onClick, enabled, modifier)
+    BiyuyoButton(ButtonVariant.Tonal, label, onClick, enabled, style, modifier)
 }
 
-/** Border-only, transparent fill — a lower-emphasis alternative. */
+/**
+ * Border-only, transparent fill — a lower-emphasis alternative. No `style`
+ * parameter: there is no fill here to switch between surface tiers.
+ */
 @Composable
 fun OutlinedButton(
     label: String,
@@ -150,10 +190,13 @@ fun OutlinedButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    BiyuyoButton(ButtonVariant.Outlined, label, onClick, enabled, modifier)
+    BiyuyoButton(ButtonVariant.Outlined, label, onClick, enabled, modifier = modifier)
 }
 
-/** No fill, no border — the lowest-emphasis action. */
+/**
+ * No fill, no border — the lowest-emphasis action. No `style` parameter:
+ * there is no fill here to switch between surface tiers.
+ */
 @Composable
 fun TextButton(
     label: String,
@@ -161,7 +204,7 @@ fun TextButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    BiyuyoButton(ButtonVariant.Text, label, onClick, enabled, modifier)
+    BiyuyoButton(ButtonVariant.Text, label, onClick, enabled, modifier = modifier)
 }
 
 @Preview
@@ -173,6 +216,9 @@ private fun ButtonVariantsLightPreview() {
             TonalButton(label = "Continue", onClick = {})
             OutlinedButton(label = "Continue", onClick = {})
             TextButton(label = "Continue", onClick = {})
+            // Same variant, glass-tinted fill: proves `style` actually
+            // switches the fill tier rather than being an inert parameter.
+            FilledButton(label = "Continue", onClick = {}, style = BiyuyoTheme.surfaceStyle)
         }
     }
 }
@@ -186,6 +232,7 @@ private fun ButtonVariantsDarkPreview() {
             TonalButton(label = "Continue", onClick = {})
             OutlinedButton(label = "Continue", onClick = {})
             TextButton(label = "Continue", onClick = {})
+            FilledButton(label = "Continue", onClick = {}, style = BiyuyoTheme.surfaceStyle)
         }
     }
 }

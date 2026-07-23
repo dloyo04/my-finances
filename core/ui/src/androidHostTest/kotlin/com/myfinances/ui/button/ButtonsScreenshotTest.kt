@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +52,26 @@ class ButtonsScreenshotTest {
                     TonalButton(label = "Continue", onClick = {})
                     OutlinedButton(label = "Continue", onClick = {})
                     TextButton(label = "Continue", onClick = {})
+                }
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    /**
+     * Proves `style` actually switches the fill tier: the same `Filled`
+     * variant, once with the default [SolidSurfaceStyle] and once with the
+     * ambient (translucent by default) [BiyuyoTheme.surfaceStyle], stacked in
+     * one frame so a same-frame diff makes the fill difference visible.
+     */
+    @Test
+    fun `filled button fill switches between the solid and ambient surface style`() {
+        composeTestRule.setContent {
+            BiyuyoTheme(darkTheme = false) {
+                Column {
+                    FilledButton(label = "Continue", onClick = {}, style = SolidSurfaceStyle)
+                    FilledButton(label = "Continue", onClick = {}, style = BiyuyoTheme.surfaceStyle)
                 }
             }
         }

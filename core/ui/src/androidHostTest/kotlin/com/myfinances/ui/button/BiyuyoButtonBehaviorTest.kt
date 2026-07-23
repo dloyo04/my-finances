@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -68,5 +69,26 @@ class BiyuyoButtonBehaviorTest {
         }
 
         composeTestRule.onAllNodesWithText("Continue").assertCountEquals(4)
+    }
+
+    /**
+     * `style` is an optional switch, not a required migration: every call
+     * site written before this parameter existed keeps compiling and keeps
+     * responding to clicks with its default fill. The visual difference a
+     * non-default `style` produces is covered by [ButtonsScreenshotTest]
+     * instead of here.
+     */
+    @Test
+    fun `filled button with an explicit style still invokes onClick when tapped`() {
+        var tapped = false
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                FilledButton(label = "Save", onClick = { tapped = true }, style = SolidSurfaceStyle)
+            }
+        }
+
+        composeTestRule.onNodeWithText("Save").performClick()
+
+        assertTrue(tapped)
     }
 }
