@@ -58,9 +58,9 @@ class StatusBadgeScreenshotTest {
 
     /**
      * Proves `style` actually switches the fill tier: the same badge, once
-     * with the default [com.myfinances.designsystem.surface.SolidSurfaceStyle]
-     * and once with the ambient (translucent by default)
-     * [BiyuyoTheme.surfaceStyle], stacked in one frame so a same-frame diff
+     * pinned to [com.myfinances.designsystem.surface.SolidSurfaceStyle] and
+     * once on the ambient (translucent) [BiyuyoTheme.surfaceStyle] that the
+     * parameter now defaults to, stacked in one frame so a same-frame diff
      * makes the fill difference visible.
      */
     @Test

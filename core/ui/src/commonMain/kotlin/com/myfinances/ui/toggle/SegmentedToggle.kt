@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,9 +14,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
+import com.myfinances.ui.color.onColorFor
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 // See the equivalent note in `com.myfinances.ui.button.BiyuyoButton`: this
@@ -40,17 +41,15 @@ private val segmentedTogglePadding = 4.dp
  * same "neutral unless the caller opts in" contract as [com.myfinances.ui.chip.Chip]'s
  * `tint`.
  *
- * The active label color is pure [Color.White], not a theme token — same
- * rationale as [com.myfinances.ui.chip.Chip]'s selected fill: there is no
- * `onPrimary` token, and the design source renders `#fff` on the saturated
- * thumb in both themes.
+ * The active label color comes from [onColorFor], not a fixed [Color.White] —
+ * same rationale as [com.myfinances.ui.chip.Chip]'s selected fill: the thumb
+ * fill can be light enough (the dark theme's semantic accents are) that a
+ * hardcoded white label would disappear on it.
  *
- * [style] defaults to [SolidSurfaceStyle], not the ambient
- * [com.myfinances.designsystem.LocalSurfaceStyle] — same reasoning as
- * [com.myfinances.ui.chip.Chip]: the track's fill is a deliberately opaque,
- * high-contrast surface, not a decorative panel that should follow the
- * screen's glass/solid mode. `style` still makes it switchable for the
- * screens that do want a glass-tinted track.
+ * [style] follows the ambient [com.myfinances.designsystem.LocalSurfaceStyle],
+ * like [com.myfinances.ui.chip.Chip]. On glass the track stays clear and the
+ * active thumb becomes a tinted glass piece through [SurfaceRole.Selection] —
+ * the slider-thumb treatment — instead of an opaque block.
  */
 @Composable
 fun SegmentedToggle(
@@ -58,29 +57,45 @@ fun SegmentedToggle(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     tint: Color? = null,
-    style: SurfaceStyle = SolidSurfaceStyle,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
-    val radii = BiyuyoTheme.radii
     val typography = BiyuyoTheme.typography
-    val trackShape = RoundedCornerShape(radii.input)
-    val thumbShape = RoundedCornerShape(radii.segment)
+    val trackShape = BiyuyoTheme.shapes.input
+    val thumbShape = BiyuyoTheme.shapes.segment
+    // Same split as ProgressBar: neutral-filled track on the solid tier,
+    // CLEAR glass track on glass (hue-tinting the neutral grey turns muddy
+    // over a refracted backdrop). The active thumb follows suit — an opaque
+    // block on solid, a tinted glass piece (the slider-thumb treatment) on
+    // glass.
+    val onGlass = style !== SolidSurfaceStyle
+    val trackTint = if (onGlass) null else colors.surfaceVariant
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(style.surfaceModifier(trackShape, SurfaceRole.Card, tint = colors.surfaceVariant))
+            .then(style.surfaceModifier(trackShape, SurfaceRole.Card, tint = trackTint))
             .padding(segmentedTogglePadding),
     ) {
         options.forEachIndexed { index, option ->
             val active = index == selectedIndex
-            val contentColor = if (active) Color.White else colors.onSurfaceVariant
+            // Same reason as the Filled button: the active thumb's fill can be
+            // light (dark themes), so a hardcoded white label would vanish.
+            val activeFill = tint ?: colors.primary
+            val contentColor = if (active) onColorFor(activeFill) else colors.onSurfaceVariant
 
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .let { if (active) it.background(tint ?: colors.primary, thumbShape) else it }
+                    .let {
+                        when {
+                            active && onGlass ->
+                                it.then(style.surfaceModifier(thumbShape, SurfaceRole.Selection, tint = activeFill))
+                            active -> it.background(activeFill, thumbShape)
+                            else -> it
+                        }
+                    }
                     .clickable { onSelect(index) }
                     .padding(vertical = segmentedTogglePadding),
                 contentAlignment = Alignment.Center,

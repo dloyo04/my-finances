@@ -1,13 +1,13 @@
 package com.myfinances.ui.badge
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.SemanticColors
+import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
@@ -29,6 +29,14 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 private val badgeLetterSpacing = 0.5.sp
 
 /**
+ * The badge label runs SMALLER than [com.myfinances.designsystem.typography.BiyuyoTypography.label]'s
+ * 13sp. A status pill annotates something else, never the thing being read —
+ * at label size it competed with the row title it was annotating. 11sp keeps
+ * it legible while restoring that hierarchy.
+ */
+private val badgeFontSize = 11.sp
+
+/**
  * A solid tinted status pill (e.g. "Activo", "Pausado", "Cancelado"). Unlike
  * [com.myfinances.ui.button.BiyuyoButton], the badge's text color is not a
  * fixed per-variant paint — it comes from the same [SemanticColors] pair as
@@ -39,12 +47,11 @@ private val badgeLetterSpacing = 0.5.sp
  * itself, not by this component: a badge is never rendered as a bare color
  * swatch, so no extra icon or shape differentiator is needed here.
  *
- * [style] defaults to [SolidSurfaceStyle], not the ambient
- * [com.myfinances.designsystem.LocalSurfaceStyle] — same reasoning as
- * [com.myfinances.ui.button.BiyuyoButton]: a status pill's tinted fill is a
- * deliberately opaque, high-contrast surface, not a decorative panel that
- * should follow the screen's glass/solid mode. `style` still makes it
- * switchable for the screens that do want a glass-tinted badge.
+ * [style] follows the ambient [com.myfinances.designsystem.LocalSurfaceStyle],
+ * so a badge picks up whichever tier the screen already established without
+ * every call site threading it through. The tinted fill stays high-contrast on
+ * either tier: it composites through [SurfaceRole.Card], whose wash is opaque
+ * enough that the [SemanticColors] pair keeps its measured contrast.
  *
  * A null [SemanticColors.bg] (e.g. `adjustment`, which the design never
  * renders as a filled chip) is passed straight through as `tint = null`, so
@@ -55,20 +62,23 @@ private val badgeLetterSpacing = 0.5.sp
 fun StatusBadge(
     text: String,
     colors: SemanticColors,
-    style: SurfaceStyle = SolidSurfaceStyle,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
     modifier: Modifier = Modifier,
 ) {
-    val radii = BiyuyoTheme.radii
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
-    val shape = RoundedCornerShape(radii.pill)
+    val shape = BiyuyoTheme.shapes.pill
 
     BasicText(
         text = text.uppercase(),
         modifier = modifier
             .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = colors.bg))
             .padding(horizontal = spacing.sm, vertical = spacing.xs),
-        style = typography.label.copy(color = colors.fg, letterSpacing = badgeLetterSpacing),
+        style = typography.label.copy(
+            color = colors.fg,
+            fontSize = badgeFontSize,
+            letterSpacing = badgeLetterSpacing,
+        ),
     )
 }
 

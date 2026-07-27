@@ -61,9 +61,10 @@ class ButtonsScreenshotTest {
 
     /**
      * Proves `style` actually switches the fill tier: the same `Filled`
-     * variant, once with the default [SolidSurfaceStyle] and once with the
-     * ambient (translucent by default) [BiyuyoTheme.surfaceStyle], stacked in
-     * one frame so a same-frame diff makes the fill difference visible.
+     * variant, once pinned to [SolidSurfaceStyle] and once on the ambient
+     * (translucent) [BiyuyoTheme.surfaceStyle] that the parameter now defaults
+     * to, stacked in one frame so a same-frame diff makes the fill difference
+     * visible.
      */
     @Test
     fun `filled button fill switches between the solid and ambient surface style`() {

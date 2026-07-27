@@ -4,12 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
@@ -34,38 +34,43 @@ private val progressBarHeight = 8.dp
  * not by letting the fill run past the track's own bounds.
  *
  * [trackTint] overrides the track's neutral fill (e.g. a pale semantic
- * background for an exceeded budget). `null` (the default) falls back to
- * [com.myfinances.designsystem.BiyuyoTheme.colors]' `surfaceVariant`, same
- * "neutral unless the caller opts in" contract as [com.myfinances.ui.chip.Chip]'s
- * unselected fill.
+ * background for an exceeded budget). `null` (the default) resolves per tier:
+ * [SolidSurfaceStyle] falls back to
+ * [com.myfinances.designsystem.BiyuyoTheme.colors]' `surfaceVariant`, while a
+ * glass tier leaves the track clear. Same "neutral unless the caller opts in"
+ * contract as [com.myfinances.ui.chip.Chip]'s unselected fill.
  *
  * The fill itself is drawn directly with [Modifier.background], not routed
  * through [style]: it is a flat semantic accent on top of the track, never a
  * decorative panel of its own, so it has no glass/solid tier to switch.
  *
- * [style] defaults to [SolidSurfaceStyle] for the same reason as
- * [com.myfinances.ui.chip.Chip] and [com.myfinances.ui.badge.StatusBadge]:
- * the track is a deliberately opaque surface by default, switchable for
- * screens that want a glass-tinted track.
+ * [style] follows the ambient [com.myfinances.designsystem.LocalSurfaceStyle],
+ * like [com.myfinances.ui.chip.Chip] and [com.myfinances.ui.badge.StatusBadge].
+ * The bar stays readable on glass because the metric is carried by the colored
+ * fill, not by the contrast between track and backdrop.
  */
 @Composable
 fun ProgressBar(
     progress: Float,
     tint: Color,
     trackTint: Color? = null,
-    style: SurfaceStyle = SolidSurfaceStyle,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
-    val radii = BiyuyoTheme.radii
-    val shape = RoundedCornerShape(radii.pill)
+    val shape = BiyuyoTheme.shapes.pill
     val clampedProgress = progress.coerceIn(0f, 1f)
+    // On the solid tier an untinted track falls back to the neutral
+    // surfaceVariant fill; on glass it stays a CLEAR pill — hue-tinting the
+    // neutral grey over a refracted backdrop reads as a muddy smear, and the
+    // colored fill bar alone carries the metric.
+    val trackFallback = if (style === SolidSurfaceStyle) colors.surfaceVariant else null
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(progressBarHeight)
-            .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = trackTint ?: colors.surfaceVariant)),
+            .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = trackTint ?: trackFallback)),
     ) {
         Box(
             modifier = Modifier
