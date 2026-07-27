@@ -2,15 +2,16 @@ package com.myfinances.ui.chip
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
+import com.myfinances.ui.color.onColorFor
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 // See the equivalent note in `com.myfinances.ui.button.BiyuyoButton`: this
@@ -27,21 +28,21 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * [tint] overrides the selected fill (e.g. a category chip that wants its
  * own category color instead of the app's primary). `null` (the default)
  * falls back to [com.myfinances.designsystem.BiyuyoTheme.colors]' `primary`.
- * The unselected fill is never overridable — it is always `surfaceVariant`,
- * matching the design's single neutral pill fill.
+ * The unselected fill is not overridable: on the solid tier it is always
+ * `surfaceVariant`, matching the design's single neutral pill fill, and on a
+ * glass tier it is left clear so the pill reads as plain glass. Only the
+ * selected chip ever carries a hue.
  *
- * The selected label color is pure [Color.White], not a theme token — same
- * rationale as [com.myfinances.ui.button.BiyuyoButton]'s `Filled` variant:
- * there is no `onPrimary` token, and the design source (the token sheet and
- * AddEntry's category chips) renders `#fff` on the saturated selected fill in
- * both themes.
+ * The selected label color comes from [onColorFor] rather than a fixed
+ * [Color.White]. There is no `onPrimary` token, and white is the right answer
+ * for the app's own saturated `primary` — but [tint] lets a caller pass a
+ * category color light enough to need a near-black label instead, so the
+ * decision is made from the fill's measured luminance, not assumed.
  *
- * [style] defaults to [SolidSurfaceStyle], not the ambient
- * [com.myfinances.designsystem.LocalSurfaceStyle] — same reasoning as
- * [com.myfinances.ui.badge.StatusBadge]: a chip's fill is a deliberately
- * opaque, high-contrast surface, not a decorative panel that should follow
- * the screen's glass/solid mode. `style` still makes it switchable for the
- * screens that do want a glass-tinted chip.
+ * [style] follows the ambient [com.myfinances.designsystem.LocalSurfaceStyle].
+ * A selected chip composites through [SurfaceRole.Selection], whose heavier
+ * wash keeps the brand fill saturated on glass instead of letting the backdrop
+ * bleed through it.
  */
 @Composable
 fun Chip(
@@ -49,21 +50,29 @@ fun Chip(
     selected: Boolean = false,
     onClick: () -> Unit,
     tint: Color? = null,
-    style: SurfaceStyle = SolidSurfaceStyle,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
-    val radii = BiyuyoTheme.radii
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
-    val shape = RoundedCornerShape(radii.pill)
-    val fillTint = if (selected) tint ?: colors.primary else colors.surfaceVariant
-    val contentColor = if (selected) Color.White else colors.onSurfaceVariant
+    val shape = BiyuyoTheme.shapes.pill
+    val onGlass = style !== SolidSurfaceStyle
+    val selectedTint = tint ?: colors.primary
+    // Unselected chips stay a plain glass/neutral pill; only the selected one
+    // takes a tint, through the heavier [SurfaceRole.Selection] wash.
+    val fillTint = when {
+        selected -> selectedTint
+        onGlass -> null
+        else -> colors.surfaceVariant
+    }
+    val role = if (selected) SurfaceRole.Selection else SurfaceRole.Card
+    val contentColor = if (selected) onColorFor(selectedTint) else colors.onSurfaceVariant
 
     BasicText(
         text = label,
         modifier = modifier
-            .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = fillTint))
+            .then(style.surfaceModifier(shape, role, tint = fillTint))
             .clickable(onClick = onClick)
             .padding(horizontal = spacing.sm, vertical = spacing.xs),
         style = typography.label.copy(color = contentColor),

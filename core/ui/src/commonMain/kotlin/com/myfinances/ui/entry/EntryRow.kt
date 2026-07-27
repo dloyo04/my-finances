@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -17,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
+import com.myfinances.ui.icon.BiyuyoIcon
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 // See the equivalent note in `com.myfinances.ui.button.BiyuyoButton`: this
@@ -25,15 +26,15 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 // this project's iOS klib targets.
 
 /**
- * The icon tile's size and corner radius. Both are calibration constants, not
- * design tokens — [com.myfinances.designsystem.dimension.BiyuyoRadii] has no
- * dedicated small-tile radius, and the token sheet does not pin an exact tile
- * size. Follow-up: promote to a real token once a second caller needs the
- * same tile treatment (see [com.myfinances.ui.entry.AccountCard]'s own,
- * slightly different, tile size/radius pair for the same open question).
+ * The icon tile's size. A calibration constant, not a design token — the token
+ * sheet does not pin an exact tile size, and
+ * [com.myfinances.ui.entry.AccountCard] deliberately uses a slightly smaller
+ * one. The tile's RADIUS is no longer local: this file and `AccountCard` each
+ * carried their own near-identical constant, which was exactly the second
+ * caller their old follow-up note was waiting for, so both now read
+ * [com.myfinances.designsystem.shape.BiyuyoShapes.iconTile].
  */
 private val iconTileSize = 34.dp
-private val iconTileRadius = 11.dp
 private val amountFontSize = 13.sp
 private val titleFontSize = 13.sp
 private val subtitleFontSize = 11.sp
@@ -45,12 +46,19 @@ private val subtitleFontSize = 11.sp
  * because a row is always read sitting ON a containing card (e.g. a
  * dashboard "recent activity" card), never as its own surface.
  *
- * [icon] is rendered by the caller rather than resolved here: icons are not
- * a `core/ui` concern (see [com.myfinances.ui.amount.AmountDisplay]'s own
- * "caller formats, component only lays out" split). There is deliberately no
- * separate `iconTint` parameter — the caller already colors [icon] inside
- * that slot, so a second tint input would be redundant state that could
- * drift from what the slot actually renders.
+ * [icon] is a slot the caller fills rather than a role this row resolves: WHICH
+ * glyph means "income" is a design token
+ * ([com.myfinances.designsystem.icon.BiyuyoSemanticIcons]), not a row decision
+ * — same "caller decides, component only lays out" split as
+ * [com.myfinances.ui.amount.AmountDisplay]. Paint it with
+ * [com.myfinances.ui.icon.BiyuyoIcon]. There is deliberately no separate
+ * `iconTint` parameter — the caller already colors [icon] inside that slot, so
+ * a second tint input would be redundant state that could drift from what the
+ * slot actually renders.
+ *
+ * Callers pass `contentDescription = null` for the icon here: [title] and the
+ * signed [amount] already announce the row to a screen reader, so describing
+ * the glyph too would read the same fact twice.
  *
  * [amount] is a fully-formatted string INCLUDING its sign and currency
  * symbol (e.g. "−Bs. 640", "+USD 450") — same "caller formats, component
@@ -95,7 +103,7 @@ fun EntryRow(
         Box(
             modifier = Modifier
                 .size(iconTileSize)
-                .background(iconContainerColor ?: colors.surfaceVariant, RoundedCornerShape(iconTileRadius)),
+                .background(iconContainerColor ?: colors.surfaceVariant, BiyuyoTheme.shapes.iconTile),
             contentAlignment = Alignment.Center,
         ) {
             icon()
@@ -117,7 +125,13 @@ fun EntryRow(
 private fun EntryRowExpenseLightPreview() {
     BiyuyoTheme(darkTheme = false) {
         EntryRow(
-            icon = { BasicText(text = "↑", style = BiyuyoTheme.typography.body) },
+            icon = {
+                BiyuyoIcon(
+                    icon = BiyuyoSemanticIcons.expense,
+                    contentDescription = null,
+                    tint = BiyuyoTheme.semanticColors.expense.fg,
+                )
+            },
             iconContainerColor = BiyuyoTheme.semanticColors.expense.bg,
             title = "Groceries",
             subtitle = "Cash · Today",
@@ -132,7 +146,13 @@ private fun EntryRowExpenseLightPreview() {
 private fun EntryRowExpenseDarkPreview() {
     BiyuyoTheme(darkTheme = true) {
         EntryRow(
-            icon = { BasicText(text = "↑", style = BiyuyoTheme.typography.body) },
+            icon = {
+                BiyuyoIcon(
+                    icon = BiyuyoSemanticIcons.expense,
+                    contentDescription = null,
+                    tint = BiyuyoTheme.semanticColors.expense.fg,
+                )
+            },
             iconContainerColor = BiyuyoTheme.semanticColors.expense.bg,
             title = "Groceries",
             subtitle = "Cash · Today",
@@ -147,7 +167,13 @@ private fun EntryRowExpenseDarkPreview() {
 private fun EntryRowIncomeLightPreview() {
     BiyuyoTheme(darkTheme = false) {
         EntryRow(
-            icon = { BasicText(text = "↓", style = BiyuyoTheme.typography.body) },
+            icon = {
+                BiyuyoIcon(
+                    icon = BiyuyoSemanticIcons.income,
+                    contentDescription = null,
+                    tint = BiyuyoTheme.semanticColors.income.fg,
+                )
+            },
             iconContainerColor = BiyuyoTheme.semanticColors.income.bg,
             title = "Salary",
             subtitle = "Bank · Yesterday",
@@ -162,7 +188,13 @@ private fun EntryRowIncomeLightPreview() {
 private fun EntryRowIncomeDarkPreview() {
     BiyuyoTheme(darkTheme = true) {
         EntryRow(
-            icon = { BasicText(text = "↓", style = BiyuyoTheme.typography.body) },
+            icon = {
+                BiyuyoIcon(
+                    icon = BiyuyoSemanticIcons.income,
+                    contentDescription = null,
+                    tint = BiyuyoTheme.semanticColors.income.fg,
+                )
+            },
             iconContainerColor = BiyuyoTheme.semanticColors.income.bg,
             title = "Salary",
             subtitle = "Bank · Yesterday",
