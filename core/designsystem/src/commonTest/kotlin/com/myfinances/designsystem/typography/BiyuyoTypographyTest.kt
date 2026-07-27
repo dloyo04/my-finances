@@ -1,5 +1,6 @@
 package com.myfinances.designsystem.typography
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -12,7 +13,7 @@ class BiyuyoTypographyTest {
 
     @Test
     fun `five named styles match the design's type scale exactly`() {
-        val typography = biyuyoTypography(hanken, mono)
+        val typography = biyuyoTypography(hanken, mono, contentColor = Color.Unspecified)
 
         assertEquals(
             listOf(
@@ -36,7 +37,7 @@ class BiyuyoTypographyTest {
 
     @Test
     fun `only the display style pins the CSS-conformant quoted tabular figures tag`() {
-        val typography = biyuyoTypography(hanken, mono)
+        val typography = biyuyoTypography(hanken, mono, contentColor = Color.Unspecified)
 
         assertEquals("\"tnum\"", typography.display.fontFeatureSettings)
         assertEquals(
@@ -54,9 +55,35 @@ class BiyuyoTypographyTest {
 
     @Test
     fun `font family parameters are threaded through rather than resolved internally`() {
-        val typography = biyuyoTypography(hanken = FontFamily.Serif, mono = FontFamily.Cursive)
+        val typography = biyuyoTypography(hanken = FontFamily.Serif, mono = FontFamily.Cursive, contentColor = Color.Unspecified)
 
         assertEquals(FontFamily.Cursive, typography.display.fontFamily)
         assertEquals(FontFamily.Serif, typography.headline.fontFamily)
+    }
+
+    @Test
+    fun `every style carries the content color so a raw style never renders black`() {
+        // THE TRAP THIS GUARDS: `BasicText` comes from compose.foundation, which
+        // has no `LocalContentColor`. A `TextStyle` whose color is
+        // `Color.Unspecified` therefore resolves to literal BLACK — which looks
+        // correct by accident in light and is invisible on a dark surface. Every
+        // style must arrive pre-colored so that handing a raw
+        // `typography.display` straight to `BasicText` is still theme-correct.
+        val expected = Color(0xFF123456)
+        val typography = biyuyoTypography(
+            hanken = FontFamily.SansSerif,
+            mono = FontFamily.Monospace,
+            contentColor = expected,
+        )
+
+        for ((name, style) in listOf(
+            "display" to typography.display,
+            "headline" to typography.headline,
+            "title" to typography.title,
+            "body" to typography.body,
+            "label" to typography.label,
+        )) {
+            assertEquals(expected, style.color, "$name must carry the theme's content color")
+        }
     }
 }

@@ -37,3 +37,19 @@ Thumbs.db
 
 # AI Tools
 .atl/
+
+# AI Assistant Directories
+.cursor/skills/
+.kiro/skills/
+.opencode/skills/
+.agent/skills/
+.gemini/skills/
+GEMINI.md
+.github/copilot-instructions.md
+.claude/skills/
+CLAUDE.md
+.codex/skills/
+
+# CodeGraph index — per-checkout, must never be shared: its root and the
+# checked-out bytes differ between worktrees.
+.codegraph/

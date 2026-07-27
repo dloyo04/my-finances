@@ -39,8 +39,9 @@ class GlassColorsTest {
         assertEquals(0.55f, darkBiyuyoGlassColors.glassModal.alpha, absoluteTolerance = ALPHA_TOLERANCE)
         assertEquals(0.14f, darkBiyuyoGlassColors.glassModalBorder.alpha, absoluteTolerance = ALPHA_TOLERANCE)
 
-        // glass, glassBorder and glassModalBorder are white; glassModal is
-        // the one dark-theme exception, rgba(22,33,29,.55).
+        // glass, glassBorder and glassModalBorder are white; glassModal is the
+        // one dark-theme exception, rgba(20,17,18,.55) — the Bosque dark
+        // `surface`, restated as a literal so the modal keeps its own intent.
         listOf(darkBiyuyoGlassColors.glass, darkBiyuyoGlassColors.glassBorder, darkBiyuyoGlassColors.glassModalBorder)
             .forEach { color ->
                 assertEquals(1f, color.red, absoluteTolerance = ALPHA_TOLERANCE)
@@ -48,9 +49,9 @@ class GlassColorsTest {
                 assertEquals(1f, color.blue, absoluteTolerance = ALPHA_TOLERANCE)
             }
 
-        assertEquals(22f / 255f, darkBiyuyoGlassColors.glassModal.red, absoluteTolerance = ALPHA_TOLERANCE)
-        assertEquals(33f / 255f, darkBiyuyoGlassColors.glassModal.green, absoluteTolerance = ALPHA_TOLERANCE)
-        assertEquals(29f / 255f, darkBiyuyoGlassColors.glassModal.blue, absoluteTolerance = ALPHA_TOLERANCE)
+        assertEquals(20f / 255f, darkBiyuyoGlassColors.glassModal.red, absoluteTolerance = ALPHA_TOLERANCE)
+        assertEquals(17f / 255f, darkBiyuyoGlassColors.glassModal.green, absoluteTolerance = ALPHA_TOLERANCE)
+        assertEquals(18f / 255f, darkBiyuyoGlassColors.glassModal.blue, absoluteTolerance = ALPHA_TOLERANCE)
     }
 
     @Test

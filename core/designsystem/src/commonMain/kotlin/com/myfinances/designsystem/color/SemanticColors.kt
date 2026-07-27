@@ -26,17 +26,25 @@ data class BiyuyoSemanticColors(
 )
 
 val lightBiyuyoSemanticColors = BiyuyoSemanticColors(
-    income = SemanticColors(fg = Color(0xFF1F6F54), bg = Color(0xFFDCEEE4)),
-    expense = SemanticColors(fg = Color(0xFFE0654F), bg = Color(0xFFFBE6E0)),
-    transfer = SemanticColors(fg = Color(0xFF6E96C4), bg = Color(0xFFE6EDF5)),
-    adjustment = SemanticColors(fg = Color(0xFFC79118), bg = Color(0xFFF7EFD9)),
-    destructive = SemanticColors(fg = Color(0xFFB3241A), bg = null),
+    // Income is a YELLOWER, far more saturated green than `primary`'s pine
+    // (H142 S72 vs H167 S24 — 24 degrees of hue and 52 points of saturation
+    // apart). That gap is what stops a primary button reading as an income
+    // indicator; the previous palette used the SAME green for both.
+    income = SemanticColors(fg = Color(0xFF147C3B), bg = Color(0xFFDFF3E7)),
+    // Coral, not a hard red: an alarm color on every expense is exhausting in
+    // an app opened daily. Deepened only as far as AA demanded.
+    expense = SemanticColors(fg = Color(0xFFBA412C), bg = Color(0xFFFCE7E1)),
+    // Periwinkle — the palette's second brand color, so it earns a real role
+    // instead of living only in the backdrop.
+    transfer = SemanticColors(fg = Color(0xFF4A4C80), bg = Color(0xFFE4E5F5)),
+    adjustment = SemanticColors(fg = Color(0xFF9C5F07), bg = Color(0xFFFAEFD6)),
+    destructive = SemanticColors(fg = Color(0xFFB91C1C), bg = null),
 )
 
 val darkBiyuyoSemanticColors = BiyuyoSemanticColors(
-    income = SemanticColors(fg = Color(0xFF5FB88A), bg = Color(0xFF173A2D)),
-    expense = SemanticColors(fg = Color(0xFFF0987F), bg = Color(0xFF3A211C)),
-    transfer = SemanticColors(fg = Color(0xFFB7D0E8), bg = Color(0xFF1F2C38)),
-    adjustment = SemanticColors(fg = Color(0xFFE6B44E), bg = Color(0xFF332711)),
-    destructive = SemanticColors(fg = Color(0xFFFF6B5A), bg = null),
+    income = SemanticColors(fg = Color(0xFF4ADE80), bg = Color(0xFF123322)),
+    expense = SemanticColors(fg = Color(0xFFFCA98F), bg = Color(0xFF3B1F18)),
+    transfer = SemanticColors(fg = Color(0xFFB5B9F0), bg = Color(0xFF21223D)),
+    adjustment = SemanticColors(fg = Color(0xFFFBBF24), bg = Color(0xFF33260B)),
+    destructive = SemanticColors(fg = Color(0xFFF87171), bg = null),
 )

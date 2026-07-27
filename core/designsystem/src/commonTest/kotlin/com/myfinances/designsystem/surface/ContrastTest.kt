@@ -51,7 +51,7 @@ private fun contrastRatio(a: Color, b: Color): Double {
 }
 
 /** The primary mesh stop (green) is the composite's peak-alpha layer in both themes. */
-private val meshPeakStop = biyuyoMeshStops[0].color
+private val meshPeakStop = biyuyoMeshStops(darkTheme = false)[0].color
 
 class ContrastTest {
     // --- Tier 1: essential ink on the Card glass-over-mesh composite ---

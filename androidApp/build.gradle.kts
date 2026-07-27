@@ -2,6 +2,66 @@ plugins {
     // AGP 9 provides built-in Kotlin support; org.jetbrains.kotlin.android is gone.
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    // Consuming the Compose Multiplatform core/* modules needs the JetBrains
+    // Compose DSL (the `compose.*` accessors) and version alignment — the same
+    // plugin pair every core/* UI module already uses. This replaces the
+    // androidx compose-bom + Material3 the PR-0 placeholder shipped on.
+    alias(libs.plugins.compose.multiplatform)
+}
+
+/**
+ * Packages `:core:designsystem`'s Compose resources (the vendored Hanken
+ * Grotesk and JetBrains Mono weights) into this app's assets.
+ *
+ * WHY THIS EXISTS: `:core:designsystem` is built with
+ * `com.android.kotlin.multiplatform.library` (AGP 9.3.0), and the Compose
+ * resources plugin (1.11.1) does not register an Android assets-packaging task
+ * for that plugin variant. Verified by task list — the module gets
+ * `assembleIosArm64MainResources` and `assembleIosSimulatorArm64MainResources`
+ * but there is NO `assembleAndroidMainResources`, only the
+ * `androidMainResourceCollectors` code generator.
+ *
+ * The consequence was silent and total: `Res.font.*` accessors ARE generated for
+ * Android, so `biyuyoFontFamilies()` compiled and ran without error, but the
+ * font bytes never reached the APK (confirmed: zero `.ttf` entries, the only
+ * asset present coming from OkHttp). `Font(FontResource)` resolves
+ * asynchronously and keeps the platform fallback when a resource is missing —
+ * no crash, no logcat entry — so the entire vendored typography silently
+ * rendered as the default system sans on the one platform the app ships on.
+ *
+ * Copying rather than committing the files a second time keeps
+ * `:core:designsystem` the single source of truth. The destination path is not
+ * arbitrary: it is exactly where the Compose resource reader looks, i.e.
+ * `assets/composeResources/<packageOfResClass>/`.
+ *
+ * Declared BEFORE `android { }` on purpose — the source-set wiring below reads
+ * this provider, and a `tasks.register` further down the script is not yet
+ * visible at that point.
+ *
+ * Remove this once the Compose plugin packages Android assets for AGP's KMP
+ * library plugin on its own; the `assets.srcDir` line below is the only other
+ * piece involved.
+ */
+val designSystemAssetsDir = layout.buildDirectory.dir("generated/designSystemComposeResources")
+
+val packageDesignSystemComposeResources = tasks.register<Copy>("packageDesignSystemComposeResources") {
+    from(project(":core:designsystem").layout.projectDirectory.dir("src/commonMain/composeResources"))
+    into(
+        designSystemAssetsDir.map {
+            it.dir("composeResources/com.myfinances.designsystem.generated.resources")
+        },
+    )
+}
+
+// The asset root is registered below as a PLAIN PATH, because AGP rejects a
+// Provider in the SourceSet API ("You cannot add Provider instances..."), and
+// its suggested Variant-API replacement needs a task exposing a
+// `DirectoryProperty` — a custom task type, for one file copy. A static path
+// carries no task dependency, so the copy is wired straight onto the asset
+// merge instead. Matching by name rather than by type keeps this free of an
+// AGP-internal import, and covers every variant.
+tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.configureEach {
+    dependsOn(packageDesignSystemComposeResources)
 }
 
 android {
@@ -36,21 +96,28 @@ android {
     buildFeatures {
         compose = true
     }
+
+    sourceSets.getByName("main").assets.directories.add(
+        designSystemAssetsDir.get().asFile.absolutePath,
+    )
 }
+
 
 dependencies {
     implementation(project(":shared"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":core:ui"))
+    implementation(project(":core:ui-glass"))
+
+    implementation(compose.runtime)
+    implementation(compose.foundation)
+    implementation(compose.ui)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.compose.material3)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.koin.android)
-
-    debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
