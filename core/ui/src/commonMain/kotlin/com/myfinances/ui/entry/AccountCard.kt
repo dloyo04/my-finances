@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,13 +28,13 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 // this project's iOS klib targets.
 
 /**
- * The icon tile's size and corner radius. Calibration constants, not design
- * tokens — same open question as [com.myfinances.ui.entry.EntryRow]'s own
- * tile, at a deliberately different size/radius pair to match the design's
- * account-card tile.
+ * The icon tile's size. A calibration constant, not a design token — same open
+ * question as [com.myfinances.ui.entry.EntryRow]'s own tile, at a deliberately
+ * different size to match the design's account-card tile. Its corner radius is
+ * no longer a local constant: both tiles now share
+ * [com.myfinances.designsystem.shape.BiyuyoShapes.iconTile].
  */
 private val iconTileSize = 32.dp
-private val iconTileRadius = 10.dp
 private val balanceFontSize = 15.sp
 private val labelFontSize = 11.sp
 
@@ -45,18 +44,13 @@ private val labelFontSize = 11.sp
  * with its currency symbol — same "caller formats" split as
  * [com.myfinances.ui.amount.AmountDisplay] and [com.myfinances.ui.entry.EntryRow]).
  *
- * Unlike every other surface-bearing component in this package
- * ([com.myfinances.ui.button.BiyuyoButton], [com.myfinances.ui.badge.StatusBadge],
- * [com.myfinances.ui.chip.Chip]), which all default to the deliberately
- * opaque [SolidSurfaceStyle], [style] here defaults to the ambient
- * [LocalSurfaceStyle] instead. That asymmetry is the point: those components
- * are calls to action or high-contrast status indicators, so they must read
- * as opaque regardless of the screen's ambient tier — but an account card is
- * a passive summary panel, and the design renders it floating as glass over
- * the mesh-gradient background. It should follow whatever tier the
- * surrounding screen picked (`BiyuyoTheme(surfaceStyle = ...)`), not force
- * its own opaque exception. A caller that explicitly wants a solid card
- * passes `style = SolidSurfaceStyle`.
+ * [style] follows the ambient [LocalSurfaceStyle], as every surface-bearing
+ * component in this package now does: a screen sets its tier once through
+ * `BiyuyoTheme(surfaceStyle = ...)` and the kit follows, instead of each call
+ * site threading the same value through. An account card is the clearest case
+ * for it — a passive summary panel that the design renders floating as glass
+ * over the mesh-gradient background. A caller that explicitly wants a solid
+ * card passes `style = SolidSurfaceStyle`.
  */
 @Composable
 fun AccountCard(
@@ -68,10 +62,9 @@ fun AccountCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
-    val radii = BiyuyoTheme.radii
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
-    val shape = RoundedCornerShape(radii.accountCard)
+    val shape = BiyuyoTheme.shapes.accountCard
     val labelStyle = typography.body.copy(fontSize = labelFontSize, color = colors.onSurface3)
     val balanceStyle = typography.display.copy(
         fontSize = balanceFontSize,
@@ -93,7 +86,7 @@ fun AccountCard(
         Box(
             modifier = Modifier
                 .size(iconTileSize)
-                .background(colors.surfaceVariant, RoundedCornerShape(iconTileRadius)),
+                .background(colors.surfaceVariant, BiyuyoTheme.shapes.iconTile),
             contentAlignment = Alignment.Center,
         ) {
             icon()
@@ -133,9 +126,9 @@ private fun AccountCardGlassDarkPreview() {
 }
 
 /**
- * Proves `style` actually switches the fill tier, mirroring
- * `ChipGlassStyledPreview` in [com.myfinances.ui.chip.Chip] — except in
- * reverse, since [AccountCard]'s own default is already the ambient tier.
+ * Proves `style` still overrides the ambient tier, in reverse of
+ * `ChipGlassStyledPreview` in [com.myfinances.ui.chip.Chip]: that one opts a
+ * component INTO glass, this one opts a card back OUT to solid.
  */
 @Preview
 @Composable
