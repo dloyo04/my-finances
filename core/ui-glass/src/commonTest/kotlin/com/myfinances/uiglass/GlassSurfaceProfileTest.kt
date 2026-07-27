@@ -5,7 +5,6 @@ import com.myfinances.designsystem.color.BiyuyoGlassColors
 import com.myfinances.designsystem.surface.SurfaceRole
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -23,30 +22,38 @@ class GlassSurfaceProfileTest {
     )
 
     @Test
-    fun `card profile uses the glass border and carries a highlight`() {
+    fun `card profile uses the glass fill and border`() {
         val profile = glassSurfaceProfile(SurfaceRole.Card, glass)
 
         assertEquals(glass.glass, profile.fill)
         assertEquals(glass.glassBorder, profile.borderColor)
-        assertTrue(profile.hasHighlight)
     }
 
     @Test
-    fun `dock profile repeats the card border but omits the highlight`() {
+    fun `dock profile repeats the card fill and border`() {
         val profile = glassSurfaceProfile(SurfaceRole.Dock, glass)
 
         assertEquals(glass.glass, profile.fill)
         assertEquals(glass.glassBorder, profile.borderColor)
-        assertFalse(profile.hasHighlight)
     }
 
     @Test
-    fun `modal profile uses its own modal fill and border and carries no highlight`() {
+    fun `modal profile uses its own modal fill and border`() {
         val profile = glassSurfaceProfile(SurfaceRole.Modal, glass)
 
         assertEquals(glass.glassModal, profile.fill)
         assertEquals(glass.glassModalBorder, profile.borderColor)
-        assertFalse(profile.hasHighlight)
+    }
+
+    @Test
+    fun `selection reuses the card fill and border rather than a fill of its own`() {
+        // Selection differs from Card by how hard its TINT washes
+        // (`glassTintAlpha`), not by the glass underneath it. A separate fill
+        // here would double-count the emphasis and read as a second material.
+        val selection = glassSurfaceProfile(SurfaceRole.Selection, glass)
+        val card = glassSurfaceProfile(SurfaceRole.Card, glass)
+
+        assertEquals(card, selection)
     }
 
     @Test
@@ -55,6 +62,53 @@ class GlassSurfaceProfileTest {
             val profile = glassSurfaceProfile(role, glass)
             assertTrue(profile.fill.alpha > 0f)
             assertTrue(profile.borderColor.alpha > 0f)
+        }
+    }
+
+    @Test
+    fun `selection washes harder than a passive container in both themes`() {
+        for (isDark in listOf(false, true)) {
+            val selection = glassTintAlpha(SurfaceRole.Selection, isDark)
+            for (role in listOf(SurfaceRole.Card, SurfaceRole.Dock, SurfaceRole.Modal)) {
+                assertTrue(
+                    selection > glassTintAlpha(role, isDark),
+                    "Selection must out-wash $role (isDark=$isDark) so a selected pill beats its siblings",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `no role lets the backdrop dominate its tint`() {
+        // There is deliberately NO assertion that one theme washes harder than
+        // the other. An earlier version of this test claimed dark always
+        // out-washes light, which is false: the alpha has to track the
+        // luminance gap between the glass base and the tint, and that gap is
+        // ~6x larger in light (0.823) than in dark (0.142) — so light needs the
+        // HIGHER alpha. The direction is data-dependent, not an invariant.
+        //
+        // What IS invariant is the floor: below roughly three quarters the
+        // backdrop contributes more than the brand color does, and the surface
+        // stops reading as the color the caller asked for.
+        for (isDark in listOf(false, true)) {
+            for (role in SurfaceRole.entries) {
+                assertTrue(
+                    glassTintAlpha(role, isDark) >= 0.75f,
+                    "$role (isDark=$isDark) washes too weakly to carry a brand fill",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `no role ever washes fully opaque`() {
+        // A tint at alpha 1 is paint, not glass — it would erase the refraction
+        // the whole tier exists to render.
+        for (isDark in listOf(false, true)) {
+            for (role in SurfaceRole.entries) {
+                val alpha = glassTintAlpha(role, isDark)
+                assertTrue(alpha > 0f && alpha < 1f, "$role (isDark=$isDark) produced $alpha")
+            }
         }
     }
 }

@@ -28,9 +28,17 @@ private const val blurRadiusPx = 20f
 private const val saturationBoost = 1.7f
 
 /**
- * A non-null [Color] tint's composite alpha over the resolved glass fill,
- * matching [GlassSurfaceStyle]'s own `tintOverlayAlpha` exactly (same visual
- * budget across every glass tier).
+ * A non-null [Color] tint's composite alpha over the resolved glass fill.
+ *
+ * This NO LONGER matches the full tier, and the divergence is deliberate. The
+ * full tier composites its tint over a live refracted backdrop, so its wash has
+ * to fight whatever is behind the glass — it ended up theme-aware and much
+ * higher (0.90–0.95, see `glassTintAlpha`). This tier composites over an already
+ * resolved OPAQUE fill, so there is no backdrop leaking through and no
+ * asymmetry to correct: a light 0.35 reads as a tint rather than as paint.
+ *
+ * Matching the two numbers would make the basic tier look heavier than the tier
+ * it degrades from, which is backwards.
  */
 private const val tintOverlayAlpha = 0.35f
 
