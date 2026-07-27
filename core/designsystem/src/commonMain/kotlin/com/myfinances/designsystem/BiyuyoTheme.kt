@@ -1,6 +1,5 @@
 package com.myfinances.designsystem
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ProvidableCompositionLocal
@@ -23,6 +22,8 @@ import com.myfinances.designsystem.dimension.BiyuyoRadii
 import com.myfinances.designsystem.dimension.BiyuyoSpacing
 import com.myfinances.designsystem.dimension.biyuyoRadii
 import com.myfinances.designsystem.dimension.biyuyoSpacing
+import com.myfinances.designsystem.shape.BiyuyoShapes
+import com.myfinances.designsystem.shape.biyuyoShapes
 import com.myfinances.designsystem.surface.SurfaceStyle
 import com.myfinances.designsystem.surface.TranslucentSurfaceStyle
 import com.myfinances.designsystem.typography.BiyuyoTypography
@@ -42,6 +43,13 @@ val LocalBiyuyoCategoryPalette = staticCompositionLocalOf<List<Color>> { error(R
 val LocalBiyuyoGlassColors = staticCompositionLocalOf<BiyuyoGlassColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoSpacing = staticCompositionLocalOf<BiyuyoSpacing> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoRadii = staticCompositionLocalOf<BiyuyoRadii> { error(REQUIRES_THEME_MESSAGE) }
+
+/**
+ * Theme-invariant like spacing and radii — a corner's curve does not change
+ * with the color scheme. Derived from [com.myfinances.designsystem.dimension.biyuyoRadii],
+ * so the radius numbers keep a single home.
+ */
+val LocalBiyuyoShapes = staticCompositionLocalOf<BiyuyoShapes> { error(REQUIRES_THEME_MESSAGE) }
 
 /**
  * The default-value factory for [LocalSurfaceStyle], named (rather than an
@@ -89,8 +97,7 @@ val LocalBiyuyoTypography = compositionLocalOf<BiyuyoTypography> { error(REQUIRE
  * literal light/dark pairs (colors, semantic colors, category palette, glass
  * colors) plus the two theme-invariant scales (spacing, radii) and the one
  * dynamic local (typography). No `compose.material3` import anywhere in this
- * module — `isSystemInDarkTheme()` lives in `compose.foundation`, already a
- * dependency.
+ * module.
  *
  * Deliberately no `remember` around [biyuyoTypography]'s five `TextStyle`
  * allocations: consistency with [com.myfinances.designsystem.typography.biyuyoFontFamilies]'s
@@ -105,7 +112,12 @@ val LocalBiyuyoTypography = compositionLocalOf<BiyuyoTypography> { error(REQUIRE
  */
 @Composable
 fun BiyuyoTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    // Light is the product default, NOT the system setting. Biyuyo's identity
+    // is the pine-on-warm-white palette; dark is a supported alternative, not a
+    // peer. Following `isSystemInDarkTheme()` would hand roughly half of users
+    // a theme the brand was not designed around, on first launch, silently.
+    // A user-facing preference is the shell slice's job.
+    darkTheme: Boolean = false,
     surfaceStyle: SurfaceStyle = TranslucentSurfaceStyle,
     content: @Composable () -> Unit,
 ) {
@@ -115,7 +127,16 @@ fun BiyuyoTheme(
     val glassColors = if (darkTheme) darkBiyuyoGlassColors else lightBiyuyoGlassColors
 
     val fontFamilies = biyuyoFontFamilies()
-    val typography = biyuyoTypography(fontFamilies.hanken, fontFamilies.mono)
+    // `colors.onSurface` is passed in so every style arrives pre-colored.
+    // `BasicText` (compose.foundation) has no `LocalContentColor`, so a style
+    // left at `Color.Unspecified` renders literal BLACK — right by accident in
+    // light, invisible in dark. Pre-coloring makes a raw `typography.display`
+    // theme-correct by default instead of only when the caller remembers.
+    val typography = biyuyoTypography(
+        hanken = fontFamilies.hanken,
+        mono = fontFamilies.mono,
+        contentColor = colors.onSurface,
+    )
 
     CompositionLocalProvider(
         LocalBiyuyoColors provides colors,
@@ -124,6 +145,7 @@ fun BiyuyoTheme(
         LocalBiyuyoGlassColors provides glassColors,
         LocalBiyuyoSpacing provides biyuyoSpacing,
         LocalBiyuyoRadii provides biyuyoRadii,
+        LocalBiyuyoShapes provides biyuyoShapes(),
         LocalSurfaceStyle provides surfaceStyle,
         LocalBiyuyoTypography provides typography,
         content = content,
@@ -150,6 +172,9 @@ object BiyuyoTheme {
 
     val spacing: BiyuyoSpacing
         @Composable @ReadOnlyComposable get() = LocalBiyuyoSpacing.current
+
+    val shapes: BiyuyoShapes
+        @Composable @ReadOnlyComposable get() = LocalBiyuyoShapes.current
 
     val radii: BiyuyoRadii
         @Composable @ReadOnlyComposable get() = LocalBiyuyoRadii.current

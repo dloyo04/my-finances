@@ -7,17 +7,19 @@ import com.myfinances.designsystem.color.BiyuyoColors
 import com.myfinances.designsystem.color.BiyuyoGlassColors
 
 /**
- * Card's inset top-edge highlight color, `rgba(255,255,255,.5)`. Card is the
- * only role that carries one — Dock repeats Card's background/border but
- * omits it, and Modal carries neither a highlight nor a shadow.
- */
-private val cardHighlight = Color.White.copy(alpha = 0.5f)
-
-/**
- * The surface shadow's color, `rgba(11,31,59,.22)`. Theme-invariant, like
- * the mesh stops: it is numerically equal to the light theme's `onSurface`
- * but kept as its own literal, because the shadow does not change between
- * themes while a token reference to `onSurface` would.
+ * The surface shadow's color, `rgba(11,31,59,.22)`.
+ *
+ * KNOWN LIMITATION, not an oversight: this measures a colour distance of 79.9
+ * against the light background but only 12.0 against the dark one, so the
+ * `dock > card > 0` elevation ladder that [neutralShadowElevation] encodes is
+ * ~6.7x weaker in dark. Darkening the shadow does not rescue it — pure black
+ * at alpha 0.5 over a near-black background still lands under a distance of 8,
+ * i.e. below the perceptible floor. A drop shadow cannot separate a surface
+ * from a background that is already almost black; dark themes have to signal
+ * elevation with SURFACE LIGHTNESS instead (the `surface` -> `surfaceVariant`
+ * -> `surface3` ladder already exists in [BiyuyoColors] for exactly this).
+ * Left as-is deliberately: switching elevation models is a design decision,
+ * not a constant to retune.
  */
 private val shadowColor = Color(red = 11, green = 31, blue = 59).copy(alpha = 0.22f)
 
@@ -68,7 +70,7 @@ internal fun translucentProfile(role: SurfaceRole, glass: BiyuyoGlassColors): Su
             background = glass.glass,
             borderColor = glass.glassBorder,
             borderWidth = surfaceBorderWidth,
-            highlight = cardHighlight,
+            highlight = glass.glassHighlight,
             shadowElevation = cardShadowElevation,
             shadowColor = shadowColor,
         )
@@ -90,6 +92,18 @@ internal fun translucentProfile(role: SurfaceRole, glass: BiyuyoGlassColors): Su
             shadowElevation = 0.dp,
             shadowColor = Color.Transparent,
         )
+
+        // A selected control sits flush inside its track, so it takes Card's
+        // fill without Card's shadow: the tint, not elevation, is what marks
+        // it as chosen.
+        SurfaceRole.Selection -> SurfaceProfile(
+            background = glass.glass,
+            borderColor = glass.glassBorder,
+            borderWidth = surfaceBorderWidth,
+            highlight = null,
+            shadowElevation = 0.dp,
+            shadowColor = Color.Transparent,
+        )
     }
 
 /**
@@ -104,6 +118,7 @@ private fun neutralBackground(role: SurfaceRole, colors: BiyuyoColors): Color =
         SurfaceRole.Card -> colors.surface
         SurfaceRole.Dock -> colors.surfaceVariant
         SurfaceRole.Modal -> colors.surface
+        SurfaceRole.Selection -> colors.surfaceVariant
     }
 
 /**
@@ -116,6 +131,7 @@ private fun neutralShadowElevation(role: SurfaceRole): Dp =
         SurfaceRole.Card -> cardShadowElevation
         SurfaceRole.Dock -> dockShadowElevation
         SurfaceRole.Modal -> 0.dp
+        SurfaceRole.Selection -> 0.dp
     }
 
 /**

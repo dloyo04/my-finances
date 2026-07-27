@@ -34,6 +34,15 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.foundation)
             implementation(compose.components.resources)
+            // `api`, not `implementation`: the semantic icon tokens expose
+            // `ImageVector`s from this artifact in their public signatures, and
+            // callers naming their own icons (a category picker, a nav bar) need
+            // the same types. Same reasoning as re-exporting a token type.
+            api(libs.phosphor.icon)
+            // `implementation`, not `api`: `BiyuyoShapes` types every member as
+            // Compose's own `Shape`, so no consumer ever names a
+            // `com.kyant.shapes` type and none needs it on their classpath.
+            implementation(libs.kyant.shapes)
         }
 
         commonTest.dependencies {

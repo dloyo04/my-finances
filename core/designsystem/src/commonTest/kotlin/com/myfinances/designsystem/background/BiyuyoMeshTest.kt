@@ -1,10 +1,10 @@
 package com.myfinances.designsystem.background
 
 import androidx.compose.ui.graphics.Color
-import com.myfinances.designsystem.color.backdropBlue
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class BiyuyoMeshTest {
 
@@ -35,41 +35,50 @@ class BiyuyoMeshTest {
 
     @Test
     fun `mesh stops match the verified radial-gradient table exactly`() {
-        assertEquals(3, biyuyoMeshStops.size)
+        val stops = biyuyoMeshStops(darkTheme = false)
+        assertEquals(3, stops.size)
 
-        val green = biyuyoMeshStops[0]
+        val green = stops[0]
         assertEquals(0.12f, green.centerX, absoluteTolerance = 0.001f)
         assertEquals(0.06f, green.centerY, absoluteTolerance = 0.001f)
         assertEquals(0.42f, green.radiusFraction, absoluteTolerance = 0.001f)
         assertEquals(0.24f, green.color.alpha, absoluteTolerance = 0.004f)
         assertEquals(meshGreen.red, green.color.red, absoluteTolerance = 0.004f)
 
-        val blue = biyuyoMeshStops[1]
-        assertEquals(0.92f, blue.centerX, absoluteTolerance = 0.001f)
-        assertEquals(0.10f, blue.centerY, absoluteTolerance = 0.001f)
-        assertEquals(0.42f, blue.radiusFraction, absoluteTolerance = 0.001f)
-        assertEquals(0.20f, blue.color.alpha, absoluteTolerance = 0.004f)
+        val periwinkle = stops[1]
+        assertEquals(0.92f, periwinkle.centerX, absoluteTolerance = 0.001f)
+        assertEquals(0.10f, periwinkle.centerY, absoluteTolerance = 0.001f)
+        assertEquals(0.42f, periwinkle.radiusFraction, absoluteTolerance = 0.001f)
+        assertEquals(0.20f, periwinkle.color.alpha, absoluteTolerance = 0.004f)
 
-        val coral = biyuyoMeshStops[2]
-        assertEquals(0.55f, coral.centerX, absoluteTolerance = 0.001f)
-        assertEquals(0.88f, coral.centerY, absoluteTolerance = 0.001f)
-        assertEquals(0.48f, coral.radiusFraction, absoluteTolerance = 0.001f)
-        assertEquals(0.12f, coral.color.alpha, absoluteTolerance = 0.004f)
-        assertEquals(meshCoral.red, coral.color.red, absoluteTolerance = 0.004f)
+        val depth = stops[2]
+        assertEquals(0.55f, depth.centerX, absoluteTolerance = 0.001f)
+        assertEquals(0.88f, depth.centerY, absoluteTolerance = 0.001f)
+        assertEquals(0.48f, depth.radiusFraction, absoluteTolerance = 0.001f)
+        assertEquals(0.12f, depth.color.alpha, absoluteTolerance = 0.004f)
+        assertEquals(meshDepth.red, depth.color.red, absoluteTolerance = 0.004f)
     }
 
     @Test
-    fun `the blue stop reuses backdropBlue rather than a new constant`() {
-        val blue = biyuyoMeshStops[1]
+    fun `every dark stop is lighter than its light counterpart`() {
+        // The stops composite at fixed low alphas, so a stop only registers if
+        // it contrasts with the background under it. The previous single trio
+        // put a near-black third stop on a near-black canvas — measured colour
+        // distance 2.9, i.e. the screen painted three blobs and drew two.
+        // Guarding the DIRECTION keeps a future retune from collapsing it again.
+        val light = biyuyoMeshStops(darkTheme = false)
+        val dark = biyuyoMeshStops(darkTheme = true)
 
-        assertEquals(backdropBlue.red, blue.color.red, absoluteTolerance = 0.004f)
-        assertEquals(backdropBlue.green, blue.color.green, absoluteTolerance = 0.004f)
-        assertEquals(backdropBlue.blue, blue.color.blue, absoluteTolerance = 0.004f)
+        for (index in light.indices) {
+            val lightLuma = light[index].color.let { it.red + it.green + it.blue }
+            val darkLuma = dark[index].color.let { it.red + it.green + it.blue }
+            assertTrue(darkLuma > lightLuma, "dark stop $index must out-lighten the light one")
+        }
     }
 
     @Test
     fun `the end color of every stop shares its RGB and drops to zero alpha and is never Color Transparent`() {
-        biyuyoMeshStops.forEach { stop ->
+        (biyuyoMeshStops(darkTheme = false) + biyuyoMeshStops(darkTheme = true)).forEach { stop ->
             val end = stop.endColor
 
             assertEquals(stop.color.red, end.red, absoluteTolerance = 0.004f)

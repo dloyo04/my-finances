@@ -7,12 +7,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 
 /**
- * The three surface roles a [SurfaceStyle] implementation styles distinctly.
+ * The surface roles a [SurfaceStyle] implementation styles distinctly.
  * `Card` is the default: most call sites never pass this parameter. Role
  * governs the color/shadow/highlight profile; the shape (and therefore the
  * corner radius) is a separate, caller-supplied axis — see [SurfaceStyle].
+ *
+ * [Selection] is the chosen state of an interactive control — a selected chip,
+ * a segmented toggle's active segment. It carries a HEAVIER tint than [Card]:
+ * a passive container (a status badge) only labels something, while a selected
+ * control has to win against its unselected siblings at a glance. On glass
+ * tiers that difference is what keeps "selected" readable without falling back
+ * to a flat opaque fill.
  */
-enum class SurfaceRole { Card, Dock, Modal }
+enum class SurfaceRole { Card, Dock, Modal, Selection }
 
 /**
  * A pluggable surface-drawing strategy. Components ask for a [Modifier] and

@@ -1,5 +1,6 @@
 package com.myfinances.designsystem.typography
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -40,30 +41,39 @@ private const val TABULAR_FIGURES = "\"tnum\""
  * advance, which is what a column of amounts wants and what running prose
  * does not.
  */
-fun biyuyoTypography(hanken: FontFamily, mono: FontFamily): BiyuyoTypography = BiyuyoTypography(
+fun biyuyoTypography(
+    hanken: FontFamily,
+    mono: FontFamily,
+    contentColor: Color,
+): BiyuyoTypography = BiyuyoTypography(
     display = TextStyle(
         fontFamily = mono,
+        color = contentColor,
         fontSize = 42.sp,
         fontWeight = FontWeight.Bold,
         fontFeatureSettings = TABULAR_FIGURES,
     ),
     headline = TextStyle(
         fontFamily = hanken,
+        color = contentColor,
         fontSize = 28.sp,
         fontWeight = FontWeight.Bold,
     ),
     title = TextStyle(
         fontFamily = hanken,
+        color = contentColor,
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
     ),
     body = TextStyle(
         fontFamily = hanken,
+        color = contentColor,
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
     ),
     label = TextStyle(
         fontFamily = hanken,
+        color = contentColor,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
     ),

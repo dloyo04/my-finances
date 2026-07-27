@@ -36,6 +36,24 @@ roborazzi = "1.70.0"
 # rc-only artifact the frontend PRD originally named.
 backdrop = "2.0.0"
 
+# Phosphor icons as Compose `ImageVector`s. The frontend PRD (S3, Iconografia)
+# picked this over Material Symbols Rounded: the TokenSheet LABELS its icon
+# section "Material Symbols Rounded" and defines `.mf-ico`/`.mf-fill` CSS, but
+# all 29 reference screens actually render Phosphor (`<i class="ph ph-wallet">`)
+# and those CSS classes appear nowhere. Verified on Maven Central before use:
+# 1.0.0 publishes android + iosArm64 + iosSimulatorArm64 (plus desktop/js/wasm),
+# which covers every target this project declares. Note the Solr search index
+# does NOT list this group — it has to be resolved from the repo path directly.
+phosphor-icon = "1.0.0"
+
+# Continuous-curvature (squircle) shapes. Already arrives as a RUNTIME-scope
+# transitive of backdrop, so declaring it costs no APK size — it only promotes
+# it onto the compile classpath. Same author as backdrop, and the pairing
+# matters: `lens()` refracts ALONG the shape edge, and Compose's own
+# `RoundedCornerShape` has a curvature discontinuity at every arc/line junction
+# that lands inside the refraction band as a visible corner artifact.
+kyant-shapes = "1.2.0"
+
 [libraries]
 # BigNum (multiplatform exact-decimal arithmetic)
 bignum = { module = "com.ionspin.kotlin:bignum", version.ref = "bignum" }
@@ -86,6 +104,12 @@ roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose"
 
 # Backdrop (real liquid-glass blur/vibrancy effects for core/ui-glass)
 backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
+
+# Phosphor icon set (semantic icon tokens in core/designsystem)
+phosphor-icon = { module = "com.adamglin:phosphor-icon", version.ref = "phosphor-icon" }
+
+# Continuous-curvature shapes (BiyuyoShapes in core/designsystem)
+kyant-shapes = { module = "io.github.kyant0:shapes", version.ref = "kyant-shapes" }
 
 # Ktor (network client — exchange-rate sync adapter, androidMain only for now)
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }

@@ -94,29 +94,32 @@ class SemanticContrastTest {
      * Decision 0) — tracked as a follow-up for the palette owner.
      */
     @Test
-    fun `light expense, light transfer, and light adjustment fg-on-bg fall below even the large-text tier — known gap, not asserted as passing`() {
-        val expense = lightBiyuyoSemanticColors.expense
-        val transfer = lightBiyuyoSemanticColors.transfer
-        val adjustment = lightBiyuyoSemanticColors.adjustment
-
-        val expenseRatio = contrastRatio(expense.fg, requireNotNull(expense.bg))
-        val transferRatio = contrastRatio(transfer.fg, requireNotNull(transfer.bg))
-        val adjustmentRatio = contrastRatio(adjustment.fg, requireNotNull(adjustment.bg))
-
-        assertTrue(
-            expenseRatio < AA_LARGE_TEXT,
-            "expected light expense to still measure below the large-text tier; it now measures $expenseRatio " +
-                "— if this changed, the palette moved and this gap may be resolved",
+    fun `every semantic fg clears AA on its own bg in both themes`() {
+        // This test used to assert the OPPOSITE. Under the previous palette
+        // light expense, transfer and adjustment all measured BELOW even the
+        // large-text tier, and the gap was pinned here as a known defect
+        // "tracked as a follow-up for the palette owner" so it could not drift
+        // unnoticed. The Bosque palette closed it: every pairing was solved to
+        // a measured 4.5:1 rather than picked by eye, so the gate is now a
+        // positive assertion instead of a documented failure.
+        val themes = listOf(
+            "light" to lightBiyuyoSemanticColors,
+            "dark" to darkBiyuyoSemanticColors,
         )
-        assertTrue(
-            transferRatio < AA_LARGE_TEXT,
-            "expected light transfer to still measure below the large-text tier; it now measures $transferRatio " +
-                "— if this changed, the palette moved and this gap may be resolved",
-        )
-        assertTrue(
-            adjustmentRatio < AA_LARGE_TEXT,
-            "expected light adjustment to still measure below the large-text tier; it now measures $adjustmentRatio " +
-                "— if this changed, the palette moved and this gap may be resolved",
-        )
+        for ((themeName, semantic) in themes) {
+            val roles = listOf(
+                "income" to semantic.income,
+                "expense" to semantic.expense,
+                "transfer" to semantic.transfer,
+                "adjustment" to semantic.adjustment,
+            )
+            for ((roleName, role) in roles) {
+                val ratio = contrastRatio(role.fg, requireNotNull(role.bg))
+                assertTrue(
+                    ratio >= AA_ESSENTIAL_TEXT,
+                    "$themeName $roleName measures $ratio on its own container, below AA $AA_ESSENTIAL_TEXT",
+                )
+            }
+        }
     }
 }

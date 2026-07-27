@@ -16,6 +16,14 @@ data class BiyuyoRadii(
     val card: Dp = 26.dp,
     val button: Dp = 16.dp,
     val segment: Dp = 10.dp,
+    /**
+     * The small leading tile behind a row or card icon. Promoted from two
+     * private per-component constants (EntryRow's 11dp and AccountCard's 10dp,
+     * both flagged in their own KDoc as awaiting a second caller): there are
+     * now two callers, so it is a token. Unified at 11 — the two values differed
+     * by a pixel with no reason on record.
+     */
+    val iconTile: Dp = 11.dp,
 )
 
 val biyuyoRadii = BiyuyoRadii()
