@@ -46,9 +46,13 @@ Thumbs.db
 .gemini/skills/
 GEMINI.md
 .github/copilot-instructions.md
-.claude/skills/
 CLAUDE.md
 .codex/skills/
+
+# The whole directory, not just `skills/` like its siblings above: Claude Code
+# also writes local machine state here (`settings.json`, `settings.local.json`)
+# that has no business in the repo, and it kept getting staged accidentally.
+.claude/
 
 # CodeGraph index — per-checkout, must never be shared: its root and the
 # checked-out bytes differ between worktrees.
