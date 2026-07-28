@@ -18,6 +18,7 @@ import com.myfinances.ui.chip.Chip
 import com.myfinances.ui.dock.BiyuyoDock
 import com.myfinances.ui.dock.DockItem
 import com.myfinances.ui.entry.AccountCard
+import com.myfinances.ui.field.BiyuyoTextField
 import com.myfinances.ui.progress.ProgressBar
 import com.myfinances.ui.toggle.SegmentedToggle
 import org.junit.Rule
@@ -137,6 +138,15 @@ class AmbientSurfaceStyleBehaviorTest {
         }
 
         assertContains(recorder.roles, SurfaceRole.Dock)
+    }
+
+    @Test
+    fun `a text field with no style argument draws through the ambient style`() {
+        val recorder = record {
+            BiyuyoTextField(value = "", onValueChange = {}, label = "Cuenta")
+        }
+
+        assertTrue(recorder.roles.isNotEmpty())
     }
 
     @Test
