@@ -133,7 +133,7 @@ class AccountTest {
 
     // archivedAt defaults to null
     @Test
-    fun `archivedAt defaults to null (active account)`() {
+    fun `archivedAt defaults to null - active account`() {
         val account = account(AccountType.CASH)
         assertNull(account.archivedAt)
     }

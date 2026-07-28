@@ -75,7 +75,7 @@ class BalanceServiceTest {
 
     // transfer debit leg reduces balance; credit leg on OTHER account not counted
     @Test
-    fun `only postings for the target account are included (transfer legs)`() {
+    fun `only postings for the target account are included - transfer legs`() {
         // Transfer: -400 from acc-1, +400 to acc-2
         val postings = listOf(
             posting(accountId, BigDecimal.fromInt(-400)),   // debit leg for acc-1

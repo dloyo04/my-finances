@@ -113,7 +113,7 @@ class BalanceAlertServiceTest {
     }
 
     @Test
-    fun `negative current balance exactly at a negative minimum is OK, not WARNING, because the ratio ceiling flips below the minimum`() {
+    fun `negative current balance exactly at a negative minimum is OK not WARNING because the ratio ceiling flips below the minimum`() {
         // With a negative minimumBalance, minimum * warningThresholdRatio (1.20) is MORE
         // negative than the minimum itself, so the WARNING band collapses to empty: any
         // balance at or above the minimum lands directly in OK.
