@@ -61,5 +61,16 @@ kotlin {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutines.test)
         }
+
+        // The screen needs a Compose runtime to assert against, which commonTest
+        // cannot host — same split every core module already uses.
+        getByName("androidHostTest").dependencies {
+            implementation(libs.kotlin.test.junit)
+            implementation(libs.junit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.test.core)
+            implementation(libs.compose.ui.test.junit4)
+            implementation(libs.androidx.activity.compose)
+        }
     }
 }

@@ -1,0 +1,132 @@
+package com.myfinances.feature.onboarding
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.money.CurrencyCode
+import com.myfinances.onboarding.domain.SetupResult
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * The screen is dumb: it renders an [OnboardingUiState] and reports edits. Every
+ * rule about what makes a form valid lives in [OnboardingViewModel] and is
+ * tested there, so these tests only prove the wiring — that what the user does
+ * reaches the callbacks, and that what the state says reaches the screen.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class OnboardingScreenBehaviorTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private fun screen(
+        state: OnboardingUiState = OnboardingUiState(),
+        onFormChange: (OnboardingForm) -> Unit = {},
+        onSubmit: () -> Unit = {},
+    ) {
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                OnboardingScreen(state = state, onFormChange = onFormChange, onSubmit = onSubmit)
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `asks for the account name and the opening balance`() {
+        screen()
+
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_NAME).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.OPENING_BALANCE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `typing the account name reports the whole form back`() {
+        var reported: OnboardingForm? = null
+        screen(onFormChange = { reported = it })
+
+        composeTestRule.onNodeWithContentDescription(OnboardingLabels.ACCOUNT_NAME)
+            .performTextInput("Cuenta corriente")
+
+        assertEquals("Cuenta corriente", reported?.accountName)
+    }
+
+    @Test
+    fun `picking a currency reports it`() {
+        var reported: OnboardingForm? = null
+        screen(onFormChange = { reported = it })
+
+        composeTestRule.onNodeWithText("USD").performClick()
+
+        assertEquals(CurrencyCode("USD"), reported?.baseCurrency)
+    }
+
+    @Test
+    fun `the submit button is disabled until the form can be submitted`() {
+        var submitted = false
+        screen(state = OnboardingUiState(), onSubmit = { submitted = true })
+
+        // Scrolled to FIRST: without it the button is below the fold and the
+        // tap never lands, which would make this test pass for the wrong reason
+        // — it would prove the button is unreachable, not that it is disabled.
+        composeTestRule.onNodeWithText(OnboardingLabels.SUBMIT).performScrollTo().performClick()
+
+        assertTrue(!submitted, "an incomplete form must not be submittable from the screen either")
+    }
+
+    @Test
+    fun `a submittable form reaches onSubmit`() {
+        var submitted = false
+        val ready = OnboardingUiState(
+            form = OnboardingForm(
+                accountName = "Cuenta",
+                openingBalance = "1000",
+                baseCurrency = CurrencyCode("USD"),
+            ),
+        )
+        screen(state = ready, onSubmit = { submitted = true })
+
+        composeTestRule.onNodeWithText(OnboardingLabels.SUBMIT).performScrollTo().performClick()
+
+        assertTrue(submitted)
+    }
+
+    @Test
+    fun `a failed step is named rather than shown as a generic error`() {
+        // The whole reason the state keeps `SetupResult.Step` instead of a
+        // message: the user needs to know WHAT failed to know what to retry.
+        screen(state = OnboardingUiState(failedStep = SetupResult.Step.ACCOUNT))
+
+        composeTestRule.onNodeWithText(
+            OnboardingLabels.failureMessage(SetupResult.Step.ACCOUNT),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun `every failure step has its own message`() {
+        // A `when` that falls back to a default would silently give three steps
+        // the same text the day a fourth is added.
+        val messages = SetupResult.Step.entries.map { OnboardingLabels.failureMessage(it) }
+
+        assertEquals(messages.size, messages.toSet().size, "two steps share a message: $messages")
+    }
+
+    @Test
+    fun `the completed state stops asking for input`() {
+        screen(state = OnboardingUiState(step = OnboardingStep.Completed))
+
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_NAME).assertDoesNotExist()
+    }
+}
