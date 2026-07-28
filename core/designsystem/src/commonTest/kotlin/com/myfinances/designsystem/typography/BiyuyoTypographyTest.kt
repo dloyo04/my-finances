@@ -12,7 +12,7 @@ class BiyuyoTypographyTest {
     private val mono = FontFamily.Monospace
 
     @Test
-    fun `five named styles match the design's type scale exactly`() {
+    fun `every named style matches the design's type scale exactly`() {
         val typography = biyuyoTypography(hanken, mono, contentColor = Color.Unspecified)
 
         assertEquals(
@@ -22,6 +22,7 @@ class BiyuyoTypographyTest {
                 Triple(hanken, 20.sp, FontWeight.Bold),
                 Triple(hanken, 15.sp, FontWeight.Medium),
                 Triple(hanken, 13.sp, FontWeight.SemiBold),
+                Triple(hanken, 11.sp, FontWeight.Medium),
             ),
             with(typography) {
                 listOf(
@@ -30,6 +31,7 @@ class BiyuyoTypographyTest {
                     Triple(title.fontFamily, title.fontSize, title.fontWeight),
                     Triple(body.fontFamily, body.fontSize, body.fontWeight),
                     Triple(label.fontFamily, label.fontSize, label.fontWeight),
+                    Triple(caption.fontFamily, caption.fontSize, caption.fontWeight),
                 )
             },
         )
@@ -41,13 +43,14 @@ class BiyuyoTypographyTest {
 
         assertEquals("\"tnum\"", typography.display.fontFeatureSettings)
         assertEquals(
-            listOf(null, null, null, null),
+            listOf(null, null, null, null, null),
             with(typography) {
                 listOf(
                     headline.fontFeatureSettings,
                     title.fontFeatureSettings,
                     body.fontFeatureSettings,
                     label.fontFeatureSettings,
+                    caption.fontFeatureSettings,
                 )
             },
         )
@@ -82,6 +85,7 @@ class BiyuyoTypographyTest {
             "title" to typography.title,
             "body" to typography.body,
             "label" to typography.label,
+            "caption" to typography.caption,
         )) {
             assertEquals(expected, style.color, "$name must carry the theme's content color")
         }

@@ -36,7 +36,6 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  */
 private val iconTileSize = 32.dp
 private val balanceFontSize = 15.sp
-private val labelFontSize = 11.sp
 
 /**
  * A glass account summary card: an icon tile, a muted "provider · currency"
@@ -65,7 +64,7 @@ fun AccountCard(
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
     val shape = BiyuyoTheme.shapes.accountCard
-    val labelStyle = typography.body.copy(fontSize = labelFontSize, color = colors.onSurface3)
+    val labelStyle = typography.caption.copy(color = colors.onSurface3)
     val balanceStyle = typography.display.copy(
         fontSize = balanceFontSize,
         fontWeight = FontWeight.Bold,
