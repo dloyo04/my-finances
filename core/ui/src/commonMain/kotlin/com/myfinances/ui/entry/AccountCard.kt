@@ -35,6 +35,16 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * [com.myfinances.designsystem.shape.BiyuyoShapes.iconTile].
  */
 private val iconTileSize = 32.dp
+/**
+ * The card balance's size. A calibration, not a token: it brings `display` —
+ * the 42sp hero style built on JetBrains Mono for tabular figures — down to
+ * something that fits beside a 32dp icon tile, while keeping the mono family so
+ * digits stay column-aligned against the other cards in a list.
+ *
+ * It coincides with `typography.body`'s 15sp, which is not the reason for the
+ * value: `body` is Hanken at Medium weight and would lose the tabular figures
+ * that are the whole point of using `display` here.
+ */
 private val balanceFontSize = 15.sp
 
 /**

@@ -35,8 +35,20 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * [com.myfinances.designsystem.shape.BiyuyoShapes.iconTile].
  */
 private val iconTileSize = 34.dp
-private val amountFontSize = 13.sp
-private val titleFontSize = 13.sp
+/**
+ * The row's primary line: the title and the amount are set at the same size on
+ * purpose, because they are the two halves of one statement — "Groceries" and
+ * "−Bs. 640" are read together, and sizing either one above the other would
+ * claim a hierarchy the row does not have.
+ *
+ * A calibration, not a token: it happens to equal
+ * [com.myfinances.designsystem.typography.BiyuyoTypography.label]'s 13sp, but
+ * that is a coincidence of numbers and not of meaning — `label` is a SemiBold
+ * annotation style, while these two override `display` and `body` to bring a
+ * hero style down to list-row scale. Promote this only if a SECOND component
+ * ever wants "the primary line of a row".
+ */
+private val rowPrimarySize = 13.sp
 
 /**
  * A transparent list row for an entry (an income/expense/transfer line item):
@@ -84,8 +96,8 @@ fun EntryRow(
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
-    val amountStyle = typography.display.copy(fontSize = amountFontSize, color = amountColor)
-    val titleStyle = typography.body.copy(fontSize = titleFontSize, color = colors.onSurface)
+    val amountStyle = typography.display.copy(fontSize = rowPrimarySize, color = amountColor)
+    val titleStyle = typography.body.copy(fontSize = rowPrimarySize, color = colors.onSurface)
     val subtitleStyle = typography.caption.copy(color = colors.onSurface3)
 
     var rowModifier = modifier
