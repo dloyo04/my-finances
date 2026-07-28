@@ -35,10 +35,16 @@ class OnboardingScreenBehaviorTest {
         state: OnboardingUiState = OnboardingUiState(),
         onFormChange: (OnboardingForm) -> Unit = {},
         onSubmit: () -> Unit = {},
+        onContinue: () -> Unit = {},
     ) {
         composeTestRule.setContent {
             BiyuyoTheme {
-                OnboardingScreen(state = state, onFormChange = onFormChange, onSubmit = onSubmit)
+                OnboardingScreen(
+                    state = state,
+                    onFormChange = onFormChange,
+                    onSubmit = onSubmit,
+                    onContinue = onContinue,
+                )
             }
         }
         composeTestRule.waitForIdle()
@@ -128,5 +134,40 @@ class OnboardingScreenBehaviorTest {
         screen(state = OnboardingUiState(step = OnboardingStep.Completed))
 
         composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_NAME).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the completed state offers a way out instead of stranding the user`() {
+        // The wizard is a gate in front of the shell. A confirmation screen with
+        // no control on it is a dead end, and the app never opens.
+        screen(state = OnboardingUiState(step = OnboardingStep.Completed))
+
+        composeTestRule.onNodeWithText(OnboardingLabels.CONTINUE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `continuing from the completed state is reported`() {
+        var continued = false
+        screen(
+            state = OnboardingUiState(step = OnboardingStep.Completed),
+            onContinue = { continued = true },
+        )
+
+        // No `performScrollTo` here, unlike the form tests: the completed screen
+        // does not scroll, and asking a node with no scrollable parent to scroll
+        // fails outright. The test above proves this button is on screen, which
+        // is what made the scroll necessary on the form in the first place.
+        composeTestRule.onNodeWithText(OnboardingLabels.CONTINUE).performClick()
+
+        assertTrue(continued, "the shell only opens if this tap reaches the caller")
+    }
+
+    @Test
+    fun `the form has no continue control before setup has run`() {
+        // Guards the inverse of the test above: a continue button rendered in
+        // both branches would let the user walk past setup without doing it.
+        screen()
+
+        composeTestRule.onNodeWithText(OnboardingLabels.CONTINUE).assertDoesNotExist()
     }
 }

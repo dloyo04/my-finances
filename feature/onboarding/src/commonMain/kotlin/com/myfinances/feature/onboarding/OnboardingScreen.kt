@@ -11,6 +11,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +46,8 @@ object OnboardingLabels {
     const val SUBMIT = "Empezar"
     const val SUBMITTING = "Creando…"
     const val COMPLETED = "Todo listo"
+    const val COMPLETED_DETAIL = "Ya podés empezar a registrar tus movimientos."
+    const val CONTINUE = "Continuar"
 
     /**
      * Turns a failed [SetupResult.Step] into something the user can act on.
@@ -78,6 +81,7 @@ fun OnboardingScreen(
     state: OnboardingUiState,
     onFormChange: (OnboardingForm) -> Unit,
     onSubmit: () -> Unit,
+    onContinue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = BiyuyoTheme.spacing
@@ -90,14 +94,37 @@ fun OnboardingScreen(
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             BasicText(text = OnboardingLabels.COMPLETED, style = typography.headline)
+            BasicText(
+                text = OnboardingLabels.COMPLETED_DETAIL,
+                style = typography.body.copy(color = colors.onSurfaceVariant),
+            )
+            // The hand-off to the shell is the user's tap, not a timer or an
+            // effect firing on the state change. An automatic jump makes the
+            // confirmation a flash nobody reads, and leaves the one screen that
+            // says setup WORKED unreachable in practice.
+            FilledButton(
+                label = OnboardingLabels.CONTINUE,
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         return
+    }
+
+    val scrollState = rememberScrollState()
+
+    // The banner below renders ABOVE the fields, but the button that produces it
+    // sits at the bottom of a scrolling form — so on a short screen the user taps
+    // Empezar and sees absolutely nothing change. Found by a test that asserted
+    // the message was visible rather than merely present.
+    LaunchedEffect(state.failedStep) {
+        if (state.failedStep != null) scrollState.animateScrollTo(0)
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {

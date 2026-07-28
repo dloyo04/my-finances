@@ -1,0 +1,40 @@
+package com.myfinances.android.di
+
+import com.myfinances.android.startup.StartupViewModel
+import com.myfinances.feature.onboarding.di.onboardingFeatureModule
+import com.myfinances.onboarding.usecase.HasCompletedSetupUseCase
+import com.myfinances.onboarding.usecase.HydrateBaseCurrencyUseCase
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.module
+
+/**
+ * What the composition root itself owns: the startup gate, and nothing else.
+ *
+ * Both use cases are adapted to plain suspending functions here rather than
+ * injected as classes. That is what keeps [StartupViewModel] testable without a
+ * database — see its KDoc for why the seam is shaped that way.
+ */
+val appModule = module {
+    viewModel {
+        val hasCompletedSetup: HasCompletedSetupUseCase = get()
+        val hydrateBaseCurrency: HydrateBaseCurrencyUseCase = get()
+        StartupViewModel(
+            hasCompletedSetup = { hasCompletedSetup() },
+            hydrateBaseCurrency = { hydrateBaseCurrency() },
+        )
+    }
+}
+
+/**
+ * The UI-layer half of the graph, in the same shape `sharedModules` uses.
+ *
+ * Feature modules declare their own bindings; the app only decides which ones are
+ * loaded. That list grows by one line per feature slice, which is the point — a
+ * feature that forgot to register is a resolution failure at startup, not a
+ * screen that silently never opens.
+ */
+val appModules: List<Module> = listOf(
+    appModule,
+    onboardingFeatureModule,
+)

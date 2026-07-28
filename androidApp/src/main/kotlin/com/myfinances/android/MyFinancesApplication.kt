@@ -1,6 +1,7 @@
 package com.myfinances.android
 
 import android.app.Application
+import com.myfinances.android.di.appModules
 import com.myfinances.di.sharedAndroidModules
 import com.myfinances.di.sharedModules
 import com.myfinances.exchange.sync.ConnectivityRestoredSyncTrigger
@@ -15,7 +16,9 @@ import org.koin.core.logger.Level
  * Application entry point. Initializes Koin for dependency injection.
  *
  * The module list lives in `:shared` rather than here so that a second platform wires the
- * same graph instead of a copy of it that drifts.
+ * same graph instead of a copy of it that drifts. `appModules` is the UI-layer half — the
+ * startup gate plus each feature's own module — and follows the same rule: a feature
+ * declares its bindings, the app only chooses to load them.
  */
 class MyFinancesApplication : Application() {
 
@@ -24,7 +27,7 @@ class MyFinancesApplication : Application() {
         startKoin {
             androidLogger(Level.ERROR)
             androidContext(this@MyFinancesApplication)
-            modules(sharedModules + sharedAndroidModules)
+            modules(sharedModules + sharedAndroidModules + appModules)
         }
 
         // Schedule the periodic exchange-rate sync and start the connectivity-restored
