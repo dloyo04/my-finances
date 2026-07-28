@@ -42,6 +42,19 @@ Golden rule for the UI layer: **`core/ui` must never depend on `core/ui-glass`.*
 8. **One slice = one PR** — the USER merges; the orchestrator only raises.
 9. **Conventional commits, no AI attribution** — `feat(ledger): ...`, no `Co-Authored-By`.
 10. **Never bypass the GGA commit guardian** — bypassing the `gga` pre-commit audit (e.g. `git commit --no-verify`, disabling/removing the hook, or editing `.gga` to dodge a review) is EXPLICITLY PROHIBITED without prior authorization from the repo owner. If the guardian blocks a commit, fix the finding or ask — do not route around it.
+11. **Every visual value comes from a token, or says why not** — see Design Tokens below.
+
+## Design Tokens
+
+Applies to every Compose file in `core/*`, `feature/*` and `androidApp`.
+
+1. **If a token exists for the value, USE IT.** A hardcoded `Color`, `dp` or `sp` that duplicates a `BiyuyoTheme.{colors, semanticColors, spacing, radii, shapes, typography}` entry is a defect, not a shortcut.
+2. **A value with no token may be a private, named, file-level constant** carrying a KDoc that says why it is a calibration rather than a token. Sanctioned examples in the kit today: `iconTileSize`, `pressGrowth`, `badgeLetterSpacing`, `progressBarHeight`.
+3. **The moment a SECOND call site wants the same value, promote it to a token.** Two copies of one number is a token nobody has named yet. This clause has already fired twice — the icon-tile radius and `typography.caption` were each four private constants before they became one token.
+
+Never import `material3`. Never hardcode a color literal in a component: clause 2 does not apply to color, because a color that is not in the palette cannot be theme-correct in both modes.
+
+> This section is the ENFORCED copy. `skills/biyuyo-design-tokens` documents the same rules with the full token API, but the commit guardian reads only this file (`RULES_FILE=AGENTS.md`, loaded with a plain `cat` — no includes, no globs), so a rule that lives only in a skill is a rule the guardian cannot apply.
 
 ## Build & Test Commands
 

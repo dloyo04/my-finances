@@ -21,8 +21,19 @@ metadata:
 
 # Biyuyo Design Tokens
 
-Every visual value comes from `BiyuyoTheme`. A hardcoded `Color(0xFF…)`, a bare
-`16.dp`, or a `material3` import is a defect, not a shortcut.
+Every visual value comes from `BiyuyoTheme`, or carries a KDoc saying why it
+cannot. A `material3` import is always a defect.
+
+> **The enforced copy of the rule lives in `AGENTS.md` § Design Tokens, not
+> here.** The commit guardian loads only `AGENTS.md` (`RULES_FILE`, read with a
+> plain `cat` — no includes, no globs), so it never sees this file. If the two
+> ever disagree, `AGENTS.md` wins and this file is the bug. This skill's job is
+> the token API below, which is far too long to live in a rules file.
+
+The rule in one line: **use the token if it exists; if none exists, a private
+named constant with a KDoc is fine; the moment a second call site wants the same
+value, promote it.** Color has no exception — a literal outside the palette
+cannot be theme-correct in both modes.
 
 > **This is not a Tailwind/shadcn token set.** There is no `primary-foreground`,
 > no `-subdued`, no `-highlight`, no `bg-*` class. Those names come from web
@@ -34,8 +45,9 @@ Every visual value comes from `BiyuyoTheme`. A hardcoded `Color(0xFF…)`, a bar
 BiyuyoTheme.colors          // BiyuyoColors      — surfaces, text, brand
 BiyuyoTheme.semanticColors  // BiyuyoSemanticColors — money meaning
 BiyuyoTheme.spacing         // xs sm md lg xl xxl
-BiyuyoTheme.radii           // input pill dock accountCard card button segment
-BiyuyoTheme.typography      // display headline title body label
+BiyuyoTheme.radii           // input pill dock accountCard card button segment iconTile
+BiyuyoTheme.shapes          // same names, as continuous-curvature Shapes
+BiyuyoTheme.typography      // display headline title body label caption
 BiyuyoTheme.surfaceStyle    // the ambient glass/solid tier
 ```
 
@@ -99,7 +111,11 @@ glyph is fine for non-semantic use: `PhosphorIcons.Regular.Wallet`.
 ## 3. Text — `BiyuyoTheme.typography`
 
 `display` (JetBrains Mono, tabular figures — **amounts only**) ·
-`headline` · `title` · `body` · `label`.
+`headline` · `title` · `body` · `label` · `caption`.
+
+`caption` is the 11sp annotation style: text that labels something which already
+carries the meaning — a badge on a row, a provider under a balance, a word under
+a dock glyph. At `label`'s 13sp all of those competed with what they annotated.
 
 Every style already carries `colors.onSurface`. Override with `.copy(color = …)`
 when the role differs; never build a `TextStyle()` from scratch.
@@ -154,7 +170,7 @@ Two traps that already cost real bugs here:
 | `Color(0xFF4C7B71)` | `BiyuyoTheme.colors.primary` |
 | `Color.White` on a fill | `onColorFor(fill)` |
 | `16.dp` | `BiyuyoTheme.spacing.lg` |
-| `RoundedCornerShape(16.dp)` | `RoundedCornerShape(BiyuyoTheme.radii.button)` |
+| `RoundedCornerShape(16.dp)` | `BiyuyoTheme.shapes.button` (continuous curvature, not a circular arc) |
 | `TextStyle(fontSize = 15.sp)` | `BiyuyoTheme.typography.body` |
 | `Modifier.background(c, shape)` for a panel | `style.surfaceModifier(shape, role)` |
 | `import androidx.compose.material3.*` | `compose.foundation` + these tokens |
