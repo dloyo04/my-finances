@@ -7,6 +7,10 @@ plugins {
     // plugin pair every core/* UI module already uses. This replaces the
     // androidx compose-bom + Material3 the PR-0 placeholder shipped on.
     alias(libs.plugins.compose.multiplatform)
+    // Type-safe navigation routes are `@Serializable` objects and data classes;
+    // the library reads them through kotlinx.serialization, so the plugin is a
+    // requirement of the routes themselves, not an optional convenience.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 /**
@@ -68,6 +72,13 @@ android {
     namespace = "com.myfinances.android"
     compileSdk = 37
 
+    // Same reason core/* modules set it: without Android resources on the unit
+    // test classpath, the Robolectric-hosted ComponentActivity that
+    // createComposeRule() launches throws ActivityNotFoundException.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     defaultConfig {
         applicationId = "com.myfinances.android"
         minSdk = 26
@@ -118,8 +129,18 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.koin.android)
+    implementation(libs.navigation.compose)
+    implementation(libs.kotlinx.serialization.json)
 
+    // The shell owns navigation, which is behavior, so it is unit-testable and
+    // must be tested. Robolectric + compose-ui-test is the same pair every
+    // core/* module already runs its behavior tests on.
     testImplementation(libs.junit)
+    testImplementation(libs.kotlin.test.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.navigation.compose)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.espresso.core)
 }

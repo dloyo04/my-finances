@@ -3,6 +3,12 @@ package com.myfinances.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -10,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.myfinances.android.catalog.ComponentCatalog
+import com.myfinances.android.shell.BiyuyoShell
 import com.myfinances.android.catalog.BackgroundStyle
 import com.myfinances.android.catalog.catalogPalettes
 import com.myfinances.designsystem.BiyuyoTheme
@@ -57,21 +64,51 @@ class MainActivity : ComponentActivity() {
                     LocalBiyuyoColors provides paletteColors,
                     LocalBiyuyoSemanticColors provides palette.semantic(darkTheme),
                 ) {
-                    ComponentCatalog(
-                        backdrop = backdrop,
-                        glassOn = glassOn,
-                        onToggleGlass = { glassOn = it },
-                        darkTheme = darkTheme,
-                        onToggleTheme = { darkTheme = it },
-                        meshColors = palette.meshFor(darkTheme),
-                        accent = palette.accent(darkTheme),
-                        paletteIndex = paletteIndex,
-                        onSelectPalette = { paletteIndex = it },
-                        backgroundStyle = backgroundStyle,
-                        onSelectBackground = { backgroundStyle = it },
+                    // The placeholders live HERE, in the composition root, not
+                    // inside the shell. The shell takes its tabs as slots
+                    // precisely so that the temporary screens are visible in the
+                    // file that is itself temporary — when `feature.ledger`
+                    // arrives it replaces a lambda here, and there is no
+                    // stub inside the shell to hunt down.
+                    BiyuyoShell(
+                        dashboard = { ShellPlaceholder("Dashboard — slice 5") },
+                        movements = { ShellPlaceholder("Movimientos — slice 5") },
+                        // The component catalog keeps its home under the last
+                        // tab: it is the palette/tier workbench, and it stays
+                        // reachable until the shell has real screens to compare
+                        // against.
+                        settings = {
+                            ComponentCatalog(
+                                backdrop = backdrop,
+                                glassOn = glassOn,
+                                onToggleGlass = { glassOn = it },
+                                darkTheme = darkTheme,
+                                onToggleTheme = { darkTheme = it },
+                                meshColors = palette.meshFor(darkTheme),
+                                accent = palette.accent(darkTheme),
+                                paletteIndex = paletteIndex,
+                                onSelectPalette = { paletteIndex = it },
+                                backgroundStyle = backgroundStyle,
+                                onSelectBackground = { backgroundStyle = it },
+                            )
+                        },
                     )
                 }
             }
         }
+    }
+}
+
+/**
+ * A named empty tab, so an unfinished destination reads as unfinished instead of
+ * as a rendering bug. Deleted one at a time as the feature modules land.
+ */
+@Composable
+private fun ShellPlaceholder(label: String) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        BasicText(
+            text = label,
+            style = BiyuyoTheme.typography.title.copy(color = BiyuyoTheme.colors.onSurfaceVariant),
+        )
     }
 }
