@@ -31,7 +31,7 @@ class ReconciliationServiceTest {
 
     // REC-S1: zero discrepancy => NoAdjustmentNeeded
     @Test
-    fun `zero drift returns NoAdjustmentNeeded (REC-S1)`() {
+    fun `zero drift returns NoAdjustmentNeeded - REC-S1`() {
         val derived = money(5000)
         val real = money(5000)
         val result = reconciliationService.reconcile(account, real, derived, now)
@@ -40,7 +40,7 @@ class ReconciliationServiceTest {
 
     // REC-S2: positive discrepancy => +posting
     @Test
-    fun `positive drift returns AdjustmentEntry with positive posting (REC-S2)`() {
+    fun `positive drift returns AdjustmentEntry with positive posting - REC-S2`() {
         val derived = money(4800)
         val real = money(5000)
         val result = reconciliationService.reconcile(account, real, derived, now)
@@ -51,7 +51,7 @@ class ReconciliationServiceTest {
 
     // REC-S3: negative discrepancy => -posting
     @Test
-    fun `negative drift returns AdjustmentEntry with negative posting (REC-S3)`() {
+    fun `negative drift returns AdjustmentEntry with negative posting - REC-S3`() {
         val derived = money(5200)
         val real = money(5000)
         val result = reconciliationService.reconcile(account, real, derived, now)
@@ -62,7 +62,7 @@ class ReconciliationServiceTest {
 
     // Post-condition: derived balance after applying adjustment == realBalance (R6, R-REC-07)
     @Test
-    fun `applying adjustment posting makes derivedBalance equal realBalance (positive drift)`() {
+    fun `applying adjustment posting makes derivedBalance equal realBalance - positive drift`() {
         val existingPostings = listOf(
             PostingWithArchiveFlag(
                 Posting("p1", "e1", account.id, BigDecimal.fromInt(4800), usd),
@@ -84,7 +84,7 @@ class ReconciliationServiceTest {
     }
 
     @Test
-    fun `applying adjustment posting makes derivedBalance equal realBalance (negative drift)`() {
+    fun `applying adjustment posting makes derivedBalance equal realBalance - negative drift`() {
         val existingPostings = listOf(
             PostingWithArchiveFlag(
                 Posting("p1", "e1", account.id, BigDecimal.fromInt(5200), usd),
@@ -112,13 +112,13 @@ class ReconciliationServiceTest {
     }
 
     @Test
-    fun `adjustment entry has no categoryId (R-TXN-07)`() {
+    fun `adjustment entry has no categoryId - R-TXN-07`() {
         val adj = getAdjustment(derived = money(4800), real = money(5000))
         assertNull(adj.entry.categoryId)
     }
 
     @Test
-    fun `adjustment entry isEconomicEvent is false (R4)`() {
+    fun `adjustment entry isEconomicEvent is false - R4`() {
         val adj = getAdjustment(derived = money(4800), real = money(5000))
         assertTrue(!adj.entry.isEconomicEvent)
     }

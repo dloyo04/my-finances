@@ -18,6 +18,14 @@ kotlin {
         }
     }
 
+    // iOS, so the UI layer above can honour the PRD's D1: `core/*` and
+    // `feature/*` are all declared multiplatform, and a feature module cannot
+    // be if the capability it consumes is Android-only. Money is the foundation
+    // kernel with no capability dependencies, so it migrates first and every
+    // other module follows it up the stack.
+    iosArm64()
+    iosSimulatorArm64()
+
     jvmToolchain(21)
 
     sourceSets {

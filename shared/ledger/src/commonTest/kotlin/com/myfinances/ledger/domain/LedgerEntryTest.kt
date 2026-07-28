@@ -37,7 +37,7 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `posting allows positive amount (income)`() {
+    fun `posting allows positive amount - income`() {
         val posting = Posting(
             id = "p1",
             ledgerEntryId = "e1",
@@ -49,7 +49,7 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `posting allows negative amount (expense)`() {
+    fun `posting allows negative amount - expense`() {
         val posting = Posting(
             id = "p1",
             ledgerEntryId = "e1",
@@ -320,7 +320,7 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `a single category allocation throws (split requires at least 2)`() {
+    fun `a single category allocation throws - split requires at least 2`() {
         assertFailsWith<IllegalArgumentException> {
             buildEntry(
                 EntryType.EXPENSE,
@@ -466,7 +466,7 @@ class LedgerEntryTest {
     }
 
     @Test
-    fun `tag CRUD round-trip via double-add, contains-filter and removal`() {
+    fun `tag CRUD round-trip via double-add contains-filter and removal`() {
         val entry = buildEntry(EntryType.INCOME, listOf(posting(accountId, BigDecimal.fromInt(100))))
         val tagged = entry.withTag("vacation").withTag("vacation")
         assertEquals(listOf("vacation"), tagged.tags)
