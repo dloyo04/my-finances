@@ -87,58 +87,63 @@ chore(build): pin kotlinx-datetime to 0.6.1 in version catalog
 
 ## Available Skills
 
-| Skill | What it covers |
-|-------|---------------|
-| `myfinances-architecture` | Module map, dependency direction, layer boundaries |
-| `myfinances-money` | `Money` type, BigDecimal rules, FX freeze, no silent zero |
-| `myfinances-testing` | TDD cycle, `kotlin.test`, behavior naming, layer test strategy |
-| `myfinances-persistence` | Room-as-adapter, `*Entity` mapping, soft delete, atomic transfers |
-| `myfinances-prs` | Slice boundaries, PR body format, stacked/chained PRs, user-merges rule |
-| `myfinances-commits` | Conventional commits, work-unit granularity, no AI attribution |
-| `myfinances-coroutines` | Suspend/Flow, dispatcher injection, ViewModel state, KMP async |
-| `myfinances-comments` | Inline-comment rules (why-not-what, no task IDs) + collaboration tone |
+| Skill                     | What it covers                                                          |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `myfinances-architecture` | Module map, dependency direction, layer boundaries                      |
+| `myfinances-money`        | `Money` type, BigDecimal rules, FX freeze, no silent zero               |
+| `myfinances-testing`      | TDD cycle, `kotlin.test`, behavior naming, layer test strategy          |
+| `myfinances-persistence`  | Room-as-adapter, `*Entity` mapping, soft delete, atomic transfers       |
+| `myfinances-prs`          | Slice boundaries, PR body format, stacked/chained PRs, user-merges rule |
+| `myfinances-commits`      | Conventional commits, work-unit granularity, no AI attribution          |
+| `myfinances-coroutines`   | Suspend/Flow, dispatcher injection, ViewModel state, KMP async          |
+| `myfinances-comments`     | Inline-comment rules (why-not-what, no task IDs) + collaboration tone   |
+| `biyuyo-design-tokens`    | BiyuyoTheme tokens: colors, spacing, radii, shapes, typography          |
 
 ### Auto-invoke Skills
 
 When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 
-| Action | Skill |
-|--------|-------|
-| Adding a currency field to a domain entity | `myfinances-money` |
-| Adding a database migration | `myfinances-persistence` |
-| Adding a dependency between modules | `myfinances-architecture` |
-| Adding test coverage for a domain entity | `myfinances-testing` |
-| After creating/modifying a skill | `skill-sync` |
-| Exposing async data from a repository | `myfinances-coroutines` |
-| Implementing a ViewModel | `myfinances-coroutines` |
-| Injecting or choosing a CoroutineDispatcher | `myfinances-coroutines` |
-| Writing a suspend function or Flow | `myfinances-coroutines` |
-| Architecture or layer decision | `myfinances-architecture` |
-| Committing code | `myfinances-commits` |
-| Creating a pull request | `myfinances-prs` |
-| Creating new skills | `skill-creator` |
-| Creating or moving a module | `myfinances-architecture` |
-| Deciding a slice boundary | `myfinances-prs` |
-| Formatting money for display | `myfinances-money` |
-| Implementing a repository | `myfinances-persistence` |
-| Implementing a Room entity or DAO | `myfinances-persistence` |
-| Implementing FX conversion or exchange rate logic | `myfinances-money` |
-| Naming a test function | `myfinances-testing` |
-| Persisting a domain entity with Room | `myfinances-persistence` |
-| Placing a new class in a package | `myfinances-architecture` |
-| Regenerate AGENTS.md Auto-invoke tables | `skill-sync` |
-| Splitting a change into work-unit commits | `myfinances-commits` |
-| Stacking branches for dependent slices | `myfinances-prs` |
-| TDD red-green-refactor cycle | `myfinances-testing` |
-| Troubleshoot why a skill is missing from AGENTS.md auto-invoke | `skill-sync` |
-| Writing any human-facing text (no internal IDs anywhere) | `myfinances-comments` |
-| Writing an inline code comment or KDoc | `myfinances-comments` |
-| Writing an issue title or description | `myfinances-comments` |
-| Replying in a review or thread | `myfinances-comments` |
-| Writing a commit message | `myfinances-commits` + `myfinances-comments` |
-| Writing a PR title or description | `myfinances-prs` + `myfinances-comments` |
-| Writing a test | `myfinances-testing` |
-| Writing or reading a monetary amount | `myfinances-money` |
+| Action                                                         | Skill                                        |
+| -------------------------------------------------------------- | -------------------------------------------- |
+| Adding a currency field to a domain entity                     | `myfinances-money`                           |
+| Adding a database migration                                    | `myfinances-persistence`                     |
+| Adding a component to core/ui                                  | `biyuyo-design-tokens`                       |
+| Adding a dependency between modules                            | `myfinances-architecture`                    |
+| Adding test coverage for a domain entity                       | `myfinances-testing`                         |
+| After creating/modifying a skill                               | `skill-sync`                                 |
+| Exposing async data from a repository                          | `myfinances-coroutines`                      |
+| Implementing a ViewModel                                       | `myfinances-coroutines`                      |
+| Injecting or choosing a CoroutineDispatcher                    | `myfinances-coroutines`                      |
+| Writing a suspend function or Flow                             | `myfinances-coroutines`                      |
+| Architecture or layer decision                                 | `myfinances-architecture`                    |
+| Choosing a color, spacing, radius, or text style               | `biyuyo-design-tokens`                       |
+| Committing code                                                | `myfinances-commits`                         |
+| Creating a pull request                                        | `myfinances-prs`                             |
+| Creating new skills                                            | `skill-creator`                              |
+| Creating or moving a module                                    | `myfinances-architecture`                    |
+| Deciding a slice boundary                                      | `myfinances-prs`                             |
+| Formatting money for display                                   | `myfinances-money`                           |
+| Implementing a repository                                      | `myfinances-persistence`                     |
+| Implementing a Room entity or DAO                              | `myfinances-persistence`                     |
+| Implementing FX conversion or exchange rate logic              | `myfinances-money`                           |
+| Naming a test function                                         | `myfinances-testing`                         |
+| Persisting a domain entity with Room                           | `myfinances-persistence`                     |
+| Placing a new class in a package                               | `myfinances-architecture`                    |
+| Regenerate AGENTS.md Auto-invoke tables                        | `skill-sync`                                 |
+| Reviewing UI code for hardcoded values                         | `biyuyo-design-tokens`                       |
+| Splitting a change into work-unit commits                      | `myfinances-commits`                         |
+| Stacking branches for dependent slices                         | `myfinances-prs`                             |
+| TDD red-green-refactor cycle                                   | `myfinances-testing`                         |
+| Troubleshoot why a skill is missing from AGENTS.md auto-invoke | `skill-sync`                                 |
+| Writing any human-facing text (no internal IDs anywhere)       | `myfinances-comments`                        |
+| Writing an inline code comment or KDoc                         | `myfinances-comments`                        |
+| Writing an issue title or description                          | `myfinances-comments`                        |
+| Replying in a review or thread                                 | `myfinances-comments`                        |
+| Writing a Compose composable                                   | `biyuyo-design-tokens`                       |
+| Writing a commit message                                       | `myfinances-commits` + `myfinances-comments` |
+| Writing a PR title or description                              | `myfinances-prs` + `myfinances-comments`     |
+| Writing a test                                                 | `myfinances-testing`                         |
+| Writing or reading a monetary amount                           | `myfinances-money`                           |
 
 ---
 
