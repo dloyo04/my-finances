@@ -37,7 +37,6 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 private val iconTileSize = 34.dp
 private val amountFontSize = 13.sp
 private val titleFontSize = 13.sp
-private val subtitleFontSize = 11.sp
 
 /**
  * A transparent list row for an entry (an income/expense/transfer line item):
@@ -87,7 +86,7 @@ fun EntryRow(
     val typography = BiyuyoTheme.typography
     val amountStyle = typography.display.copy(fontSize = amountFontSize, color = amountColor)
     val titleStyle = typography.body.copy(fontSize = titleFontSize, color = colors.onSurface)
-    val subtitleStyle = typography.body.copy(fontSize = subtitleFontSize, color = colors.onSurface3)
+    val subtitleStyle = typography.caption.copy(color = colors.onSurface3)
 
     var rowModifier = modifier
     if (onClick != null) {

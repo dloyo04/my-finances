@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
@@ -14,6 +15,8 @@ import com.myfinances.ui.badge.StatusBadge
 import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.chip.Chip
+import com.myfinances.ui.dock.BiyuyoDock
+import com.myfinances.ui.dock.DockItem
 import com.myfinances.ui.entry.AccountCard
 import com.myfinances.ui.progress.ProgressBar
 import com.myfinances.ui.toggle.SegmentedToggle
@@ -118,6 +121,22 @@ class AmbientSurfaceStyleBehaviorTest {
         }
 
         assertTrue(recorder.roles.isNotEmpty())
+    }
+
+    @Test
+    fun `the dock asks the ambient style for the Dock role`() {
+        // The dock is the one surface that must NOT quietly fall back to solid:
+        // it is the shell's persistent glass sheet, and the glass guide treats it
+        // as the primary one on most screens.
+        val recorder = record {
+            BiyuyoDock(
+                items = listOf(DockItem(label = "Inicio", icon = BiyuyoSemanticIcons.income)),
+                selectedIndex = 0,
+                onSelect = {},
+            )
+        }
+
+        assertContains(recorder.roles, SurfaceRole.Dock)
     }
 
     @Test

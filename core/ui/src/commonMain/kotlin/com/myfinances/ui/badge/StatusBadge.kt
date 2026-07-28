@@ -29,14 +29,6 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 private val badgeLetterSpacing = 0.5.sp
 
 /**
- * The badge label runs SMALLER than [com.myfinances.designsystem.typography.BiyuyoTypography.label]'s
- * 13sp. A status pill annotates something else, never the thing being read —
- * at label size it competed with the row title it was annotating. 11sp keeps
- * it legible while restoring that hierarchy.
- */
-private val badgeFontSize = 11.sp
-
-/**
  * A solid tinted status pill (e.g. "Activo", "Pausado", "Cancelado"). Unlike
  * [com.myfinances.ui.button.BiyuyoButton], the badge's text color is not a
  * fixed per-variant paint — it comes from the same [SemanticColors] pair as
@@ -74,9 +66,8 @@ fun StatusBadge(
         modifier = modifier
             .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = colors.bg))
             .padding(horizontal = spacing.sm, vertical = spacing.xs),
-        style = typography.label.copy(
+        style = typography.caption.copy(
             color = colors.fg,
-            fontSize = badgeFontSize,
             letterSpacing = badgeLetterSpacing,
         ),
     )

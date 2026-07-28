@@ -1,0 +1,108 @@
+package com.myfinances.ui.dock
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
+import com.myfinances.designsystem.surface.SolidSurfaceStyle
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+/**
+ * The dock is the shell's only persistent navigation surface, so it is a dumb
+ * component like every other one in this package: it renders the destinations it
+ * is handed and reports taps by index. It resolves no routes and knows no
+ * navigation library — that decision belongs to the composition root.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class BiyuyoDockBehaviorTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val items = listOf(
+        DockItem(label = "Inicio", icon = BiyuyoSemanticIcons.income),
+        DockItem(label = "Movimientos", icon = BiyuyoSemanticIcons.expense),
+        DockItem(label = "Ajustes", icon = BiyuyoSemanticIcons.adjustment),
+    )
+
+    @Test
+    fun `renders every destination's label`() {
+        composeTestRule.setContent {
+            BiyuyoTheme { BiyuyoDock(items = items, selectedIndex = 0, onSelect = {}) }
+        }
+
+        items.forEach { composeTestRule.onNodeWithText(it.label).assertIsDisplayed() }
+    }
+
+    @Test
+    fun `tapping a destination reports its index`() {
+        var selected: Int? = null
+        composeTestRule.setContent {
+            BiyuyoTheme { BiyuyoDock(items = items, selectedIndex = 0, onSelect = { selected = it }) }
+        }
+
+        composeTestRule.onNodeWithText("Movimientos").performClick()
+
+        assertEquals(1, selected)
+    }
+
+    @Test
+    fun `tapping the already selected destination still reports it`() {
+        // The shell may want to pop that tab's back stack to its root, which it
+        // cannot do if the dock swallows the event as a no-op.
+        var selected: Int? = null
+        composeTestRule.setContent {
+            BiyuyoTheme { BiyuyoDock(items = items, selectedIndex = 2, onSelect = { selected = it }) }
+        }
+
+        composeTestRule.onNodeWithText("Ajustes").performClick()
+
+        assertEquals(2, selected)
+    }
+
+    @Test
+    fun `each destination exposes its label to a screen reader through the icon`() {
+        // The glyph is the design's non-color channel. A dock item is a control,
+        // not decoration, so its icon carries the label rather than `null` —
+        // unlike EntryRow, where adjacent text already announces the row.
+        composeTestRule.setContent {
+            BiyuyoTheme { BiyuyoDock(items = items, selectedIndex = 0, onSelect = {}) }
+        }
+
+        items.forEach { composeTestRule.onNodeWithContentDescription(it.label).assertExists() }
+    }
+
+    @Test
+    fun `an out of range selection renders without marking anything selected`() {
+        // Defensive: a shell restoring a stale index after a destination is
+        // removed must not crash the only way back to the rest of the app.
+        var selected: Int? = null
+        composeTestRule.setContent {
+            BiyuyoTheme { BiyuyoDock(items = items, selectedIndex = 7, onSelect = { selected = it }) }
+        }
+
+        composeTestRule.onNodeWithText("Inicio").assertIsDisplayed()
+        assertNull(selected)
+    }
+
+    @Test
+    fun `an explicit style overrides the ambient tier`() {
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                BiyuyoDock(items = items, selectedIndex = 0, onSelect = {}, style = SolidSurfaceStyle)
+            }
+        }
+
+        composeTestRule.onNodeWithText("Inicio").assertIsDisplayed()
+    }
+}

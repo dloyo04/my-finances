@@ -6,13 +6,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** The design's five named text styles, built from the two vendored font families. */
+/** The design's named text styles, built from the two vendored font families. */
 data class BiyuyoTypography(
     val display: TextStyle,
     val headline: TextStyle,
     val title: TextStyle,
     val body: TextStyle,
     val label: TextStyle,
+    val caption: TextStyle,
 )
 
 /**
@@ -76,5 +77,17 @@ fun biyuyoTypography(
         color = contentColor,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
+    ),
+    // Promoted from four private `11.sp` constants that had grown independently
+    // in StatusBadge, AccountCard, EntryRow and the dock. Each documented itself
+    // as a one-off calibration, and each was reaching for the same thing: text
+    // that ANNOTATES something already carrying the meaning — a pill on a row, a
+    // provider under a balance, a word under a glyph. At `label`'s 13sp all four
+    // competed with the content they were annotating.
+    caption = TextStyle(
+        fontFamily = hanken,
+        color = contentColor,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
     ),
 )
