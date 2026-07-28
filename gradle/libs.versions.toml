@@ -24,6 +24,9 @@ robolectric = "4.16.1"
 androidx-test-core = "1.7.0"
 ktor = "3.5.1"
 kotlinx-serialization = "1.11.0"
+# Compose Multiplatform navigation. Pinned to the newest STABLE build: Maven
+# metadata's `<release>` field points at 2.10.0-alpha02, which is not one.
+androidx-navigation = "2.9.2"
 work = "2.11.2"
 # Compose Multiplatform screenshot testing. Verified via a slice-1 spike:
 # com.android.kotlin.multiplatform.library support landed in 1.52.0, AGP 9.0
@@ -118,6 +121,10 @@ ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negoti
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+# The JetBrains multiplatform build (`org.jetbrains.androidx.*`), NOT the
+# androidx one: this has to resolve on the iOS targets every core/* module
+# declares, and the androidx artifact is Android-only.
+navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "androidx-navigation" }
 
 # WorkManager (periodic background sync, androidMain only)
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
