@@ -125,6 +125,10 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 # androidx one: this has to resolve on the iOS targets every core/* module
 # declares, and the androidx artifact is Android-only.
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "androidx-navigation" }
+# Same story as navigation: the JetBrains multiplatform build, on the version
+# line already pinned for lifecycle, so a feature module's ViewModel compiles
+# for iOS as well as Android.
+lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "androidx-lifecycle" }
 
 # WorkManager (periodic background sync, androidMain only)
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }

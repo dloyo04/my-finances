@@ -1,0 +1,65 @@
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+}
+
+kotlin {
+    android {
+        namespace = "com.myfinances.feature.onboarding"
+        compileSdk = 37
+        minSdk = 26
+
+        // Host tests are opt-in under the KMP library plugin; without this the
+        // androidHostTest source set is never compiled or run.
+        withHostTestBuilder {}.configure {
+            isIncludeAndroidResources = true
+        }
+
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
+    }
+
+    // Declared from the first line, like every core module: the commonMain
+    // compiler is the only real guard against Android-only APIs leaking into a
+    // feature that is supposed to be shareable.
+    iosArm64()
+    iosSimulatorArm64()
+
+    jvmToolchain(21)
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(compose.runtime)
+            implementation(compose.ui)
+            implementation(compose.foundation)
+            implementation(compose.components.uiToolingPreview)
+
+            // The UI kit and its tokens. A feature composes the kit; it never
+            // reaches past it into core/ui-glass, which only the app selects.
+            implementation(project(":core:designsystem"))
+            implementation(project(":core:ui"))
+
+            // The ONE capability this feature is allowed to see, per the
+            // frontend PRD's module map: its own. A feature module depends on
+            // its specific `:shared:*`, not on the `:shared` aggregator —
+            // that is what stops it from quietly reaching into another
+            // capability's domain. (The root AGENTS.md aggregator-only rule is
+            // written for `androidApp`, the composition root, which still
+            // imports `:shared` and nothing else.)
+            implementation(project(":shared:onboarding"))
+            implementation(project(":shared:money"))
+            implementation(project(":shared:ledger"))
+
+            implementation(libs.lifecycle.viewmodel.compose)
+            implementation(libs.kotlinx.datetime)
+        }
+
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+    }
+}
