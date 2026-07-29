@@ -92,7 +92,7 @@ class RestoreBackupUseCaseTest {
     }
 
     @Test
-    fun `invoke decodes, validates and writes an empty bundle to every writer`() = runTest {
+    fun `invoke decodes then validates then writes an empty bundle to every writer`() = runTest {
         val writers = Writers()
         val json = BackupCodec.encode(emptyDocument())
 

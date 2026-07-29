@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.ui.ScreenshotFrame
+import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,7 +31,7 @@ class ChipScreenshotTest {
     @Test
     fun `unselected and selected chips render distinctly in light theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Row {
                     Chip(label = "Groceries", selected = false, onClick = {})
                     Chip(label = "Groceries", selected = true, onClick = {})
@@ -43,7 +45,7 @@ class ChipScreenshotTest {
     @Test
     fun `unselected and selected chips render distinctly in dark theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = true) {
+            ScreenshotFrame(darkTheme = true) {
                 Row {
                     Chip(label = "Groceries", selected = false, onClick = {})
                     Chip(label = "Groceries", selected = true, onClick = {})
@@ -55,25 +57,29 @@ class ChipScreenshotTest {
     }
 
     /**
-     * Proves `style` actually switches the fill tier: the same selected
-     * chip, once pinned to
-     * [com.myfinances.designsystem.surface.SolidSurfaceStyle] and once on the
-     * ambient (translucent) [BiyuyoTheme.surfaceStyle] that the parameter now
-     * defaults to, stacked in one frame so a same-frame diff makes the fill
-     * difference visible.
+     * Proves `style` actually switches the fill tier: the same selected chip,
+     * once pinned to [SolidSurfaceStyle] and once left on the ambient
+     * (translucent) style the parameter defaults to, stacked in one frame so a
+     * same-frame diff makes the fill difference visible.
+     *
+     * The pin is what carries the test. An earlier version passed
+     * `BiyuyoTheme.surfaceStyle` to one chip and nothing to the other — but
+     * `BiyuyoTheme.surfaceStyle` IS `LocalSurfaceStyle.current`, which is
+     * exactly what the parameter already defaults to, so the frame held one
+     * chip drawn twice and could never have shown a difference.
      */
     @Test
     fun `chip fill switches between the solid and ambient surface style`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Row {
-                    Chip(label = "Groceries", selected = true, onClick = {})
                     Chip(
                         label = "Groceries",
                         selected = true,
                         onClick = {},
-                        style = BiyuyoTheme.surfaceStyle,
+                        style = SolidSurfaceStyle,
                     )
+                    Chip(label = "Groceries", selected = true, onClick = {})
                 }
             }
         }
@@ -84,7 +90,7 @@ class ChipScreenshotTest {
     @Test
     fun `a custom tint overrides the selected fill`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Chip(
                     label = "Rent",
                     selected = true,

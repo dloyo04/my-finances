@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.ui.ScreenshotFrame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,7 +29,7 @@ class ProgressBarScreenshotTest {
     @Test
     fun `income goal and exceeded expense bars render distinctly in light theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     ProgressBar(progress = 0.64f, tint = BiyuyoTheme.semanticColors.income.fg)
                     ProgressBar(
@@ -46,7 +47,7 @@ class ProgressBarScreenshotTest {
     @Test
     fun `income goal and exceeded expense bars render distinctly in dark theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = true) {
+            ScreenshotFrame(darkTheme = true) {
                 Column {
                     ProgressBar(progress = 0.64f, tint = BiyuyoTheme.semanticColors.income.fg)
                     ProgressBar(
@@ -69,7 +70,7 @@ class ProgressBarScreenshotTest {
     @Test
     fun `progress bar track switches between the solid and ambient surface style`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     ProgressBar(progress = 0.5f, tint = BiyuyoTheme.colors.primary)
                     ProgressBar(

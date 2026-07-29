@@ -55,7 +55,7 @@ class ProfitAndLossServiceTest {
     )
 
     @Test
-    fun `summarize computes income, expenses, and net`() {
+    fun `summarize computes income and expenses and net`() {
         val service = ProfitAndLossService(FakeLedgerEntryRepository(), FakeCategoryRepository())
         val entries = listOf(
             entry("e1", EntryType.INCOME, "1000", LocalDate(2026, 1, 5)),

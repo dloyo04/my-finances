@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.ui.ScreenshotFrame
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +31,7 @@ class ButtonsScreenshotTest {
     @Test
     fun `filled tonal outlined and text buttons render distinctly in light theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     FilledButton(label = "Continue", onClick = {})
                     TonalButton(label = "Continue", onClick = {})
@@ -46,7 +47,7 @@ class ButtonsScreenshotTest {
     @Test
     fun `filled tonal outlined and text buttons render distinctly in dark theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = true) {
+            ScreenshotFrame(darkTheme = true) {
                 Column {
                     FilledButton(label = "Continue", onClick = {})
                     TonalButton(label = "Continue", onClick = {})
@@ -69,7 +70,7 @@ class ButtonsScreenshotTest {
     @Test
     fun `filled button fill switches between the solid and ambient surface style`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     FilledButton(label = "Continue", onClick = {}, style = SolidSurfaceStyle)
                     FilledButton(label = "Continue", onClick = {}, style = BiyuyoTheme.surfaceStyle)

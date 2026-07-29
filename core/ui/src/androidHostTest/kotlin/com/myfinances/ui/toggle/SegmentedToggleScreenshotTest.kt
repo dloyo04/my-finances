@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.ui.ScreenshotFrame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +31,7 @@ class SegmentedToggleScreenshotTest {
     @Test
     fun `each selected option renders its own tinted thumb in light theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     SegmentedToggle(
                         options = options,
@@ -60,7 +61,7 @@ class SegmentedToggleScreenshotTest {
     @Test
     fun `each selected option renders its own tinted thumb in dark theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = true) {
+            ScreenshotFrame(darkTheme = true) {
                 Column {
                     SegmentedToggle(
                         options = options,
@@ -95,7 +96,7 @@ class SegmentedToggleScreenshotTest {
     @Test
     fun `segmented toggle track switches between the solid and ambient surface style`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     SegmentedToggle(options = options, selectedIndex = 0, onSelect = {})
                     SegmentedToggle(

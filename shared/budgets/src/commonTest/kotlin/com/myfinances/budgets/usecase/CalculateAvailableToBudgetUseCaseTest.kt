@@ -58,7 +58,7 @@ class CalculateAvailableToBudgetUseCaseTest {
     )
 
     @Test
-    fun `TXN-S15 a split entry's spend is attributed per-allocation, not the full posting`() = runTest {
+    fun `a split entry spend is attributed per-allocation rather than as the full posting`() = runTest {
         val budget = Budget(id = "b1", categoryId = "groceries", month = jan, limit = Money(BigDecimal.parseString("200"), usd))
         val budgetRepository = FakeBudgetRepository(listOf(budget))
         val categoryRepository = FakeCategoryRepository(

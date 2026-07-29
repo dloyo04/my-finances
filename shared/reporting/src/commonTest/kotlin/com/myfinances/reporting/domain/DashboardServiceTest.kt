@@ -50,7 +50,7 @@ class DashboardServiceTest {
     )
 
     @Test
-    fun `summarize computes income, expenses, and net savings for the period`() {
+    fun `summarize computes income and expenses and net savings for the period`() {
         val service = DashboardService(FakeAccountRepository(), FakeLedgerEntryRepository())
         val account = account("acc-1", "Checking", "0")
         val entries = listOf(

@@ -83,7 +83,7 @@ class AvailableToBudgetServiceTest {
     }
 
     @Test
-    fun `BUD-S4 foreign-currency accounts are excluded from RTA entirely, not converted`() {
+    fun `foreign-currency accounts are excluded from RTA entirely rather than converted`() {
         val service = AvailableToBudgetService()
 
         // eligibleAccountBalances is the caller-filtered, base-currency-only account list
@@ -131,7 +131,7 @@ class AvailableToBudgetServiceTest {
     }
 
     @Test
-    fun `overspend is absorbed exactly once, not carried across multiple months`() {
+    fun `overspend is absorbed exactly once and never carried across multiple months`() {
         val service = AvailableToBudgetService()
 
         val result = service.summarize(

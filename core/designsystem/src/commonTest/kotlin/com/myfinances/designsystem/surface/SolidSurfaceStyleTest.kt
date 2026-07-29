@@ -18,7 +18,7 @@ import kotlin.test.assertTrue
  */
 class SolidSurfaceStyleTest {
     @Test
-    fun `Card and Modal share the surface neutral, Dock uses surfaceVariant`() {
+    fun `Card and Modal share the surface neutral while Dock uses surfaceVariant`() {
         val card = solidProfile(SurfaceRole.Card, lightBiyuyoColors, tint = null)
         val dock = solidProfile(SurfaceRole.Dock, lightBiyuyoColors, tint = null)
         val modal = solidProfile(SurfaceRole.Modal, lightBiyuyoColors, tint = null)
@@ -53,7 +53,7 @@ class SolidSurfaceStyleTest {
     }
 
     @Test
-    fun `no tint keeps the neutral outline border, a tint flattens it to transparent`() {
+    fun `no tint keeps the neutral outline border but a tint flattens it to transparent`() {
         val neutral = solidProfile(SurfaceRole.Card, lightBiyuyoColors, tint = null)
         val tinted = solidProfile(SurfaceRole.Card, lightBiyuyoColors, tint = Color(0xFFDCEEE4))
 
@@ -62,7 +62,7 @@ class SolidSurfaceStyleTest {
     }
 
     @Test
-    fun `no tint keeps role shadow elevation, a tint flattens it to zero`() {
+    fun `no tint keeps role shadow elevation but a tint flattens it to zero`() {
         val neutralCard = solidProfile(SurfaceRole.Card, lightBiyuyoColors, tint = null)
         val neutralDock = solidProfile(SurfaceRole.Dock, lightBiyuyoColors, tint = null)
         val neutralModal = solidProfile(SurfaceRole.Modal, lightBiyuyoColors, tint = null)
