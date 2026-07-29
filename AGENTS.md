@@ -59,6 +59,19 @@ Never import `material3`. Never hardcode a color literal in a component: clause 
 
 > This section is the ENFORCED copy. `skills/biyuyo-design-tokens` documents the same rules with the full token API, but the commit guardian reads only this file (`RULES_FILE=AGENTS.md`, loaded with a plain `cat` — no includes, no globs), so a rule that lives only in a skill is a rule the guardian cannot apply.
 
+## Test Integrity
+
+Tests are IN the guardian's review scope (`EXCLUDE_PATTERNS=""`). They were excluded once, and every defect found in one recent slice lived in a file that exclusion hid — while the suite reported green throughout. A test that asserts the wrong thing is worse than a missing one, because it also reports safety.
+
+1. **A test is not done until it has been seen to FAIL.** Delete the behaviour it names, or invert it, and watch the test die. Green on first run proves nothing. Three tests in one slice passed with the code they named deleted.
+2. **Assert the outcome, not the mechanism.** A test naming one of two overlapping implementation details is not falsifiable — deleting that detail leaves the other covering for it. Measure the result instead: back-stack depth, not `launchSingleTop`.
+3. **An interaction that cannot land proves nothing.** A tap on a node below the fold never reaches it, so the test passes whatever the control does. Use `performScrollTo()` on a scrolling surface — and NOT on one that does not scroll, where it fails outright.
+4. **`assertIsDisplayed()`, not `assertExists()`, for anything the user must read.** A message rendered off-screen exists and is invisible. That exact difference caught a failure banner the user could never see.
+5. **A screenshot test must capture a frame that can show the failure.** Paint the theme background — `BiyuyoTheme` provides colours but paints nothing, so a dark-theme capture on an unpainted root is light-on-light and proves nothing. Size the frame to a viewport, not to its own content, or anything below the fold is silently "visible".
+6. **A comparison test must compare two DIFFERENT things.** Verify the two arms actually differ before trusting the golden — `BiyuyoTheme.surfaceStyle` IS `LocalSurfaceStyle.current`, so passing it against a defaulted parameter renders one component twice.
+7. **Re-recorded goldens are reviewed as images, never blessed unseen.** A golden nobody looked at is worth as much as one nobody compared.
+8. **No `(`, `)` or `,` in a backticked test name.** Kotlin/Native rejects them, so the test never compiles — let alone runs — on iOS, and the JVM run stays green and hides it. No task identifiers either, per the comment rules.
+
 ## Build & Test Commands
 
 ```bash
