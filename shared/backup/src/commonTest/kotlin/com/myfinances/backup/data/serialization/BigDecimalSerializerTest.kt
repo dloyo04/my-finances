@@ -32,7 +32,7 @@ class BigDecimalSerializerTest {
     }
 
     @Test
-    fun `encoded form is a JSON string, never a JSON number`() {
+    fun `encoded form is a JSON string and never a JSON number`() {
         val encoded = Json.encodeToString(BigDecimalSerializer, BigDecimal.parseString("19.99"))
 
         assertTrue(encoded.startsWith("\"") && encoded.endsWith("\""), "expected a quoted string, got $encoded")

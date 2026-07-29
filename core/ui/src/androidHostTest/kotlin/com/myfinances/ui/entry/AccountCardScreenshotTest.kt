@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.ui.ScreenshotFrame
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +32,7 @@ class AccountCardScreenshotTest {
     @Test
     fun `the ambient glass card renders in light theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 AccountCard(
                     icon = { BasicText(text = "₮") },
                     label = "Binance · USDT",
@@ -46,7 +47,7 @@ class AccountCardScreenshotTest {
     @Test
     fun `the ambient glass card renders in dark theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = true) {
+            ScreenshotFrame(darkTheme = true) {
                 AccountCard(
                     icon = { BasicText(text = "₮") },
                     label = "Binance · USDT",
@@ -67,7 +68,7 @@ class AccountCardScreenshotTest {
     @Test
     fun `card fill switches between the ambient and solid surface style`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Row {
                     AccountCard(
                         icon = { BasicText(text = "₮") },

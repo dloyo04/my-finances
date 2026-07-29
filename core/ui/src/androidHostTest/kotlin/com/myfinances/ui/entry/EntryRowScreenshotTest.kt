@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.ui.ScreenshotFrame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +31,7 @@ class EntryRowScreenshotTest {
     @Test
     fun `expense and income rows render distinctly in light theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     EntryRow(
                         icon = { BasicText(text = "↑") },
@@ -58,7 +59,7 @@ class EntryRowScreenshotTest {
     @Test
     fun `expense and income rows render distinctly in dark theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = true) {
+            ScreenshotFrame(darkTheme = true) {
                 Column {
                     EntryRow(
                         icon = { BasicText(text = "↑") },

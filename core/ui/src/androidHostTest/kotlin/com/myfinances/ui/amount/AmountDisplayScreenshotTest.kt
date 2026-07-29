@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.sp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.ui.ScreenshotFrame
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +32,7 @@ class AmountDisplayScreenshotTest {
     @Test
     fun `the balance and input readout sizes render distinctly in light theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     AmountDisplay(symbol = "$", amount = "1,250.00", sign = "+")
                     AmountDisplay(
@@ -50,7 +51,7 @@ class AmountDisplayScreenshotTest {
     @Test
     fun `the balance and input readout sizes render distinctly in dark theme`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = true) {
+            ScreenshotFrame(darkTheme = true) {
                 Column {
                     AmountDisplay(symbol = "$", amount = "1,250.00", sign = "+")
                     AmountDisplay(
@@ -74,7 +75,7 @@ class AmountDisplayScreenshotTest {
     @Test
     fun `positive and negative amounts carry their caller-supplied semantic color`() {
         composeTestRule.setContent {
-            BiyuyoTheme(darkTheme = false) {
+            ScreenshotFrame {
                 Column {
                     AmountDisplay(
                         symbol = "$",

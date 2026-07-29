@@ -33,7 +33,7 @@ class BackupExportServiceTest {
     )
 
     @Test
-    fun `export stamps the manifest with the current backup format version, app version and creation time`() {
+    fun `export stamps the manifest with the current format version and app version and creation time`() {
         val createdAt = Instant.parse("2026-07-09T12:00:00Z")
 
         val document = exportService.export(emptySnapshot(), appVersion = "1.2.3", createdAt = createdAt)
