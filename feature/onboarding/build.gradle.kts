@@ -54,7 +54,14 @@ kotlin {
             implementation(project(":shared:ledger"))
 
             implementation(libs.lifecycle.viewmodel.compose)
+            implementation(libs.lifecycle.runtime.compose)
             implementation(libs.kotlinx.datetime)
+
+            // The feature declares its own Koin module, like every `:shared:*`
+            // capability does. `koin-compose-viewmodel` rather than
+            // `koin-android`: this module also builds for iOS, and the Android
+            // artifact does not.
+            implementation(libs.koin.compose.viewmodel)
         }
 
         commonTest.dependencies {
@@ -71,6 +78,9 @@ kotlin {
             implementation(libs.androidx.test.core)
             implementation(libs.compose.ui.test.junit4)
             implementation(libs.androidx.activity.compose)
+            // The route drives a real ViewModel, whose `viewModelScope` needs a
+            // Main dispatcher a test controls.
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

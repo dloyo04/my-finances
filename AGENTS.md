@@ -18,15 +18,18 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 :shared:reporting      — Dashboard, P&L, cash-flow, export, net worth. `NetWorthService` and `ProfitAndLossService` accept a `DebtFilter` (default `EXCLUDE_DEBT`) to include/exclude debt-marked ledger entries; `DashboardService` always passes an explicit `DebtFilter.ALL` so dashboard totals never silently change when an entry is tagged as debt. Depends: :shared:ledger, :shared:categorization, :shared:sources, :shared:exchange (net worth consolidates account balances into base currency; exchange quotes are supplied as pure inputs, reporting never queries exchange's persistence layer)
 :shared:budgets        — Budget, AvailableToBudgetService (YNAB rollover). Depends: :shared:money, :shared:ledger (account balances), :shared:categorization, :shared:reporting (category spend via ProfitAndLossService; split entries flow through automatically)
 :shared:security       — NOT IMPLEMENTED. Empty placeholder module: build script only, no source, no dependencies, not re-exported by :shared. Intended to become a PIN/biometric gate. The app has no PIN or biometric protection today — see shared/security/README.md
-:shared:onboarding     — First-run wizard. `api` on :shared:money, `implementation` on :shared:ledger, :shared:categorization, :shared:sources (a sanctioned first-run coordinator — composes the ledger/categorization/sources/money public use-cases and ports to seed categories, create the first account, persist the base currency, and optionally create a first income source; owns its own Room-backed state store, never imports back). Public use cases: `SetupUseCase` (runs the fixed-order setup sequence), `HasCompletedSetupUseCase` (first-run-complete read), `HydrateBaseCurrencyUseCase` (applies the persisted base currency to `BaseCurrencyConfig` at app start). Wired via `OnboardingModule`/`OnboardingAndroidModule` (Koin), registered in `MyFinancesApplication`.
+:shared:onboarding     — First-run wizard. `api` on :shared:money, `implementation` on :shared:ledger, :shared:categorization, :shared:sources (a sanctioned first-run coordinator — composes the ledger/categorization/sources/money public use-cases and ports to seed categories, create the first account, persist the base currency, and optionally create a first income source; owns its own Room-backed state store, never imports back). Public use cases: `SetupUseCase` (runs the fixed-order setup sequence), `HasCompletedSetupUseCase` (first-run-complete read), `HydrateBaseCurrencyUseCase` (applies the persisted base currency to `BaseCurrencyConfig` — `SetupUseCase` persists that choice but never applies it, so hydration is the only thing that closes the gap). Wired via `OnboardingModule`/`OnboardingAndroidModule` (Koin), registered in `MyFinancesApplication`; the last two are CALLED by `androidApp`'s `StartupViewModel`, which is the first-run gate.
 :shared:goals          — SavingsGoal, GoalContribution, GoalAnalyticsService. Depends: :shared:money, :shared:ledger (linked-goal balance)
 :shared:backup         — Backup export/restore DTOs and pure services (full-replace, no encryption in v1). Depends: :shared:money, :shared:ledger, :shared:categorization, :shared:sources, :shared:recurring, :shared:budgets, :shared:goals (a deliberate broad exception — composing one portable bundle needs every in-scope capability's domain types; see shared/AGENTS.md for the carve-out)
 :shared               — Aggregator: re-exports all modules via api(project(...)). No domain logic.
 :core:designsystem     — Design tokens, BiyuyoTheme, vendored fonts, the SurfaceStyle contract, mesh gradient. NO components. The first Compose Multiplatform module in the repo (org.jetbrains.compose + the kotlin.plugin.compose compiler); takes compose.ui/foundation/runtime/components.resources and deliberately NOT compose.material3. Depends: nothing — no :shared:* of any kind. Declares iosArm64/iosSimulatorArm64 per PRD D1.
-:androidApp            — App shell + Room wiring. Depends: :shared only. Its UI is a 32-line "coming soon" placeholder (MainActivity) still on the androidx compose-bom — that placeholder is the ONLY androidx Compose and the ONLY Material3 in the app. Compose Multiplatform is the direction (PRD §6); the shell slice replaces this and consumes core/*.
+:core:ui               — The dumb component kit. Every component resolves its fill from the AMBIENT SurfaceStyle by default, so a screen declares its tier once. Depends: :core:designsystem — never :core:ui-glass, never any :shared:*.
+:core:ui-glass         — The real liquid-glass SurfaceStyle and its degradation ladder. Only the app selects it. Depends: :core:designsystem + backdrop.
+:feature:onboarding    — The first-run wizard: `OnboardingScreen` (dumb), `OnboardingViewModel` (state), `OnboardingRoute` (the container that resolves the ViewModel), and `onboardingFeatureModule` (its own Koin bindings). Depends: :core:designsystem, :core:ui, :shared:onboarding, :shared:money, :shared:ledger. A feature module depends on its SPECIFIC capability, not on the :shared aggregator — that is what stops it reaching into another capability.
+:androidApp            — Composition root: Koin startup, surface tier, and the first-run gate that decides between :feature:onboarding and the shell. Depends: :shared (aggregator only, never a specific :shared:* submodule) plus core/* and each feature it hosts. The dev component catalog still lives under the last dock tab as the palette/tier workbench.
 ```
 
-The UI layer (`core/*`, `feature/*`) is specified in `docs/frontend-prd.md` — read §6 for the target module map and §8 for the decisions behind it. Slices land in roadmap order (§7); `core/ui`, `core/ui-glass`, and the `feature/*` modules do not exist yet.
+The UI layer (`core/*`, `feature/*`) is specified in `docs/frontend-prd.md` — read §6 for the target module map and §8 for the decisions behind it. Slices land in roadmap order (§7); slices 0 through 4 have landed, so the remaining `feature/*` modules from that map do not exist yet.
 
 Golden rule for the UI layer: **`core/ui` must never depend on `core/ui-glass`.** The arrow points the other way — components are dumb, style is injected through `SurfaceStyle`.
 
@@ -74,10 +77,21 @@ Never import `material3`. Never hardcode a color literal in a component: clause 
 ./gradlew check
 ```
 
-This is an AGP 9 KMP layout. There is no `testDebugUnitTest`, no bare `test`, and no
-`compileDebugKotlinAndroid`. Verify a task exists with `./gradlew :<module>:tasks --all`
-before putting it in a doc — a task name that does not exist fails loudly, but a test
-suite that never runs passes silently.
+Every `:shared:*`, `:core:*` and `:feature:*` module is an AGP 9 KMP layout: there is no
+`testDebugUnitTest`, no bare `test`, and no `compileDebugKotlinAndroid` in any of them.
+Their tasks are `testAndroidHostTest`, `compileAndroidMain`, `compileKotlinIosArm64`.
+
+`:androidApp` is the exception, and the only one — it is an `com.android.application`
+module, so it DOES have `testDebugUnitTest`, `compileDebugKotlin` and `assembleDebug`:
+
+```bash
+./gradlew :feature:onboarding:testAndroidHostTest    # KMP module
+./gradlew :androidApp:testDebugUnitTest              # application module
+```
+
+Verify a task exists with `./gradlew :<module>:tasks --all` before putting it in a doc —
+a task name that does not exist fails loudly, but a test suite that never runs passes
+silently.
 
 ## Commit Convention
 

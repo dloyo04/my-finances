@@ -119,6 +119,9 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:ui"))
     implementation(project(":core:ui-glass"))
+    // The composition root is the one place allowed to know every feature — that
+    // is what a composition root IS. Features never see each other.
+    implementation(project(":feature:onboarding"))
 
     implementation(compose.runtime)
     implementation(compose.foundation)
@@ -126,9 +129,13 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.koin.android)
+    // `koinViewModel()` for the Compose Multiplatform side. `koin-android` only
+    // covers the androidx Compose artifacts this app no longer uses.
+    implementation(libs.koin.compose.viewmodel)
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
 
@@ -141,6 +148,14 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.navigation.compose)
+    // The startup gate is a suspending decision, so its test needs a controllable
+    // Main dispatcher — otherwise "still loading" is not a state any assertion can
+    // observe.
+    testImplementation(libs.kotlinx.coroutines.test)
+    // The Koin graph test opens the real database, and the production
+    // `BundledSQLiteDriver` has no native binary on the JVM host. Same
+    // substitution `:shared:ledger` and `:shared:onboarding` already make.
+    testImplementation(libs.sqlite.framework)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.espresso.core)
 }

@@ -3,8 +3,11 @@ package com.myfinances.android
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,22 +18,34 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.myfinances.android.catalog.ComponentCatalog
 import com.myfinances.android.shell.BiyuyoShell
 import com.myfinances.android.catalog.BackgroundStyle
 import com.myfinances.android.catalog.catalogPalettes
+import com.myfinances.android.startup.StartupState
+import com.myfinances.android.startup.StartupViewModel
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalBiyuyoColors
 import com.myfinances.designsystem.LocalBiyuyoSemanticColors
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
+import com.myfinances.feature.onboarding.OnboardingRoute
+import com.myfinances.ui.button.FilledButton
 import com.myfinances.uiglass.rememberBiyuyoBackdrop
 import com.myfinances.uiglass.rememberGlassSurfaceStyle
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Main entry Activity. Currently hosts the dev component catalog
- * ([ComponentCatalog]) — a temporary on-device gallery of the `:core:ui` kit
- * with live Solid⇄Glass, Claro⇄Oscuro, and palette switches. The real
- * navigation graph replaces this in the shell slice (slice 3).
+ * Main entry Activity, and the app's only composition root.
+ *
+ * It owns two things a screen never should: which surface tier is in force, and
+ * which of the app's two entry points is showing. The second is the first-run
+ * gate — onboarding sits BEFORE the shell rather than inside it, because a user
+ * with no account has nothing for the dock's destinations to show.
+ *
+ * The dev component catalog ([ComponentCatalog]) still lives under the last tab
+ * as the palette and tier workbench; it leaves once the real settings screen
+ * arrives.
  */
 class MainActivity : ComponentActivity() {
 
@@ -64,38 +79,80 @@ class MainActivity : ComponentActivity() {
                     LocalBiyuyoColors provides paletteColors,
                     LocalBiyuyoSemanticColors provides palette.semantic(darkTheme),
                 ) {
-                    // The placeholders live HERE, in the composition root, not
-                    // inside the shell. The shell takes its tabs as slots
-                    // precisely so that the temporary screens are visible in the
-                    // file that is itself temporary — when `feature.ledger`
-                    // arrives it replaces a lambda here, and there is no
-                    // stub inside the shell to hunt down.
-                    BiyuyoShell(
-                        dashboard = { ShellPlaceholder("Dashboard — slice 5") },
-                        movements = { ShellPlaceholder("Movimientos — slice 5") },
-                        // The component catalog keeps its home under the last
-                        // tab: it is the palette/tier workbench, and it stays
-                        // reachable until the shell has real screens to compare
-                        // against.
-                        settings = {
-                            ComponentCatalog(
-                                backdrop = backdrop,
-                                glassOn = glassOn,
-                                onToggleGlass = { glassOn = it },
-                                darkTheme = darkTheme,
-                                onToggleTheme = { darkTheme = it },
-                                meshColors = palette.meshFor(darkTheme),
-                                accent = palette.accent(darkTheme),
-                                paletteIndex = paletteIndex,
-                                onSelectPalette = { paletteIndex = it },
-                                backgroundStyle = backgroundStyle,
-                                onSelectBackground = { backgroundStyle = it },
-                            )
-                        },
-                    )
+                    val startupViewModel: StartupViewModel = koinViewModel()
+                    val startup by startupViewModel.state.collectAsStateWithLifecycle()
+
+                    when (startup) {
+                        // Not a spinner. The answer arrives in one database read,
+                        // and a spinner that flashes for 40ms is more noticeable
+                        // than an empty themed surface that becomes the app.
+                        StartupState.Loading -> Box(modifier = Modifier.fillMaxSize())
+
+                        StartupState.Failed -> StartupFailure(onRetry = startupViewModel::resolve)
+
+                        StartupState.FirstRun -> OnboardingRoute(
+                            onFinished = startupViewModel::resolve,
+                        )
+
+                        // The placeholders live HERE, in the composition root, not
+                        // inside the shell. The shell takes its tabs as slots
+                        // precisely so that the temporary screens are visible in the
+                        // file that is itself temporary — when `feature.ledger`
+                        // arrives it replaces a lambda here, and there is no
+                        // stub inside the shell to hunt down.
+                        StartupState.Ready -> BiyuyoShell(
+                            dashboard = { ShellPlaceholder("Dashboard — próximamente") },
+                            movements = { ShellPlaceholder("Movimientos — próximamente") },
+                            // The component catalog keeps its home under the last
+                            // tab: it is the palette/tier workbench, and it stays
+                            // reachable until the shell has real screens to compare
+                            // against.
+                            settings = {
+                                ComponentCatalog(
+                                    backdrop = backdrop,
+                                    glassOn = glassOn,
+                                    onToggleGlass = { glassOn = it },
+                                    darkTheme = darkTheme,
+                                    onToggleTheme = { darkTheme = it },
+                                    meshColors = palette.meshFor(darkTheme),
+                                    accent = palette.accent(darkTheme),
+                                    paletteIndex = paletteIndex,
+                                    onSelectPalette = { paletteIndex = it },
+                                    backgroundStyle = backgroundStyle,
+                                    onSelectBackground = { backgroundStyle = it },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * Shown when startup could not read the database.
+ *
+ * It offers a retry rather than only naming the problem: the failures this covers
+ * are transient far more often than they are terminal, and an error screen whose
+ * only exit is force-quitting the app is the blank screen again with words on it.
+ */
+@Composable
+private fun StartupFailure(onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(BiyuyoTheme.spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.md, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BasicText(
+            text = "No pudimos abrir tus datos",
+            style = BiyuyoTheme.typography.title.copy(color = BiyuyoTheme.colors.onSurface),
+        )
+        BasicText(
+            text = "Probá de nuevo. Si sigue fallando, reiniciá la aplicación.",
+            style = BiyuyoTheme.typography.body.copy(color = BiyuyoTheme.colors.onSurfaceVariant),
+        )
+        FilledButton(label = "Reintentar", onClick = onRetry)
     }
 }
 

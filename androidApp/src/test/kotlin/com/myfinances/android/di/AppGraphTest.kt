@@ -1,0 +1,67 @@
+package com.myfinances.android.di
+
+import android.app.Application
+import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.test.core.app.ApplicationProvider
+import com.myfinances.di.sharedAndroidModules
+import com.myfinances.di.sharedModules
+import com.myfinances.feature.onboarding.OnboardingViewModel
+import com.myfinances.android.startup.StartupViewModel
+import com.myfinances.ledger.db.AppDatabase
+import com.myfinances.ledger.db.createAppDatabase
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koin.android.ext.koin.androidContext
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.test.assertNotNull
+
+/**
+ * Proves the app's real Koin graph can build every ViewModel the composition root
+ * asks for.
+ *
+ * This is not ceremony. Koin resolution is LAZY, so a missing or mis-typed
+ * binding is not a compile error — `koinViewModel()` throws at first composition,
+ * on a device, in whichever build reaches it first. Nothing else in the test
+ * suite loads `appModules` at all.
+ *
+ * It loads the production lists rather than a hand-picked subset, because the
+ * failure being guarded against is precisely a module that was never added to
+ * one of them.
+ *
+ * Follows [com.myfinances.onboarding.di.OnboardingDiGraphTest]'s convention: an
+ * isolated `koinApplication`, never the global instance, closed at the end. The
+ * database driver is substituted for the same reason it is there — resolving the
+ * graph opens the real [AppDatabase], and the production `BundledSQLiteDriver`
+ * has no native binary under Robolectric. Loaded last so it wins the override.
+ */
+@RunWith(RobolectricTestRunner::class)
+// A plain Application, not the manifest's `MyFinancesApplication`: that one calls
+// `startKoin` in `onCreate`, which would leave a second, global container running
+// alongside the isolated one under test.
+@Config(sdk = [34], application = Application::class)
+class AppGraphTest {
+
+    private val hostSqliteDriver = module {
+        single<AppDatabase> {
+            createAppDatabase(context = androidContext(), driver = AndroidSQLiteDriver())
+        }
+    }
+
+    @Test
+    fun `the composition root can resolve every view model it asks for`() {
+        val app = koinApplication {
+            androidContext(ApplicationProvider.getApplicationContext())
+            modules(sharedModules + sharedAndroidModules + appModules + hostSqliteDriver)
+        }
+
+        // The gate, and the screen it opens. Between them they reach through the
+        // whole hexagon: view model -> use case -> port -> Room.
+        assertNotNull(app.koin.get<StartupViewModel>())
+        assertNotNull(app.koin.get<OnboardingViewModel>())
+
+        app.close()
+    }
+}
