@@ -11,16 +11,25 @@
 # right way to try another one, since Golden Rule 10 treats an edit here as
 # tampering with the review itself.
 #
-# DO NOT set this to `kiro` until the gga integration is fixed. gga feeds the
-# review prompt on stdin (lib/gga/providers.sh:454 and :1314), and Kiro CLI does
-# not read stdin — asked directly, it answers "The Kiro CLI chat doesn't pipe
-# stdin content into the conversation." The guardian therefore reviews an EMPTY
-# diff, STRICT_MODE correctly rejects the verdict-less reply, and every commit is
-# blocked. The only ways past it are disabling STRICT_MODE or --no-verify, both
-# of which Golden Rule 10 forbids. Kiro CLI can read a file path, so the fix
-# belongs in providers.sh: pass the prompt file's PATH in the instruction instead
-# of piping it.
-PROVIDER="kiro"
+# DO NOT set this to `kiro` until the gga integration is fixed. Tried, and it
+# blocks every commit that touches production Kotlin — measured on the real
+# pre-commit path, not inferred:
+#
+#   Provider: kiro / Files to review: OnboardingRoute.kt / Sending to kiro...
+#   > "there's no stdin content in your message"
+#   STRICT MODE: Failing due to ambiguous response        (commit rejected)
+#
+# gga feeds the review prompt on stdin (lib/gga/providers.sh:454 and :1314) and
+# Kiro CLI does not read stdin. Asked directly it says so itself: "The Kiro CLI
+# chat doesn't pipe stdin content into the conversation." So the guardian reviews
+# an EMPTY diff, STRICT_MODE correctly refuses the verdict-less reply, and the
+# only ways past it are disabling STRICT_MODE or --no-verify — both forbidden by
+# Golden Rule 10.
+#
+# The fix belongs in providers.sh, not here: Kiro CLI CAN read a file, and gga
+# already writes the prompt to one, so passing that path in the instruction
+# instead of piping it would work.
+PROVIDER="claude"
 
 # File patterns to include in review (comma-separated)
 # Kotlin Multiplatform project: review production Kotlin source only.
