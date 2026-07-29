@@ -2,20 +2,25 @@
 # https://github.com/your-org/gga
 
 # AI Provider (required)
-# Options: claude, gemini, codex, opencode, ollama:<model>, lmstudio[:model], github:<model>
-# Examples:
-#   PROVIDER="claude"
-#   PROVIDER="gemini"
-#   PROVIDER="codex"
-#   PROVIDER="opencode"
-#   PROVIDER="opencode:anthropic/claude-opus-4-5"
-#   PROVIDER="ollama:llama3.2"
-#   PROVIDER="ollama:codellama"
-#   PROVIDER="lmstudio"
-#   PROVIDER="lmstudio:qwen2.5-coder-7b-instruct"
-#   PROVIDER="github:gpt-4o"
-#   PROVIDER="github:deepseek-r1"
-PROVIDER="claude"
+# The full list this gga build accepts (`gga --help`), not the shorter one this
+# file used to carry — `cursor`, `kilo`, `kiro` and `minimax` were missing from
+# it, which is how a supported provider looks unsupported:
+#   claude, gemini, codex, opencode, cursor[:model], kilo[:model], kiro,
+#   ollama:<model>, lmstudio[:model], github:<model>, minimax[:model]
+# Overridable per-run with GGA_PROVIDER without editing this file — which is the
+# right way to try another one, since Golden Rule 10 treats an edit here as
+# tampering with the review itself.
+#
+# DO NOT set this to `kiro` until the gga integration is fixed. gga feeds the
+# review prompt on stdin (lib/gga/providers.sh:454 and :1314), and Kiro CLI does
+# not read stdin — asked directly, it answers "The Kiro CLI chat doesn't pipe
+# stdin content into the conversation." The guardian therefore reviews an EMPTY
+# diff, STRICT_MODE correctly rejects the verdict-less reply, and every commit is
+# blocked. The only ways past it are disabling STRICT_MODE or --no-verify, both
+# of which Golden Rule 10 forbids. Kiro CLI can read a file path, so the fix
+# belongs in providers.sh: pass the prompt file's PATH in the instruction instead
+# of piping it.
+PROVIDER="kiro"
 
 # File patterns to include in review (comma-separated)
 # Kotlin Multiplatform project: review production Kotlin source only.
@@ -34,10 +39,17 @@ EXCLUDE_PATTERNS="*Test.kt,*/commonTest/*,*/androidUnitTest/*,*/*Test/*"
 
 # File containing code review rules
 # Default: AGENTS.md
+#
+# ONE file, read with a plain `cat` — no includes, no globs. A rule that lives
+# only in skills/ is a rule the guardian cannot apply, which is why AGENTS.md
+# carries the enforced copy of the design-token rules.
 RULES_FILE="AGENTS.md"
 
 # Strict mode: fail if AI response is ambiguous
 # Default: true
+#
+# Keep it true. The failure mode it prevents is the expensive one: a review that
+# rambles without a verdict being read as approval.
 STRICT_MODE="true"
 
 # Timeout in seconds for AI provider response

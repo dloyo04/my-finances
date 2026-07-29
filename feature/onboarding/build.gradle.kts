@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
 }
 
 kotlin {
@@ -81,6 +82,22 @@ kotlin {
             // The route drives a real ViewModel, whose `viewModelScope` needs a
             // Main dispatcher a test controls.
             implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.roborazzi.core)
+            implementation(libs.roborazzi.compose)
         }
     }
+}
+
+roborazzi {
+    // Goldens live under source control, not build/ (which is gitignored and
+    // wiped by clean builds) — Roborazzi's own documented convention for
+    // committed reference images.
+    outputDir.set(file("src/androidHostTest/screenshots"))
+
+    // Slice-1 spike finding: sharing one output directory across multiple
+    // Roborazzi-enabled modules races under Gradle 9 (upstream issue #830,
+    // fixed by this opt-in in 1.65.0). Every Compose module with Roborazzi
+    // wired opts in, this feature included.
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    separateOutputDirs.set(true)
 }
