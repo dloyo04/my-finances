@@ -39,12 +39,27 @@ PROVIDER="claude"
 FILE_PATTERNS="*.kt"
 
 # File patterns to exclude from review (comma-separated)
-# Only needs to drop the *.kt files we don't want: tests.
-# - *Test.kt           -> test classes by naming convention (e.g. MoneyTest.kt)
-# - */commonTest/*     -> KMP shared tests
-# - */androidUnitTest/* -> Android JVM unit tests
-# - */*Test/*          -> any other test source set (androidInstrumentedTest, iosTest, ...)
-EXCLUDE_PATTERNS="*Test.kt,*/commonTest/*,*/androidUnitTest/*,*/*Test/*"
+#
+# EMPTY ON PURPOSE. Tests used to be excluded here, on the reasoning that the
+# guardian's job is production code. That reasoning did not survive contact with
+# the repo: every defect found in one recent slice lived in a file this exclusion
+# hid, and the suite was green through all of them.
+#
+# - Three tests passed with the behaviour they named deleted. One tapped a button
+#   below the fold, so nothing was submitted no matter what the button did.
+# - Two screenshot tests compared a component against itself — their KDoc claimed
+#   one copy was pinned to `SolidSurfaceStyle`; neither was.
+# - All eight dark-theme goldens were captured against a light window, because
+#   the theme provides colours but paints no background. One shipped showing a
+#   currency symbol with the amount beside it invisible.
+# - Eleven test names contained commas, which Kotlin/Native rejects, so those
+#   tests never compiled — let alone ran — on iOS.
+#
+# None of that is visible from production code. A test asserting the wrong thing
+# is worse than a missing test, because it also reports safety. Reviewing tests
+# costs a larger payload per commit; PRs here are capped at ~400 lines, so that
+# is affordable, and it is the cheaper side of the trade by a wide margin.
+EXCLUDE_PATTERNS=""
 
 # File containing code review rules
 # Default: AGENTS.md
