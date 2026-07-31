@@ -30,7 +30,12 @@ fun OnboardingRoute(
     OnboardingScreen(
         state = state,
         onFormChange = viewModel::onFormChange,
-        onSubmit = viewModel::submit,
+        onStart = viewModel::goToCurrency,
+        onCurrencyContinue = viewModel::goToAccount,
+        onAccountContinue = viewModel::goToSource,
+        onCreateSource = viewModel::finishSetup,
+        onSkipSource = viewModel::skipSource,
+        onRetry = viewModel::finishSetup,
         onContinue = onFinished,
         modifier = modifier,
     )

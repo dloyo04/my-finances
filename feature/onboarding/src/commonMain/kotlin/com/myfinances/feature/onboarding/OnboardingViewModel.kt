@@ -69,29 +69,69 @@ class OnboardingViewModel(
         _state.update { it.copy(form = form, failedStep = null) }
     }
 
+    /** Welcome -> Currency. Nothing to guard: the welcome step collects no input. */
+    fun goToCurrency() {
+        _state.update { it.copy(step = OnboardingStep.Currency) }
+    }
+
     /**
-     * Runs setup if the form is complete, and does nothing at all if it is not.
-     *
-     * Guarding here rather than only disabling the button: the button is one
-     * caller, and a screen that later submits on keyboard "done" would otherwise
-     * hand the domain a form the button would have refused.
+     * Currency -> Account. Guarded so a caller other than the (disabled-until-valid)
+     * button cannot advance past an unset currency.
      */
-    fun submit() {
+    fun goToAccount() {
+        if (!_state.value.currencyStepValid) return
+        _state.update { it.copy(step = OnboardingStep.Account) }
+    }
+
+    /** Account -> Source. Guarded the same way [goToAccount] is. */
+    fun goToSource() {
+        if (!_state.value.accountStepValid) return
+        _state.update { it.copy(step = OnboardingStep.Source) }
+    }
+
+    /**
+     * Leaves the income source blank and runs setup. Clearing the field first
+     * rather than branching around it in [finishSetup]: [toSetupInput] already
+     * turns a blank name into "no income source", so skipping and typing-then-
+     * clearing both go through the exact same path to the domain.
+     */
+    fun skipSource() {
+        _state.update { it.copy(form = it.form.copy(incomeSourceName = "")) }
+        finishSetup()
+    }
+
+    /**
+     * Runs (or re-runs) the first-run setup transaction. Reached from the Source
+     * step's own submit action and from the Error step's retry — the same call
+     * either way, since [SetupUseCase] is safe to re-run from wherever it
+     * stopped and the Error step collects no new input to merge in.
+     *
+     * Guarding on [OnboardingUiState.formIsValid] rather than only disabling the
+     * calling buttons: those buttons are two callers among what could be more,
+     * and neither should be able to hand the domain a form Currency or Account
+     * would have refused.
+     */
+    fun finishSetup() {
         val current = _state.value
-        if (!current.canSubmit) return
+        if (!current.formIsValid) return
 
         val input = current.form.toSetupInput(id = accountId, openingDate = today()) ?: return
 
-        _state.update { it.copy(isSubmitting = true, failedStep = null) }
+        // `failedStep` is NOT cleared here, unlike `onFormChange`. A retry from the
+        // Error step keeps `step == Error` for the whole in-flight window — only the
+        // result branch below moves it — so clearing `failedStep` early would leave
+        // that screen holding a null cause for a step it is still, visibly, on.
+        _state.update { it.copy(isSubmitting = true) }
         viewModelScope.launch {
             when (val result = runSetup(input)) {
                 is SetupResult.Success ->
-                    _state.update { it.copy(isSubmitting = false, step = OnboardingStep.Completed) }
+                    _state.update {
+                        it.copy(isSubmitting = false, step = OnboardingStep.Completed, failedStep = null)
+                    }
                 is SetupResult.FailedAt ->
-                    // The step stays where it was. Advancing on failure would
-                    // strand the user on a "done" screen for setup that did not
-                    // finish.
-                    _state.update { it.copy(isSubmitting = false, failedStep = result.step) }
+                    _state.update {
+                        it.copy(isSubmitting = false, step = OnboardingStep.Error, failedStep = result.step)
+                    }
             }
         }
     }
@@ -107,12 +147,20 @@ class OnboardingViewModel(
 internal fun OnboardingForm.toSetupInput(id: String, openingDate: LocalDate): SetupInput? {
     val currency = baseCurrency ?: return null
     val amount = openingBalance.toDecimalOrNull() ?: return null
-    // The fourth clause of `canSubmit`, mirrored for the same reason `submit()`
-    // re-guards: this function is `internal` and promises null for a form that
-    // does not hold a valid input. A negative balance does not — and letting it
-    // through means `Account.init{}` throws, which surfaces as FailedAt(ACCOUNT),
-    // the channel for repository errors rather than for a field to fix.
-    if (amount.startsWith("-")) return null
+    // Mirrors `OnboardingUiState.balanceProblem`/`accountStepValid`, which is why
+    // this reuses `isNegativeAmount` rather than a bare `startsWith("-")`: that
+    // bare check flags "-0" as negative even though the step's OWN gate accepts
+    // it as zero, so a "-0" balance would pass the Account step, reach Source,
+    // and make `finishSetup` silently return null — the Create/Skip buttons going
+    // dead with no message on screen, the exact symptom Test Integrity 4 exists
+    // to catch. One predicate for "is this negative", used everywhere the
+    // question is asked.
+    //
+    // A REAL negative balance still must not reach the domain: `Account.init{}`
+    // rejects it too, but that surfaces as FailedAt(ACCOUNT) — the channel built
+    // for repository errors — so a mistyped minus sign would read as "we could
+    // not create the account" instead of as a field the user can fix.
+    if (isNegativeAmount(amount)) return null
     if (accountName.isBlank()) return null
 
     return SetupInput(

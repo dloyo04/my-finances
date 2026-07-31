@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.onboarding.domain.SetupResult
@@ -65,34 +64,41 @@ class OnboardingRouteBehaviorTest {
         composeTestRule.waitForIdle()
     }
 
-    /** Fills the form the way a user would, so the submit button becomes enabled. */
-    private fun fillTheForm() {
+    /** Walks Welcome -> Currency -> Account -> Source, the way a user would. */
+    private fun walkToSource() {
+        composeTestRule.onNodeWithText(OnboardingLabels.WELCOME_CTA).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("USD").performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_CTA).performClick()
+        composeTestRule.waitForIdle()
+
         composeTestRule.onNodeWithContentDescription(OnboardingLabels.ACCOUNT_NAME)
-            .performScrollTo()
             .performTextInput("Cuenta corriente")
         composeTestRule.onNodeWithContentDescription(OnboardingLabels.OPENING_BALANCE)
-            .performScrollTo()
             .performTextInput("1000")
-        composeTestRule.onNodeWithText("USD").performScrollTo().performClick()
+        // No `performScrollTo`: this button lives in the step's footer, outside
+        // the scrolling content area, so it never needs scrolling into view.
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_CTA).performClick()
         composeTestRule.waitForIdle()
     }
 
     @Test
-    fun `opens on the form`() {
+    fun `opens on the welcome step`() {
         route()
 
-        composeTestRule.onNodeWithText(OnboardingLabels.TITLE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.WELCOME_TITLE).assertIsDisplayed()
     }
 
     @Test
     fun `a successful setup reaches the confirmation`() {
         route()
 
-        fillTheForm()
-        composeTestRule.onNodeWithText(OnboardingLabels.SUBMIT).performScrollTo().performClick()
+        walkToSource()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_SKIP).performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(OnboardingLabels.COMPLETED).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.DONE_TITLE).assertIsDisplayed()
     }
 
     @Test
@@ -103,20 +109,20 @@ class OnboardingRouteBehaviorTest {
         var finished = false
         route(onFinished = { finished = true })
 
-        fillTheForm()
-        composeTestRule.onNodeWithText(OnboardingLabels.SUBMIT).performScrollTo().performClick()
+        walkToSource()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_SKIP).performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText(OnboardingLabels.CONTINUE).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.DONE_CTA).performClick()
 
         assertTrue(finished, "the shell only opens if the route reports completion")
     }
 
     @Test
-    fun `a failed setup keeps the user on the form with the reason named`() {
+    fun `a failed setup moves to the Error step with the reason named`() {
         route(result = SetupResult.FailedAt(SetupResult.Step.ACCOUNT))
 
-        fillTheForm()
-        composeTestRule.onNodeWithText(OnboardingLabels.SUBMIT).performScrollTo().performClick()
+        walkToSource()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_SKIP).performClick()
         composeTestRule.waitForIdle()
 
         // `assertIsDisplayed`, not `assertExists`: the first version of this test
@@ -126,6 +132,6 @@ class OnboardingRouteBehaviorTest {
         composeTestRule.onNodeWithText(
             OnboardingLabels.failureMessage(SetupResult.Step.ACCOUNT),
         ).assertIsDisplayed()
-        composeTestRule.onNodeWithText(OnboardingLabels.COMPLETED).assertDoesNotExist()
+        composeTestRule.onNodeWithText(OnboardingLabels.DONE_TITLE).assertDoesNotExist()
     }
 }

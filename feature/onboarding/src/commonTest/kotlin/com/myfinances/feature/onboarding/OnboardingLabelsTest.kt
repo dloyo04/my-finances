@@ -1,10 +1,11 @@
 package com.myfinances.feature.onboarding
 
-import com.myfinances.money.CurrencyCode
+import com.myfinances.money.CurrencyDefinition
 import com.myfinances.onboarding.domain.SetupResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /**
  * What the screen SAYS, and which cause it says it about.
@@ -75,31 +76,48 @@ class OnboardingLabelsTest {
     }
 
     @Test
-    fun `the field and the button agree on every amount`() {
+    fun `the field and the Account step's own gate agree on every amount`() {
         // Two predicates deciding the same question is how they drift apart. This is
         // the invariant that keeps them from doing it: whenever the field reports a
-        // problem the button must be disabled, and whenever it reports none the button
-        // must be enabled — for a form that is otherwise complete.
+        // problem, `accountStepValid` must be false, and whenever it reports none,
+        // `accountStepValid` must be true — for a form that is otherwise complete.
         //
         // A BLANK amount is the one sanctioned disagreement and is deliberately absent
-        // from this list: the amount is required, so the button stays disabled, while
+        // from this list: the amount is required, so the step stays blocked, while
         // the field stays unmarked because a form in progress is not a mistake.
         val amounts = listOf("1500", "1500,00", "1,234.56", "0", "-0", "-5", "-1.500", "1.500", "x")
 
         amounts.forEach { typed ->
             val state = OnboardingUiState(
-                form = OnboardingForm(
-                    accountName = "Cuenta",
-                    openingBalance = typed,
-                    baseCurrency = CurrencyCode("USD"),
-                ),
+                form = OnboardingForm(accountName = "Cuenta", openingBalance = typed),
             )
 
             assertEquals(
                 state.balanceProblem == null,
-                state.canSubmit,
-                "\"$typed\": the field says ${state.balanceProblem} but canSubmit is ${state.canSubmit}",
+                state.accountStepValid,
+                "\"$typed\": the field says ${state.balanceProblem} but accountStepValid is ${state.accountStepValid}",
             )
         }
+    }
+
+    @Test
+    fun `every onboarding currency option names a code the real catalog still supports`() {
+        // `onboardingCurrencyOptions` hardcodes three codes rather than reading
+        // `CurrencyDefinition.all`, on purpose — this screen offers three, not
+        // the full catalog. That is only safe as long as those three codes stay
+        // real; this is what would catch the catalog dropping one of them.
+        onboardingCurrencyOptions.forEach { option ->
+            assertTrue(
+                CurrencyDefinition.isValid(option.code),
+                "\"${option.code}\" is no longer in CurrencyDefinition's catalog",
+            )
+        }
+    }
+
+    @Test
+    fun `no two onboarding currency options share a code`() {
+        val codes = onboardingCurrencyOptions.map { it.code }
+
+        assertEquals(codes.size, codes.toSet().size, "a duplicate code would make two rows select as one")
     }
 }

@@ -31,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 private val phoneViewport = DpSize(width = 360.dp, height = 560.dp)
 
 /**
- * The first screen a user ever sees, captured as pixels.
+ * The first-run wizard's six steps, captured as pixels.
  *
  * A duplicate of `core/ui`'s `ScreenshotFrame` rather than a reuse of it: test
  * source sets are not published, so a consumer module cannot import another
@@ -46,11 +46,11 @@ private val phoneViewport = DpSize(width = 360.dp, height = 560.dp)
  * nothing. That is not a hypothetical — it invalidated all eight of `core/ui`'s
  * dark goldens.
  *
- * The FIXED viewport is the other half. This screen scrolls, and its one real
- * defect so far was a failure banner that rendered correctly but off-screen
- * after the user tapped a button at the bottom. A capture sized to its own
- * content would have shown that banner happily and caught nothing. A phone-sized
- * frame shows what the user actually sees.
+ * The FIXED viewport is the other half. The data-entry steps scroll, and this
+ * screen's one real defect so far was a failure banner that rendered correctly
+ * but off-screen after the user tapped a button at the bottom. A capture sized
+ * to its own content would have shown that banner happily and caught nothing.
+ * A phone-sized frame shows what the user actually sees.
  */
 @Composable
 private fun OnboardingFrame(
@@ -89,7 +89,12 @@ class OnboardingScreenshotTest {
                 OnboardingScreen(
                     state = state,
                     onFormChange = {},
-                    onSubmit = {},
+                    onStart = {},
+                    onCurrencyContinue = {},
+                    onAccountContinue = {},
+                    onCreateSource = {},
+                    onSkipSource = {},
+                    onRetry = {},
                     onContinue = {},
                 )
             }
@@ -98,66 +103,101 @@ class OnboardingScreenshotTest {
     }
 
     @Test
-    fun `the empty form on first launch renders in light theme`() {
-        capture(OnboardingUiState())
+    fun `the welcome step renders in light theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.Welcome))
     }
 
     @Test
-    fun `the empty form on first launch renders in dark theme`() {
-        capture(OnboardingUiState(), darkTheme = true)
+    fun `the welcome step renders in dark theme`() {
+        // The mascot card's icon tint comes from `onColorFor(colors.primary)` —
+        // `primary` itself changes value between themes, so only a real capture
+        // in each theme proves the icon stays legible on both fills.
+        capture(OnboardingUiState(step = OnboardingStep.Welcome), darkTheme = true)
     }
 
     @Test
-    fun `a filled form renders with its submit control enabled`() {
+    fun `the currency step lists all three options with none chosen yet`() {
+        capture(OnboardingUiState(step = OnboardingStep.Currency))
+    }
+
+    @Test
+    fun `the currency step highlights the chosen option`() {
+        // Pairs with the golden above: between them they cover both border
+        // states `CurrencyOptionRow` draws — selected and unselected.
+        capture(OnboardingUiState(step = OnboardingStep.Currency, form = filledForm))
+    }
+
+    @Test
+    fun `the empty account step renders in light theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.Account))
+    }
+
+    @Test
+    fun `the empty account step renders in dark theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.Account), darkTheme = true)
+    }
+
+    @Test
+    fun `a filled account step renders with its continue control enabled`() {
         // Pairs with the empty golden above: between them they cover both states
-        // of the submit button, which is the one control whose appearance encodes
-        // whether the form is valid.
-        capture(OnboardingUiState(form = filledForm))
+        // of the continue button, which is the one control whose appearance
+        // encodes whether the step is valid.
+        capture(OnboardingUiState(step = OnboardingStep.Account, form = filledForm))
     }
 
     @Test
-    fun `a failed step renders its banner above the fields`() {
-        // The banner has to be legible against the destructive foreground colour
-        // AND positioned where the user will see it. Only a pixel capture inside
-        // a real viewport can show both at once.
-        capture(OnboardingUiState(form = filledForm, failedStep = SetupResult.Step.ACCOUNT))
+    fun `a refused amount shows its explanation under the field`() {
+        // The message is long and the field is mid-step, so this is as much a
+        // layout question as a wording one — exactly what a pixel capture
+        // answers and a behaviour test cannot.
+        capture(OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(openingBalance = "1.500")))
     }
 
     @Test
-    fun `a failed step renders its banner in dark theme`() {
-        // `semanticColors.destructive.fg` is theme-directional. A red that reads
-        // on white can vanish on near-black, and no behaviour test can tell.
+    fun `a negative amount gets its own explanation rather than the separator advice`() {
+        capture(OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(openingBalance = "-5")))
+    }
+
+    @Test
+    fun `the empty source step renders in light theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.Source))
+    }
+
+    @Test
+    fun `the submitting state names what is happening rather than freezing`() {
+        capture(OnboardingUiState(step = OnboardingStep.Source, form = filledForm, isSubmitting = true))
+    }
+
+    @Test
+    fun `a failed step names the cause and shows what already succeeded`() {
         capture(
-            OnboardingUiState(form = filledForm, failedStep = SetupResult.Step.BASE_CURRENCY),
+            OnboardingUiState(
+                step = OnboardingStep.Error,
+                form = filledForm,
+                failedStep = SetupResult.Step.INCOME_SOURCE,
+            ),
+        )
+    }
+
+    @Test
+    fun `a failed step renders in dark theme`() {
+        capture(
+            OnboardingUiState(
+                step = OnboardingStep.Error,
+                form = filledForm,
+                failedStep = SetupResult.Step.BASE_CURRENCY,
+            ),
             darkTheme = true,
         )
     }
 
     @Test
-    fun `the submitting state names what is happening rather than freezing`() {
-        capture(OnboardingUiState(form = filledForm, isSubmitting = true))
-    }
-
-    @Test
-    fun `the completed screen renders its confirmation and its way out`() {
+    fun `the completed step renders its confirmation and its way out`() {
         capture(OnboardingUiState(step = OnboardingStep.Completed))
     }
 
     @Test
-    fun `the completed screen renders in dark theme`() {
+    fun `the completed step renders in dark theme`() {
         capture(OnboardingUiState(step = OnboardingStep.Completed), darkTheme = true)
-    }
-
-    @Test
-    fun `a refused amount shows its explanation under the field`() {
-        // The message is long and the field is mid-form, so this is as much a layout
-        // question as a wording one — exactly what a pixel capture answers and a
-        // behaviour test cannot.
-        capture(OnboardingUiState(form = filledForm.copy(openingBalance = "1.500")))
-    }
-
-    @Test
-    fun `a negative amount gets its own explanation rather than the separator advice`() {
-        capture(OnboardingUiState(form = filledForm.copy(openingBalance = "-5")))
     }
 }

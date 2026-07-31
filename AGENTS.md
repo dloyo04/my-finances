@@ -46,6 +46,26 @@ Golden rule for the UI layer: **`core/ui` must never depend on `core/ui-glass`.*
 9. **Conventional commits, no AI attribution** — `feat(ledger): ...`, no `Co-Authored-By`.
 10. **Never bypass the GGA commit guardian** — bypassing the `gga` pre-commit audit (e.g. `git commit --no-verify`, disabling/removing the hook, or editing `.gga` to dodge a review) is EXPLICITLY PROHIBITED without prior authorization from the repo owner. If the guardian blocks a commit, fix the finding or ask — do not route around it.
 11. **Every visual value comes from a token, or says why not** — see Design Tokens below.
+12. **Read the reference screen before building or restyling one** — see Design Reference below. Skipping it once already shipped an onboarding wizard that matched none of its own design.
+
+## Design Reference
+
+The 29 reference screens live in the Claude Design project `MyFinances`
+(`3cb60293-b719-486e-8960-aac4dbac21cb`), read with the `DesignSync` tool — NOT in
+this repo. Before building or restyling any screen, open its reference file
+(`<Screen>.dc.html`) and build from it: copy, layout, flow, and what state each
+step needs — not necessarily its literal color hex values, which stay tokens
+(see Design Tokens below).
+
+**The screen wins over the token sheet when they disagree** (PRD D6).
+
+Brand: `BiyuyoEmotes.dc.html` — Biyuyito's reactions.
+
+This rule exists because it was skipped once: the first onboarding wizard was
+built from the PRD's prose alone and shipped looking nothing like
+`Onboarding.dc.html` — a six-step flow with a mascot, a currency shortlist, and
+a dedicated error step collapsed into one plain form. The fix cost a full
+redesign; reading the reference first costs one tool call.
 
 ## Design Tokens
 

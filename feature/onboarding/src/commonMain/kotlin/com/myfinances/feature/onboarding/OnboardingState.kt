@@ -5,13 +5,19 @@ import com.myfinances.money.CurrencyCode
 import com.myfinances.onboarding.domain.SetupResult
 
 /**
- * Where the wizard is. Deliberately NOT derived from
+ * Where the wizard is. Six screens, matching the reference design
+ * (`Onboarding.dc.html` in the Claude Design project) rather than
  * [SetupResult.Step], which enumerates what the USE CASE does internally
  * (seed categories, create account, persist currency, create income source).
- * Those are not screens: the user fills one form and the four run as one
- * transaction. Mapping them 1:1 would invent three screens nobody designed.
+ * Those are not screens: [Account] and [Source] each fill one field and the
+ * whole sequence runs as one transaction when [Source] is left or skipped.
+ *
+ * [Error] is reached only from that one transaction failing — never a distinct
+ * data-entry screen — and its retry re-runs the same transaction rather than
+ * sending the user back to re-type anything, since [SetupUseCase] is already
+ * safe to re-run from wherever it stopped.
  */
-enum class OnboardingStep { Account, Completed }
+enum class OnboardingStep { Welcome, Currency, Account, Source, Error, Completed }
 
 /**
  * The raw text the user has typed, before any of it becomes a domain type.
@@ -39,37 +45,78 @@ data class OnboardingForm(
  */
 @Immutable
 data class OnboardingUiState(
-    val step: OnboardingStep = OnboardingStep.Account,
+    val step: OnboardingStep = OnboardingStep.Welcome,
     val form: OnboardingForm = OnboardingForm(),
     val isSubmitting: Boolean = false,
     val failedStep: SetupResult.Step? = null,
 ) {
+    /** Whether a base currency has been chosen — gates leaving the Currency step. */
+    val currencyStepValid: Boolean
+        get() = form.baseCurrency != null
+
     /**
-     * Whether the form holds enough to build a valid [com.myfinances.onboarding.domain.SetupInput].
-     *
-     * Computed rather than stored, so it cannot fall out of sync with [form] —
-     * a stored flag would need updating at every edit site and would eventually
-     * miss one.
+     * Whether the account fields hold enough to move on — gates leaving the
+     * Account step. An amount is required, so a blank field blocks it even
+     * though [balanceProblem] deliberately leaves an empty field unmarked.
      */
-    val canSubmit: Boolean
-        get() = step == OnboardingStep.Account &&
-            !isSubmitting &&
-            form.accountName.isNotBlank() &&
-            form.baseCurrency != null &&
-            // An amount is required, so a blank field blocks submission even though
-            // [balanceProblem] deliberately leaves it unmarked.
+    val accountStepValid: Boolean
+        get() = form.accountName.isNotBlank() &&
             form.openingBalance.toDecimalOrNull() != null &&
-            // Delegated to [balanceProblem] rather than re-deciding here. This clause
-            // used to test `startsWith("-")` on its own, which meant the button and the
-            // field could disagree: "-0" is zero, so the field said nothing was wrong
-            // while the button stayed dead with no explanation anywhere on screen.
-            // One predicate, one answer.
-            //
-            // A negative is refused HERE, not by the domain. `Account.init{}` also
-            // rejects it, but that arrives as a FailedAt(ACCOUNT) — the channel built
-            // for repository errors — so a mistyped minus sign would read as "we could
-            // not create the account" instead of as a field the user can fix.
+            // Delegated to [balanceProblem] rather than re-testing the sign here.
+            // Two predicates deciding the same question is how a "-0" balance once
+            // ended up refused by this clause while the field itself said nothing
+            // was wrong — one predicate, one answer.
             balanceProblem == null
+
+    /**
+     * Whether the accumulated form holds enough to build a valid
+     * [com.myfinances.onboarding.domain.SetupInput]. Checked again HERE, at the
+     * point setup actually runs (leaving Source, or retrying from Error), for
+     * the same reason the single-screen guard this replaced existed: the
+     * Source step's buttons are one caller, and any future caller that reaches
+     * `finishSetup` without walking Currency and Account first must not hand
+     * the domain a form neither step would have accepted.
+     *
+     * The `step` clause is carried over from that same guard, not dropped —
+     * setup can now start from two different steps instead of one, but a
+     * completed wizard calling `finishSetup` again is exactly the case the old
+     * guard existed to refuse, and `currencyStepValid && accountStepValid` alone
+     * says nothing about `step`: both stay true on the Completed step too.
+     */
+    val formIsValid: Boolean
+        get() = !isSubmitting &&
+            (step == OnboardingStep.Source || step == OnboardingStep.Error) &&
+            currencyStepValid &&
+            accountStepValid
+
+    /**
+     * What already succeeded before [failedStep], in the fixed order
+     * [SetupResult.Step] runs — the reassurance the Error step shows so a
+     * retry does not read as starting over. Empty when nothing has failed.
+     *
+     * The income source's line names it only when [OnboardingForm.incomeSourceName]
+     * is non-blank: a user who skipped it never had one to save, and a chip
+     * claiming otherwise would be wrong the same way a misordered balance
+     * message once was.
+     */
+    val completedStepLabels: List<String>
+        get() {
+            val failed = failedStep ?: return emptyList()
+            val order = SetupResult.Step.entries
+            val failedIndex = order.indexOf(failed)
+            fun before(step: SetupResult.Step) = failedIndex > order.indexOf(step)
+
+            return buildList {
+                if (before(SetupResult.Step.CATEGORY_SEED)) add(OnboardingLabels.CATEGORIES_DONE)
+                if (before(SetupResult.Step.ACCOUNT)) add(OnboardingLabels.ACCOUNT_DONE)
+                if (before(SetupResult.Step.BASE_CURRENCY)) {
+                    add(OnboardingLabels.currencyDone(form.baseCurrency?.value.orEmpty()))
+                }
+                if (before(SetupResult.Step.INCOME_SOURCE) && form.incomeSourceName.isNotBlank()) {
+                    add(OnboardingLabels.SOURCE_DONE)
+                }
+            }
+        }
 
     /**
      * Why the typed balance cannot be used, or null when it is fine.

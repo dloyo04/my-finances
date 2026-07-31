@@ -1,6 +1,8 @@
 package com.myfinances.ui.color
 
 import androidx.compose.ui.graphics.Color
+import com.myfinances.designsystem.color.onColorDark
+import com.myfinances.designsystem.color.onColorLight
 import kotlin.math.pow
 
 /**
@@ -10,9 +12,6 @@ import kotlin.math.pow
  */
 private const val CROSSOVER_LUMINANCE = 0.179f
 
-/** The near-black used instead of pure black — softer, and still ~19:1 on white. */
-private val nearBlack = Color(0xFF111111)
-
 /** WCAG 2.1 relative luminance. */
 internal fun Color.relativeLuminance(): Float {
     fun channel(c: Float): Float =
@@ -21,14 +20,19 @@ internal fun Color.relativeLuminance(): Float {
 }
 
 /**
- * The readable label color for text drawn on top of [fill] — the `onPrimary`
- * role the design system has no token for yet.
+ * The readable label color for text or an icon drawn on top of [fill] — the
+ * `onPrimary` role the design system has no token for yet.
  *
  * A hardcoded white label only works while `primary` stays dark. It cannot in
  * dark themes: there `primary` must be LIGHT to remain readable as a label on
  * a dark background (Outlined/Text/Tonal buttons all use it that way), and
  * white on a light fill measures as low as 1.8:1. No single palette value
  * satisfies both uses, so the label has to adapt to the fill instead.
+ *
+ * Public rather than `internal`: every button variant in this module already
+ * relies on it, and a feature screen painting its own content directly onto
+ * `colors.primary` (e.g. an icon inside a brand-filled card) needs the same
+ * answer rather than a second, undocumented tint.
  */
-internal fun onColorFor(fill: Color): Color =
-    if (fill.relativeLuminance() > CROSSOVER_LUMINANCE) nearBlack else Color.White
+fun onColorFor(fill: Color): Color =
+    if (fill.relativeLuminance() > CROSSOVER_LUMINANCE) onColorDark else onColorLight

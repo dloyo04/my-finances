@@ -65,3 +65,16 @@ val darkBiyuyoColors = BiyuyoColors(
  * enumerable alongside either set.
  */
 val backdropBlue = Color(0xFF2F6FB0)
+
+/**
+ * The two colors `onColorFor` (`core/ui`) picks between for content painted on
+ * an arbitrary fill it does not resolve from this file's roles — the same
+ * "not a surface or semantic role" shape as [backdropBlue]. Neither is a
+ * theme-directional pair: the choice between them is decided by the FILL's
+ * own measured luminance, not by light/dark mode, so there is one light value
+ * and one dark value rather than two of each.
+ */
+val onColorDark = Color(0xFF111111)
+
+/** See [onColorDark]. Pure white needs no softening the way [onColorDark] softens black. */
+val onColorLight = Color(0xFFFFFFFF)
