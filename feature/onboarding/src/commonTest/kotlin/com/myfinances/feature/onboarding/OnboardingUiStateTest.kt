@@ -19,6 +19,7 @@ class OnboardingUiStateTest {
         accountName = "Cuenta corriente",
         openingBalance = "1000",
         baseCurrency = CurrencyCode("USD"),
+        accountCurrency = CurrencyCode("USD"),
     )
 
     @Test

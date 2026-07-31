@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.money.Money
 import com.myfinances.onboarding.domain.FirstAccountInput
-import com.myfinances.onboarding.domain.FirstAccountType
 import com.myfinances.onboarding.domain.FirstIncomeSourceInput
 import com.myfinances.onboarding.domain.SetupInput
 import com.myfinances.onboarding.domain.SetupResult
@@ -77,10 +76,26 @@ class OnboardingViewModel(
     /**
      * Currency -> Account. Guarded so a caller other than the (disabled-until-valid)
      * button cannot advance past an unset currency.
+     *
+     * Seeds [OnboardingForm.accountCurrency] from [OnboardingForm.baseCurrency] the
+     * FIRST time this step is reached, if nothing has set it yet — a starting guess
+     * for the account currency picker, not a lock. The two fields are independent
+     * from here on: an account in a different currency than the net-worth base
+     * currency is the ordinary multi-currency case, not an edge case to prevent.
      */
     fun goToAccount() {
-        if (!_state.value.currencyStepValid) return
-        _state.update { it.copy(step = OnboardingStep.Account) }
+        val current = _state.value
+        if (!current.currencyStepValid) return
+        _state.update {
+            it.copy(
+                step = OnboardingStep.Account,
+                form = if (it.form.accountCurrency == null) {
+                    it.form.copy(accountCurrency = it.form.baseCurrency)
+                } else {
+                    it.form
+                },
+            )
+        }
     }
 
     /** Account -> Source. Guarded the same way [goToAccount] is. */
@@ -145,7 +160,11 @@ class OnboardingViewModel(
  * source would create a real record nobody asked for.
  */
 internal fun OnboardingForm.toSetupInput(id: String, openingDate: LocalDate): SetupInput? {
-    val currency = baseCurrency ?: return null
+    val netWorthCurrency = baseCurrency ?: return null
+    // The account's OWN currency, independent of `netWorthCurrency` — see
+    // `OnboardingForm.accountCurrency`'s own KDoc for why these are two fields,
+    // not one reused twice.
+    val currency = accountCurrency ?: return null
     val amount = openingBalance.toDecimalOrNull() ?: return null
     // Mirrors `OnboardingUiState.balanceProblem`/`accountStepValid`, which is why
     // this reuses `isNegativeAmount` rather than a bare `startsWith("-")`: that
@@ -163,23 +182,41 @@ internal fun OnboardingForm.toSetupInput(id: String, openingDate: LocalDate): Se
     if (isNegativeAmount(amount)) return null
     if (accountName.isBlank()) return null
 
+    // Optional, mirroring `accountStepValid`'s own `minimumBalanceProblem == null`
+    // gate: a blank field means "no minimum", not zero — those are different
+    // settings (`alertEnabled` can still be off with `minimumBalance` unset).
+    // A typed value that fails to parse is refused here too, the same way a bad
+    // `openingBalance` is, rather than silently dropped.
+    val minimumBalanceMoney = minimumBalance.trim().takeIf { it.isNotBlank() }?.let { typed ->
+        val parsedMinimum = typed.toDecimalOrNull() ?: return null
+        if (isNegativeAmount(parsedMinimum)) return null
+        Money(BigDecimal.parseString(parsedMinimum), currency)
+    }
+
     return SetupInput(
         account = FirstAccountInput(
             id = id,
             name = accountName.trim(),
-            // The first account defaults to CASH: it is the only type that
-            // needs no institution behind it, so it is the one every user can
-            // answer for. Choosing a type is a later screen, not a first-run
-            // blocker.
-            accountType = FirstAccountType.CASH,
+            accountType = accountType,
             currency = currency,
             openingBalance = Money(BigDecimal.parseString(amount), currency),
             openingDate = openingDate,
+            minimumBalance = minimumBalanceMoney,
+            alertEnabled = alertEnabled,
+            warningThresholdRatio = warningThresholdPercent / 100.0,
         ),
-        baseCurrency = currency,
+        baseCurrency = netWorthCurrency,
         incomeSource = incomeSourceName.trim()
             .takeIf { it.isNotBlank() }
-            ?.let { FirstIncomeSourceInput(id = FirstIncomeSourceInput.idFor(id), name = it) },
+            ?.let {
+                FirstIncomeSourceInput(
+                    id = FirstIncomeSourceInput.idFor(id),
+                    name = it,
+                    isSeparateContext = incomeSourceSeparateContext,
+                    icon = incomeSourceIcon,
+                    color = incomeSourceColor,
+                )
+            },
     )
 }
 

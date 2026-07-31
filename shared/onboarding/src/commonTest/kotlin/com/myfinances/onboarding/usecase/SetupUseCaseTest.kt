@@ -394,6 +394,36 @@ class SetupUseCaseTest {
     }
 
     @Test
+    fun `a retry updates the income source's icon color and context flag too`() = runTest {
+        // Same defect class as the rename test above, for the three fields
+        // `FuenteIngresoEdit.dc.html` added: a name-only comparison would find the
+        // row, see nothing to change, and leave the user's edit invisible.
+        val incomeSourceRepository = FakeIncomeSourceRepository()
+        val useCase = buildUseCase(incomeSourceRepository = incomeSourceRepository)
+        val source = FirstIncomeSourceInput(
+            id = FirstIncomeSourceInput.idFor(account.id),
+            name = "Sueldo",
+            isSeparateContext = false,
+            icon = "money",
+            color = "green",
+        )
+        useCase(SetupInput(account = account, baseCurrency = CurrencyCode("USD"), incomeSource = source))
+
+        useCase(
+            SetupInput(
+                account = account,
+                baseCurrency = CurrencyCode("USD"),
+                incomeSource = source.copy(isSeparateContext = true, icon = "handshake", color = "blue"),
+            ),
+        )
+
+        val stored = incomeSourceRepository.getById(FirstIncomeSourceInput.idFor(account.id))
+        assertEquals("handshake", stored?.icon)
+        assertEquals("blue", stored?.color)
+        assertTrue(stored?.isSeparateContext == true)
+    }
+
+    @Test
     fun `clearing the income source on a re-run archives the one already created`() = runTest {
         // The third arm of step 4, and the one that misleads: create and rename were
         // covered, removal was not. Without it the user clears the field, submits,
@@ -468,9 +498,15 @@ class SetupUseCaseTest {
         // The outcome, not the mechanism. The idempotency test above counts
         // `createCallCount == 0`, which is satisfied by an update that quietly
         // rewrites the row — and that is exactly how the defect this pins shipped:
-        // the account step rebuilt `Account` from scratch, resetting the six fields
+        // the account step rebuilt `Account` from scratch, resetting fields
         // `FirstAccountInput` does not carry. One of them is `archivedAt`, so a
         // re-run UN-ARCHIVED a soft-deleted account.
+        //
+        // `v2BankInstitutionId` stands in for "a field this input still knows
+        // nothing about" — `alertEnabled`/`minimumBalance`/`warningThresholdRatio`
+        // used to be in that set too, until `AccountEdit.dc.html` turned out to ask
+        // for them at first-run creation as well; they are onboarding-owned fields
+        // now; ROUND-TRIPPING them is covered by the balance-alert tests below.
         val archived = Instant.parse("2026-03-01T10:00:00Z")
         val accountRepository = FakeAccountRepository(
             initialAccounts = listOf(
@@ -482,7 +518,7 @@ class SetupUseCaseTest {
                     openingBalance = account.openingBalance,
                     openingDate = account.openingDate,
                     archivedAt = archived,
-                    alertEnabled = true,
+                    v2BankInstitutionId = "pre-existing-bank-link",
                 ),
             ),
         )
@@ -493,6 +529,51 @@ class SetupUseCaseTest {
         val stored = accountRepository.getById(account.id)
         assertEquals("Renombrada", stored?.name, "the edit still has to land")
         assertEquals(archived, stored?.archivedAt, "a re-run must not resurrect an archived account")
-        assertTrue(stored?.alertEnabled == true, "settings the wizard never asked about must survive")
+        assertEquals(
+            "pre-existing-bank-link",
+            stored?.v2BankInstitutionId,
+            "a field the wizard never asked about must survive",
+        )
+    }
+
+    @Test
+    fun `balance-alert fields the form sets round-trip through account creation`() = runTest {
+        // The other half of the field list above: these three used to be exactly
+        // what this file's neighbour test proved DIDN'T round-trip (onboarding never
+        // asked, so it never carried them). Now the wizard does ask, and this pins
+        // that the answer actually reaches the stored account.
+        val accountRepository = FakeAccountRepository()
+        val useCase = buildUseCase(accountRepository = accountRepository)
+
+        useCase(
+            SetupInput(
+                account = account.copy(
+                    minimumBalance = Money(BigDecimal.fromInt(50), account.currency),
+                    alertEnabled = true,
+                    warningThresholdRatio = 1.5,
+                ),
+                baseCurrency = CurrencyCode("USD"),
+            ),
+        )
+
+        val stored = accountRepository.getById(account.id)
+        assertEquals(Money(BigDecimal.fromInt(50), account.currency), stored?.minimumBalance)
+        assertTrue(stored?.alertEnabled == true)
+        assertEquals(1.5, stored?.warningThresholdRatio)
+    }
+
+    @Test
+    fun `an unset warning threshold falls back to the account entity's own default`() = runTest {
+        // `FirstAccountInput.warningThresholdRatio` is nullable so a form that never
+        // touched the stepper does not have to restate `Account`'s own default —
+        // this is what proves the fallback actually fires rather than persisting null
+        // or crashing on it.
+        val accountRepository = FakeAccountRepository()
+        val useCase = buildUseCase(accountRepository = accountRepository)
+
+        useCase(SetupInput(account = account.copy(warningThresholdRatio = null), baseCurrency = CurrencyCode("USD")))
+
+        val stored = accountRepository.getById(account.id)
+        assertEquals(com.myfinances.ledger.domain.Account.DEFAULT_WARNING_THRESHOLD_RATIO, stored?.warningThresholdRatio)
     }
 }

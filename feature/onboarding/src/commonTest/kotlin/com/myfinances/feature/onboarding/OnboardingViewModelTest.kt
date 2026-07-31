@@ -120,6 +120,38 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun `goToAccount seeds the account currency from the base currency as a starting guess`() {
+        val vm = viewModel()
+        vm.onFormChange(OnboardingForm(baseCurrency = CurrencyCode("EUR")))
+        vm.goToCurrency()
+
+        vm.goToAccount()
+
+        assertEquals(CurrencyCode("EUR"), vm.state.value.form.accountCurrency)
+    }
+
+    @Test
+    fun `an account in a different currency than the base currency reaches the domain as such`() = runTest(dispatcher) {
+        // The whole point of keeping the two fields separate: an account's own
+        // currency is not re-derived from the base currency after `goToAccount`
+        // seeds it, and a form that changes one must not silently change the other.
+        val setup = FakeSetup(SetupResult.Success)
+        val vm = viewModel(setup)
+        vm.onFormChange(validForm.copy(baseCurrency = CurrencyCode("USD")))
+        vm.goToCurrency()
+        vm.goToAccount()
+        vm.onFormChange(vm.state.value.form.copy(accountCurrency = CurrencyCode("VES")))
+        vm.goToSource()
+
+        vm.finishSetup()
+        advanceUntilIdle()
+
+        assertEquals(1, setup.calls)
+        assertEquals(CurrencyCode("VES"), setup.lastInput?.account?.currency, "the account keeps its own currency")
+        assertEquals(CurrencyCode("USD"), setup.lastInput?.baseCurrency, "net worth still reports in the base currency")
+    }
+
+    @Test
     fun `goToSource is refused while the account fields are incomplete`() {
         val vm = viewModel()
         vm.onFormChange(OnboardingForm(baseCurrency = CurrencyCode("USD")))

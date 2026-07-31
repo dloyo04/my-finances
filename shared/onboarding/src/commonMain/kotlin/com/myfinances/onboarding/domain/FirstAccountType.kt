@@ -12,11 +12,12 @@ import com.myfinances.ledger.domain.AccountType
  * compiled only because the single caller happened to declare `:shared:ledger` itself;
  * the second consumer would have hit an unresolved reference in a file it never touched.
  *
- * Two values, not the ledger's four. That gap is the whole point: the ledger models every
- * account the app will ever hold, while this asks the one question a first-time user can
- * actually answer before they have seen anything. SAVINGS and CREDIT_CARD_RESERVED are
- * reachable from the account screens once the app is open — where there is room to explain
- * what they mean.
+ * All four of the ledger's kinds, not a subset. That WAS two — CASH/BANK only, on the
+ * reasoning that SAVINGS/CREDIT_CARD needed a screen with room to explain them — until the
+ * reference design (`AccountEdit.dc.html`) turned out to already show all four in first-run
+ * account creation, no explanation needed beyond the label and icon a type picker already
+ * carries. The gap this enum exists to hold (translate the ledger's vocabulary at the one
+ * boundary that meets it) stays the same; only which values cross it changed.
  */
 enum class FirstAccountType {
     /** Money on hand. The only kind that needs no institution behind it. */
@@ -24,6 +25,12 @@ enum class FirstAccountType {
 
     /** A checking or everyday account at a bank. */
     BANK,
+
+    /** A savings account — still liquid, still counted in the dashboard balance. */
+    SAVINGS,
+
+    /** Reserved for v1.2 liability semantics; a plain running-balance account until then. */
+    CREDIT_CARD,
 }
 
 /**
@@ -36,4 +43,6 @@ enum class FirstAccountType {
 internal fun FirstAccountType.toLedgerType(): AccountType = when (this) {
     FirstAccountType.CASH -> AccountType.CASH
     FirstAccountType.BANK -> AccountType.BANK
+    FirstAccountType.SAVINGS -> AccountType.SAVINGS
+    FirstAccountType.CREDIT_CARD -> AccountType.CREDIT_CARD_RESERVED
 }

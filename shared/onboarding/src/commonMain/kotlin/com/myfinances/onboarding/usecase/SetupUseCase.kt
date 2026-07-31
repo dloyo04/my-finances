@@ -62,6 +62,11 @@ class SetupUseCase(
             // Translated HERE, at the one place onboarding meets the ledger.
             val accountType = input.account.accountType.toLedgerType()
             val existing = accountRepository.getById(input.account.id)
+            // `Account`'s own default applies whenever the form left the ratio
+            // unset — `FirstAccountInput` never restates that number, so the two
+            // cannot drift out of sync the way two separately-typed defaults could.
+            val warningThresholdRatio = input.account.warningThresholdRatio
+                ?: Account.DEFAULT_WARNING_THRESHOLD_RATIO
             if (existing == null) {
                 createAccountUseCase(
                     Account(
@@ -71,13 +76,15 @@ class SetupUseCase(
                         currency = input.account.currency,
                         openingBalance = input.account.openingBalance,
                         openingDate = input.account.openingDate,
+                        minimumBalance = input.account.minimumBalance,
+                        alertEnabled = input.account.alertEnabled,
+                        warningThresholdRatio = warningThresholdRatio,
                     ),
                 )
             } else {
-                // COPIED, never rebuilt. `Account` carries six fields that
-                // `FirstAccountInput` knows nothing about — `archivedAt`,
-                // `minimumBalance`, `alertEnabled`, `warningThresholdRatio` and the two
-                // bank-link ids. Constructing a fresh one here would reset all six on
+                // COPIED, never rebuilt. `Account` carries three fields that
+                // `FirstAccountInput` still knows nothing about — `archivedAt` and the
+                // two bank-link ids. Constructing a fresh one here would reset those on
                 // every re-run, and resetting `archivedAt` would UN-ARCHIVE a
                 // soft-deleted account, which Golden Rule 6 exists to prevent. Same
                 // shape the income-source arm below already uses.
@@ -88,6 +95,9 @@ class SetupUseCase(
                         currency = input.account.currency,
                         openingBalance = input.account.openingBalance,
                         openingDate = input.account.openingDate,
+                        minimumBalance = input.account.minimumBalance,
+                        alertEnabled = input.account.alertEnabled,
+                        warningThresholdRatio = warningThresholdRatio,
                     ),
                 )
             }
@@ -129,16 +139,33 @@ class SetupUseCase(
             } else {
                 val existing = incomeSourceRepository.getById(source.id)
                 when {
-                    existing == null -> createIncomeSourceUseCase(source.id, source.name)
-                    // `archivedAt` is checked as well as the name, because a user can
-                    // clear the field, retry, and then change their mind. `getById`
-                    // returns archived rows, and `copy(name = ...)` preserves
-                    // `archivedAt` — so comparing names alone would find the row, see
-                    // nothing to change, and leave them on "all done" over an income
-                    // source that stays invisible. Re-adding one has to un-archive it.
-                    existing.archivedAt != null || existing.name != source.name ->
+                    existing == null -> createIncomeSourceUseCase(
+                        id = source.id,
+                        name = source.name,
+                        isSeparateContext = source.isSeparateContext,
+                        icon = source.icon,
+                        color = source.color,
+                    )
+                    // `archivedAt` is checked as well as the name/icon/color/context,
+                    // because a user can clear the field, retry, and then change their
+                    // mind. `getById` returns archived rows, and `copy(name = ...)`
+                    // preserves `archivedAt` — so comparing the name alone would find
+                    // the row, see nothing to change, and leave them on "all done" over
+                    // an income source that stays invisible OR shows the wrong icon.
+                    // Re-adding one has to un-archive it.
+                    existing.archivedAt != null ||
+                        existing.name != source.name ||
+                        existing.isSeparateContext != source.isSeparateContext ||
+                        existing.icon != source.icon ||
+                        existing.color != source.color ->
                         incomeSourceRepository.update(
-                            existing.copy(name = source.name, archivedAt = null),
+                            existing.copy(
+                                name = source.name,
+                                isSeparateContext = source.isSeparateContext,
+                                icon = source.icon,
+                                color = source.color,
+                                archivedAt = null,
+                            ),
                         )
                 }
             }

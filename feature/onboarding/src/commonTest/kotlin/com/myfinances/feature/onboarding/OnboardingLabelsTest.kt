@@ -1,5 +1,6 @@
 package com.myfinances.feature.onboarding
 
+import com.myfinances.money.CurrencyCode
 import com.myfinances.money.CurrencyDefinition
 import com.myfinances.onboarding.domain.SetupResult
 import kotlin.test.Test
@@ -89,7 +90,11 @@ class OnboardingLabelsTest {
 
         amounts.forEach { typed ->
             val state = OnboardingUiState(
-                form = OnboardingForm(accountName = "Cuenta", openingBalance = typed),
+                form = OnboardingForm(
+                    accountName = "Cuenta",
+                    openingBalance = typed,
+                    accountCurrency = CurrencyCode("USD"),
+                ),
             )
 
             assertEquals(

@@ -37,6 +37,7 @@ class OnboardingScreenBehaviorTest {
         accountName = "Cuenta corriente",
         openingBalance = "1000",
         baseCurrency = CurrencyCode("USD"),
+        accountCurrency = CurrencyCode("USD"),
     )
 
     private fun screen(
@@ -141,10 +142,13 @@ class OnboardingScreenBehaviorTest {
 
     @Test
     fun `the account step asks for the account name and the opening balance`() {
+        // Scrolled to: the step's own header icon, step label, title and subtitle
+        // sit above both fields, and the wider paragraph spacing + padding this
+        // step gained pushes the second field below the fold by default.
         screen(state = OnboardingUiState(step = OnboardingStep.Account))
 
-        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_NAME).assertIsDisplayed()
-        composeTestRule.onNodeWithText(OnboardingLabels.OPENING_BALANCE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_NAME).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.OPENING_BALANCE).performScrollTo().assertIsDisplayed()
     }
 
     @Test

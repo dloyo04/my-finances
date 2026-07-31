@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
 
                         StartupState.FirstRun -> OnboardingRoute(
                             onFinished = startupViewModel::resolve,
+                            darkTheme = darkTheme,
                         )
 
                         // The placeholders live HERE, in the composition root, not

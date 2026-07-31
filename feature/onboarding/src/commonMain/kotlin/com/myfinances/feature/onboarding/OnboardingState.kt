@@ -2,6 +2,7 @@ package com.myfinances.feature.onboarding
 
 import androidx.compose.runtime.Immutable
 import com.myfinances.money.CurrencyCode
+import com.myfinances.onboarding.domain.FirstAccountType
 import com.myfinances.onboarding.domain.SetupResult
 
 /**
@@ -32,8 +33,40 @@ data class OnboardingForm(
     val accountName: String = "",
     val openingBalance: String = "",
     val baseCurrency: CurrencyCode? = null,
+    // The account's OWN currency — deliberately a separate field from
+    // [baseCurrency]. That one is what net worth gets reported in; this one is
+    // whatever the account actually holds, and the two can differ (a USD base
+    // currency with a bolívar or USDT account is the ordinary case this field
+    // exists for). `OnboardingViewModel.goToAccount` seeds it from
+    // [baseCurrency] as a starting guess the user can change, the one time they
+    // are allowed to drift apart — never re-derived from it afterward.
+    val accountCurrency: CurrencyCode? = null,
+    val accountType: FirstAccountType = FirstAccountType.CASH,
+    // Optional balance-alert fields — `AccountEdit.dc.html` asks for these at
+    // creation time too, not only from the account screens once the app is open.
+    val minimumBalance: String = "",
+    val alertEnabled: Boolean = false,
+    // A whole percent (100..300, matching `AccountEdit.dc.html`'s own stepper
+    // range), not a typed string: the design's own control is a stepper, never
+    // free text, so there is no parse-failure state to represent here the way
+    // [openingBalance]/[minimumBalance] need one.
+    val warningThresholdPercent: Int = defaultWarningThresholdPercent,
     val incomeSourceName: String = "",
+    // Optional income-source appearance — `FuenteIngresoEdit.dc.html` asks for
+    // both at creation time too. Defaults match that file's own "create" mode.
+    val incomeSourceIcon: String = defaultIncomeSourceIcon,
+    val incomeSourceColor: String = defaultIncomeSourceColor,
+    val incomeSourceSeparateContext: Boolean = false,
 )
+
+/** `AccountEdit.dc.html`'s own default alert threshold: warn at 120% of the minimum. */
+const val defaultWarningThresholdPercent: Int = 120
+
+/** `FuenteIngresoEdit.dc.html`'s own "create" mode default icon. */
+const val defaultIncomeSourceIcon: String = "money"
+
+/** `FuenteIngresoEdit.dc.html`'s own "create" mode default color. */
+const val defaultIncomeSourceColor: String = "green"
 
 /**
  * Everything the first-run screen renders.
@@ -66,7 +99,17 @@ data class OnboardingUiState(
             // Two predicates deciding the same question is how a "-0" balance once
             // ended up refused by this clause while the field itself said nothing
             // was wrong — one predicate, one answer.
-            balanceProblem == null
+            balanceProblem == null &&
+            // Optional, so a blank field must not block the step — only a typed
+            // value that fails to parse should. Same reasoning as [balanceProblem]
+            // being null on a blank field: a field nobody has touched is not a
+            // mistake.
+            minimumBalanceProblem == null &&
+            // Always seeded by `goToAccount` before this step is ever reached, but
+            // checked anyway: this getter is the one place both `finishSetup` and
+            // the screen's own button trust, and a future caller reaching the
+            // Account step some other way must not hand the domain a null currency.
+            form.accountCurrency != null
 
     /**
      * Whether the accumulated form holds enough to build a valid
@@ -147,6 +190,26 @@ data class OnboardingUiState(
                 // ambiguous: "-1.500" is either minus one thousand five hundred or
                 // minus one and a half, and both readings are negative. The sign is
                 // the one thing an unresolvable separator cannot change.
+                isNegativeAmount(trimmed) &&
+                    (parsed != null || isAmbiguousGrouping(trimmed)) -> BalanceProblem.Negative
+                parsed == null && isAmbiguousGrouping(trimmed) -> BalanceProblem.Ambiguous
+                parsed == null -> BalanceProblem.NotANumber
+                else -> null
+            }
+        }
+
+    /**
+     * Same rule as [balanceProblem], applied to the optional minimum-balance field.
+     * A shared cause enum rather than a second one: whichever way this field is
+     * wrong, it is wrong for the same three reasons the opening balance can be.
+     */
+    val minimumBalanceProblem: BalanceProblem?
+        get() {
+            val typed = form.minimumBalance
+            if (typed.isBlank()) return null
+            val trimmed = typed.trim()
+            val parsed = trimmed.toDecimalOrNull()
+            return when {
                 isNegativeAmount(trimmed) &&
                     (parsed != null || isAmbiguousGrouping(trimmed)) -> BalanceProblem.Negative
                 parsed == null && isAmbiguousGrouping(trimmed) -> BalanceProblem.Ambiguous

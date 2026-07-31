@@ -23,6 +23,11 @@ import org.koin.compose.viewmodel.koinViewModel
 fun OnboardingRoute(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    // Threaded explicitly rather than read ambiently, matching how
+    // `androidApp`'s composition root already hands the same value to
+    // `ComponentCatalog` — there is no dark/light CompositionLocal for a
+    // screen to read on its own yet.
+    darkTheme: Boolean = false,
     viewModel: OnboardingViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -38,5 +43,6 @@ fun OnboardingRoute(
         onRetry = viewModel::finishSetup,
         onContinue = onFinished,
         modifier = modifier,
+        darkTheme = darkTheme,
     )
 }

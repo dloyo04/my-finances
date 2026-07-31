@@ -3,7 +3,6 @@ package com.myfinances.onboarding.domain
 import com.myfinances.ledger.domain.AccountType
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * Onboarding's own account-type vocabulary, and its translation into the ledger's.
@@ -29,26 +28,27 @@ class FirstAccountTypeTest {
     }
 
     @Test
-    fun `cash and bank keep their meaning across the boundary`() {
+    fun `every first-run type keeps its meaning across the boundary`() {
         // Pinned by name, not by ordinal. Two enums that happen to be declared in the
         // same order today would map correctly by accident, and then diverge the first
         // time either one gains a value in the middle.
         assertEquals(AccountType.CASH, FirstAccountType.CASH.toLedgerType())
         assertEquals(AccountType.BANK, FirstAccountType.BANK.toLedgerType())
+        assertEquals(AccountType.SAVINGS, FirstAccountType.SAVINGS.toLedgerType())
+        assertEquals(AccountType.CREDIT_CARD_RESERVED, FirstAccountType.CREDIT_CARD.toLedgerType())
     }
 
     @Test
-    fun `the first-run vocabulary is deliberately smaller than the ledger's`() {
-        // Onboarding asks one question on a first-run screen; the ledger models every
-        // account the app will ever hold. If these ever match in size, someone has been
-        // mirroring the ledger's enum into onboarding instead of deciding what a
-        // first-time user should be offered.
-        //
-        // Measured AGAINST the ledger rather than against a literal: a hardcoded `2`
-        // stays green in exactly the case this test is named for — the ledger shrinking
-        // to match — and turns red for a legitimate third first-run type.
-        assertTrue(
-            FirstAccountType.entries.size < AccountType.entries.size,
+    fun `the first-run vocabulary now matches the ledger's one for one`() {
+        // This inverts what this file used to pin: onboarding offered only CASH/BANK
+        // on the reasoning that SAVINGS/CREDIT_CARD needed a screen with room to
+        // explain them. The reference design (`AccountEdit.dc.html`) turned out to
+        // already show all four in first-run account creation, no explanation beyond
+        // the label and icon a type picker already carries — so the gap this test
+        // used to require is gone on purpose, not by accident.
+        assertEquals(
+            AccountType.entries.size,
+            FirstAccountType.entries.size,
             "first-run offers ${FirstAccountType.entries.size} of the ledger's ${AccountType.entries.size}",
         )
     }

@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -80,10 +82,11 @@ class OnboardingScreenshotTest {
         accountName = "Cuenta corriente",
         openingBalance = "1.250,00",
         baseCurrency = CurrencyCode("USD"),
+        accountCurrency = CurrencyCode("USD"),
         incomeSourceName = "Sueldo",
     )
 
-    private fun capture(state: OnboardingUiState, darkTheme: Boolean = false) {
+    private fun capture(state: OnboardingUiState, darkTheme: Boolean = false, scrollToText: String? = null) {
         composeTestRule.setContent {
             OnboardingFrame(darkTheme = darkTheme) {
                 OnboardingScreen(
@@ -98,6 +101,14 @@ class OnboardingScreenshotTest {
                     onContinue = {},
                 )
             }
+        }
+        // Both Account and Source grew enough new sections (type grid, balance
+        // alert, icon/color pickers) that most of them sit below this frame's
+        // fold by default — capturing the unscrolled top would silently miss
+        // all of them, the same gap that once let every dark golden in
+        // `core/ui` go unrecorded on an unpainted background.
+        if (scrollToText != null) {
+            composeTestRule.onNodeWithText(scrollToText).performScrollTo()
         }
         composeTestRule.onRoot().captureRoboImage()
     }
@@ -159,8 +170,45 @@ class OnboardingScreenshotTest {
     }
 
     @Test
+    fun `the account step's type grid shows the chosen type filled`() {
+        // Scrolled to a cell's OWN label, not the section label above the grid:
+        // `performScrollTo` only guarantees its target is visible, not everything
+        // after it, and the section label alone left the grid itself cut off
+        // below the fold — a capture that looked identical to the empty-form
+        // golden and proved nothing about the grid at all.
+        capture(
+            OnboardingUiState(step = OnboardingStep.Account, form = filledForm),
+            scrollToText = OnboardingLabels.accountTypeLabel(filledForm.accountType),
+        )
+    }
+
+    @Test
+    fun `an enabled balance alert reveals its threshold stepper`() {
+        capture(
+            OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(alertEnabled = true)),
+            scrollToText = OnboardingLabels.ALERT_THRESHOLD_LABEL,
+        )
+    }
+
+    @Test
     fun `the empty source step renders in light theme`() {
         capture(OnboardingUiState(step = OnboardingStep.Source))
+    }
+
+    @Test
+    fun `the source step's icon and color pickers show the chosen selection`() {
+        // Scrolled to the LABEL BELOW the grids, not "Ícono" itself: every icon
+        // and color cell is decorative (`contentDescription = null`), so neither
+        // grid has a text node `performScrollTo` could target directly, and
+        // scrolling to the section label above them left them cut off below the
+        // fold the same way the account type grid's own label once did.
+        capture(
+            OnboardingUiState(
+                step = OnboardingStep.Source,
+                form = filledForm.copy(incomeSourceIcon = "handshake", incomeSourceColor = "blue"),
+            ),
+            scrollToText = OnboardingLabels.SOURCE_CONTEXT_LABEL,
+        )
     }
 
     @Test
