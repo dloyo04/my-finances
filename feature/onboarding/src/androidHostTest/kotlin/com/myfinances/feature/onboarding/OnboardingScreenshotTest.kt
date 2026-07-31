@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
@@ -18,6 +19,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A calibration, not a token: it approximates the smallest phone this app targets
+ * — a 360 dp-wide compact window with roughly 560 dp of height left once the
+ * status and navigation bars are gone. There is no token because no visual value
+ * on any screen should ever be this number; it exists only so a capture is bound
+ * by a VIEWPORT rather than by its own content, which is what makes anything
+ * below the fold count as hidden.
+ */
+private val phoneViewport = DpSize(width = 360.dp, height = 560.dp)
 
 /**
  * The first screen a user ever sees, captured as pixels.
@@ -49,7 +60,7 @@ private fun OnboardingFrame(
     BiyuyoTheme(darkTheme = darkTheme) {
         Box(
             modifier = Modifier
-                .size(width = 360.dp, height = 560.dp)
+                .size(phoneViewport)
                 .background(BiyuyoTheme.colors.background),
         ) {
             content()
@@ -135,5 +146,18 @@ class OnboardingScreenshotTest {
     @Test
     fun `the completed screen renders in dark theme`() {
         capture(OnboardingUiState(step = OnboardingStep.Completed), darkTheme = true)
+    }
+
+    @Test
+    fun `a refused amount shows its explanation under the field`() {
+        // The message is long and the field is mid-form, so this is as much a layout
+        // question as a wording one — exactly what a pixel capture answers and a
+        // behaviour test cannot.
+        capture(OnboardingUiState(form = filledForm.copy(openingBalance = "1.500")))
+    }
+
+    @Test
+    fun `a negative amount gets its own explanation rather than the separator advice`() {
+        capture(OnboardingUiState(form = filledForm.copy(openingBalance = "-5")))
     }
 }

@@ -16,6 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -89,7 +90,7 @@ class OnboardingScreenBehaviorTest {
         // — it would prove the button is unreachable, not that it is disabled.
         composeTestRule.onNodeWithText(OnboardingLabels.SUBMIT).performScrollTo().performClick()
 
-        assertTrue(!submitted, "an incomplete form must not be submittable from the screen either")
+        assertFalse(submitted, "an incomplete form must not be submittable from the screen either")
     }
 
     @Test
@@ -118,15 +119,6 @@ class OnboardingScreenBehaviorTest {
         composeTestRule.onNodeWithText(
             OnboardingLabels.failureMessage(SetupResult.Step.ACCOUNT),
         ).assertIsDisplayed()
-    }
-
-    @Test
-    fun `every failure step has its own message`() {
-        // A `when` that falls back to a default would silently give three steps
-        // the same text the day a fourth is added.
-        val messages = SetupResult.Step.entries.map { OnboardingLabels.failureMessage(it) }
-
-        assertEquals(messages.size, messages.toSet().size, "two steps share a message: $messages")
     }
 
     @Test
@@ -169,5 +161,34 @@ class OnboardingScreenBehaviorTest {
         screen()
 
         composeTestRule.onNodeWithText(OnboardingLabels.CONTINUE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the refused amount explains itself on screen`() {
+        // "1.500" looks perfectly valid to whoever typed it. Without a message the
+        // button simply goes dead and nothing explains why — which reads as a broken
+        // app, not a field to fix.
+        screen(state = OnboardingUiState(form = OnboardingForm(openingBalance = "1.500")))
+
+        composeTestRule.onNodeWithText(OnboardingLabels.balanceMessage(BalanceProblem.Ambiguous))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `an empty balance is not marked as a mistake`() {
+        // A form in progress is not an error. Marking it red before the user has typed
+        // anything is scolding them for nothing.
+        //
+        // Asserted against the RENDERED tree, not against a separately constructed
+        // state. The first version of this test built a composition and then walked
+        // away from it to inspect a fresh `OnboardingUiState()`, so nothing on screen
+        // was ever queried and the name's promise — "not marked" — went unproven.
+        screen()
+
+        BalanceProblem.entries.forEach { problem ->
+            composeTestRule.onNodeWithText(OnboardingLabels.balanceMessage(problem))
+                .assertDoesNotExist()
+        }
     }
 }

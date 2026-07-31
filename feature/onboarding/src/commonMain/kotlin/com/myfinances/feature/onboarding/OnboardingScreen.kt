@@ -50,6 +50,22 @@ object OnboardingLabels {
     const val CONTINUE = "Continuar"
 
     /**
+     * One message per CAUSE. An exhaustive `when` with no `else`, like
+     * [failureMessage] — a fourth cause must break the build rather than inherit
+     * whichever message happened to be first.
+     */
+    fun balanceMessage(problem: BalanceProblem): String = when (problem) {
+        BalanceProblem.Ambiguous ->
+            "\"1.500\" puede leerse como mil quinientos o como uno con cinco. " +
+                "Escribilo sin punto — 1500 — o con decimales, 1500,00."
+        BalanceProblem.NotANumber ->
+            "Escribí solo números, con coma o punto para los decimales."
+        BalanceProblem.Negative ->
+            "El saldo inicial no puede ser negativo. Si la cuenta está en rojo, " +
+                "cargá 0 y registrá la deuda como un movimiento."
+    }
+
+    /**
      * Turns a failed [SetupResult.Step] into something the user can act on.
      *
      * An exhaustive `when` with no `else`, deliberately: adding a fifth step to
@@ -65,6 +81,8 @@ object OnboardingLabels {
             "Creamos la cuenta, pero no pudimos guardar la moneda base. Probá de nuevo."
         SetupResult.Step.INCOME_SOURCE ->
             "Creamos la cuenta, pero no pudimos guardar la fuente de ingreso. Probá de nuevo."
+        SetupResult.Step.COMPLETION ->
+            "Guardamos todo, pero no pudimos dejar registrado que terminaste. Probá de nuevo."
     }
 }
 
@@ -157,6 +175,8 @@ fun OnboardingScreen(
             label = OnboardingLabels.OPENING_BALANCE,
             placeholder = OnboardingLabels.OPENING_BALANCE_HINT,
             keyboardType = KeyboardType.Decimal,
+            isError = state.balanceProblem != null,
+            supportingText = state.balanceProblem?.let { OnboardingLabels.balanceMessage(it) },
         )
 
         Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -182,7 +202,13 @@ fun OnboardingScreen(
             }
             BasicText(
                 text = OnboardingLabels.CURRENCY_SUPPORT,
-                style = typography.caption.copy(color = colors.onSurface3),
+                // `onSurfaceVariant`, not `onSurface3`. The design system's contrast
+                // suite records the forward rule — captions on glass never use
+                // `onSurface3` — and the number behind it: 3.49:1 over pure white,
+                // below even the 3:1 tertiary bar, and verified only over flat
+                // `surface`/`background`. This screen ships on the glass tier over a
+                // mesh, and this is the line that explains what "moneda base" means.
+                style = typography.caption.copy(color = colors.onSurfaceVariant),
             )
         }
 

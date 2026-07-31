@@ -52,30 +52,146 @@ data class OnboardingUiState(
      * miss one.
      */
     val canSubmit: Boolean
-        get() = !isSubmitting &&
+        get() = step == OnboardingStep.Account &&
+            !isSubmitting &&
             form.accountName.isNotBlank() &&
             form.baseCurrency != null &&
-            form.openingBalance.toDecimalOrNull() != null
+            // An amount is required, so a blank field blocks submission even though
+            // [balanceProblem] deliberately leaves it unmarked.
+            form.openingBalance.toDecimalOrNull() != null &&
+            // Delegated to [balanceProblem] rather than re-deciding here. This clause
+            // used to test `startsWith("-")` on its own, which meant the button and the
+            // field could disagree: "-0" is zero, so the field said nothing was wrong
+            // while the button stayed dead with no explanation anywhere on screen.
+            // One predicate, one answer.
+            //
+            // A negative is refused HERE, not by the domain. `Account.init{}` also
+            // rejects it, but that arrives as a FailedAt(ACCOUNT) — the channel built
+            // for repository errors — so a mistyped minus sign would read as "we could
+            // not create the account" instead of as a field the user can fix.
+            balanceProblem == null
+
+    /**
+     * Why the typed balance cannot be used, or null when it is fine.
+     *
+     * Three CAUSES, not one flag. They fail for unrelated reasons and the fix is
+     * different in each, so collapsing them into a single boolean forces one message
+     * onto all three — and a user who typed "-5" would be told how to write decimals.
+     * A wrong message is the same defect as no message, wearing a hat.
+     *
+     * Null for an empty field on purpose: a form in progress is not a mistake, and
+     * marking it red before the user has typed anything is scolding them for nothing.
+     */
+    val balanceProblem: BalanceProblem?
+        get() {
+            val typed = form.openingBalance
+            if (typed.isBlank()) return null
+            val trimmed = typed.trim()
+            val parsed = trimmed.toDecimalOrNull()
+            return when {
+                // THE SIGN IS DECIDED FIRST, and deliberately before the ambiguity
+                // branch. `isAmbiguousGrouping` accepts a leading minus, so ordering
+                // these the other way round told someone who typed "-1.500" how to
+                // write decimal separators — then, once they had rewritten it as
+                // "-1500", told them the real problem for the first time. Two
+                // round-trips, the first message wrong.
+                //
+                // Deciding it first is sound precisely BECAUSE the amount is
+                // ambiguous: "-1.500" is either minus one thousand five hundred or
+                // minus one and a half, and both readings are negative. The sign is
+                // the one thing an unresolvable separator cannot change.
+                isNegativeAmount(trimmed) &&
+                    (parsed != null || isAmbiguousGrouping(trimmed)) -> BalanceProblem.Negative
+                parsed == null && isAmbiguousGrouping(trimmed) -> BalanceProblem.Ambiguous
+                parsed == null -> BalanceProblem.NotANumber
+                else -> null
+            }
+        }
 }
 
 /**
- * Parses an amount the user typed, accepting both decimal separators because
- * this app's audience writes "1.000,50" as readily as "1000.50".
+ * What is wrong with a typed balance. Kept as a cause rather than a message so the
+ * screen owns the wording and the state owns the fact — the same split [failedStep]
+ * already makes.
+ */
+enum class BalanceProblem { Ambiguous, NotANumber, Negative }
+
+/**
+ * Whether a typed amount is actually below zero — a leading minus AND a digit that
+ * makes it worth something.
  *
- * Returns null rather than throwing: an unparseable amount is a form the user
- * has not finished, not an error to report.
+ * The minus alone is not enough: "-0" and "-0,00" are zero, and refusing them as
+ * "negative" tells the user their zero balance is illegal. Written as a magnitude
+ * test rather than a numeric parse because it has to answer for amounts that do NOT
+ * parse — "-1.500" is refused as ambiguous, yet its sign is still knowable, which is
+ * what lets the caller report the sign instead of the separator.
+ */
+internal fun isNegativeAmount(trimmed: String): Boolean =
+    trimmed.startsWith("-") && trimmed.any { it in '1'..'9' }
+
+/**
+ * Parses an amount the user typed, accepting both decimal separators because this
+ * app's audience writes "1.000,50" as readily as "1000.50" — and REFUSING the one
+ * shape where that same fact makes the answer unknowable, "1.500".
+ *
+ * Returns null rather than throwing: an unparseable amount is a form the user has
+ * not finished, not an error to report. A refused amount reads the same way to the
+ * caller, which is the point — the button stays disabled and the user types again.
  */
 internal fun String.toDecimalOrNull(): String? {
     val trimmed = trim()
     if (trimmed.isEmpty()) return null
+
+    val lastComma = trimmed.lastIndexOf(',')
+    val lastDot = trimmed.lastIndexOf('.')
     val normalized = when {
-        trimmed.contains(',') && trimmed.contains('.') ->
-            trimmed.replace(".", "").replace(',', '.')
-        trimmed.contains(',') -> trimmed.replace(',', '.')
+        // Both separators present: THE LAST ONE IS THE DECIMAL POINT, whichever
+        // it is, and the other is grouping. The previous rule assumed the dot
+        // was always grouping, which silently read "1,234.56" — ordinary US
+        // formatting — as 1.23456, a value a thousand times too small that every
+        // downstream check then accepted as a real amount.
+        lastComma >= 0 && lastDot >= 0 ->
+            if (lastComma > lastDot) {
+                trimmed.replace(".", "").replace(',', '.')
+            } else {
+                trimmed.replace(",", "")
+            }
+        // A LONE separator with exactly three digits after it is REFUSED, not
+        // guessed at. This file's own KDoc says the audience writes "1.000,50" as
+        // readily as "1000.50" — which is the evidence that for half of them
+        // "1.500" means one thousand five hundred, not one and a half. Reading it
+        // as a decimal is the same thousand-fold understatement this function was
+        // rewritten to eliminate, and it would be accepted downstream, confirmed
+        // with "Todo listo", and visible nowhere.
+        //
+        // Refusing is the policy the rest of this function already follows:
+        // "1.2.3.4" and "1,2.3,4" return null rather than inventing a reading. The
+        // submit button stays disabled, the user retypes with a decimal, and their
+        // actual intent is known instead of assumed. Guessing on money is how you
+        // get it wrong quietly.
+        isAmbiguousGrouping(trimmed) -> return null
+        lastComma >= 0 -> trimmed.replace(',', '.')
         else -> trimmed
     }
     // Rejected here rather than by the BigDecimal parser so the caller never has
     // to catch: a single leading sign, digits, and at most one decimal point.
-    val valid = Regex("""^-?\d+(\.\d+)?$""").matches(normalized)
+    val valid = amountPattern.matches(normalized)
     return if (valid) normalized else null
 }
+
+// Compiled once. `canSubmit` reads this on every recomposition, and a Regex built
+// inside that getter would be recompiled on each keystroke.
+private val amountPattern = Regex("""^-?\d+(\.\d+)?$""")
+
+/**
+ * A single separator with exactly three digits behind it and digits in front —
+ * "1.500", "1,500", "25.000".
+ *
+ * Unresolvable by rule: it is grouping in one convention and a decimal in the
+ * other, and both are in this app's audience. Two digits ("1,50") or one ("1,5")
+ * are not affected — no convention groups by fewer than three.
+ */
+internal fun isAmbiguousGrouping(value: String): Boolean =
+    ambiguousGroupingPattern.matches(value)
+
+private val ambiguousGroupingPattern = Regex("""^-?\d+[.,]\d{3}$""")
