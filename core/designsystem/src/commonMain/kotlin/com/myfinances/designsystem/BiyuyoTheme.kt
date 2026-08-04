@@ -22,6 +22,8 @@ import com.myfinances.designsystem.dimension.BiyuyoRadii
 import com.myfinances.designsystem.dimension.BiyuyoSpacing
 import com.myfinances.designsystem.dimension.biyuyoRadii
 import com.myfinances.designsystem.dimension.biyuyoSpacing
+import com.myfinances.designsystem.motion.BiyuyoMotion
+import com.myfinances.designsystem.motion.biyuyoMotion
 import com.myfinances.designsystem.shape.BiyuyoShapes
 import com.myfinances.designsystem.shape.biyuyoShapes
 import com.myfinances.designsystem.surface.SurfaceStyle
@@ -43,6 +45,9 @@ val LocalBiyuyoCategoryPalette = staticCompositionLocalOf<List<Color>> { error(R
 val LocalBiyuyoGlassColors = staticCompositionLocalOf<BiyuyoGlassColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoSpacing = staticCompositionLocalOf<BiyuyoSpacing> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoRadii = staticCompositionLocalOf<BiyuyoRadii> { error(REQUIRES_THEME_MESSAGE) }
+
+/** Theme-invariant like spacing and radii — durations and springs do not change with the color scheme. */
+val LocalBiyuyoMotion = staticCompositionLocalOf<BiyuyoMotion> { error(REQUIRES_THEME_MESSAGE) }
 
 /**
  * Theme-invariant like spacing and radii — a corner's curve does not change
@@ -93,7 +98,7 @@ val LocalSurfaceStyle: ProvidableCompositionLocal<SurfaceStyle> = staticComposit
 val LocalBiyuyoTypography = compositionLocalOf<BiyuyoTypography> { error(REQUIRES_THEME_MESSAGE) }
 
 /**
- * Provides all eight design-system locals for [content]. Selects among six
+ * Provides all ten design-system locals for [content]. Selects among six
  * literal light/dark pairs (colors, semantic colors, category palette, glass
  * colors) plus the two theme-invariant scales (spacing, radii) and the one
  * dynamic local (typography). No `compose.material3` import anywhere in this
@@ -145,6 +150,7 @@ fun BiyuyoTheme(
         LocalBiyuyoGlassColors provides glassColors,
         LocalBiyuyoSpacing provides biyuyoSpacing,
         LocalBiyuyoRadii provides biyuyoRadii,
+        LocalBiyuyoMotion provides biyuyoMotion,
         LocalBiyuyoShapes provides biyuyoShapes(),
         LocalSurfaceStyle provides surfaceStyle,
         LocalBiyuyoTypography provides typography,
@@ -153,7 +159,7 @@ fun BiyuyoTheme(
 }
 
 /**
- * Read-only accessors for the eight locals [BiyuyoTheme] provides, mirroring
+ * Read-only accessors for the ten locals [BiyuyoTheme] provides, mirroring
  * `MaterialTheme`'s own object-plus-function shape — familiar, not clever.
  * Unreachable by `kotlin.test`: every getter needs an active composition.
  */
@@ -178,6 +184,9 @@ object BiyuyoTheme {
 
     val radii: BiyuyoRadii
         @Composable @ReadOnlyComposable get() = LocalBiyuyoRadii.current
+
+    val motion: BiyuyoMotion
+        @Composable @ReadOnlyComposable get() = LocalBiyuyoMotion.current
 
     val surfaceStyle: SurfaceStyle
         @Composable @ReadOnlyComposable get() = LocalSurfaceStyle.current
