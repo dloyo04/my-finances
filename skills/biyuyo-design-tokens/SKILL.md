@@ -49,6 +49,7 @@ BiyuyoTheme.radii           // input pill dock accountCard card button segment i
 BiyuyoTheme.shapes          // same names, as continuous-curvature Shapes
 BiyuyoTheme.typography      // display headline title body label caption
 BiyuyoTheme.surfaceStyle    // the ambient glass/solid tier
+BiyuyoTheme.motion          // quick standard enter exit press — see `biyuyo-motion`
 ```
 
 ## 1. Colors — `BiyuyoTheme.colors`
@@ -145,7 +146,39 @@ selected chip / active segment).
 screen's tier. Passing `style = BiyuyoTheme.surfaceStyle` is redundant; pass
 `SolidSurfaceStyle` only to deliberately opt one component OUT of glass.
 
-## 5. Contrast is a requirement, not a review note
+## 5. Spacing — `BiyuyoTheme.spacing`
+
+The scale exists (`xs 4 · sm 8 · md 12 · lg 16 · xl 24 · xxl 32`); what was
+missing is which one goes where. Pick by role, not by feel:
+
+| Role | Token | Exemplar |
+| --- | --- | --- |
+| Screen edge padding | `lg` | Dashboard's root content padding (measured from the reference: `16px`) |
+| Item-to-item gap in a list/column | `sm`–`md` | `Arrangement.spacedBy` between rows |
+| Icon/glyph-to-label gap | `xs` | `AmountDisplay`'s currency-to-figure gap |
+
+A component's own internal padding is part of ITS contract, not the
+caller's guess — never repeated as a raw value at every call site.
+
+**A surface's internal padding is not guaranteed to land on a spacing step.**
+Measure it from the reference screen (Golden Rule 12); if it does not match
+`sm`–`xxl`, it is a calibrated private constant with a KDoc, same as
+`BiyuyoRadii.card` (26, not the token sheet's ambiguous 20–26 range —
+"the screen wins" applies to spacing exactly as it does to radius). Confirmed
+case: Dashboard's hero balance card — the same card `radii.card` was measured
+from — pads at `20px`, which is neither `lg` (16) nor `xl` (24). Do not round
+it to the nearest step; name it (`heroCardPadding = 20.dp`) when that
+component gets built. Rounding to the nearest existing token is fine for
+generic gaps that were never deliberately measured; it is wrong for a
+surface whose reference value is on record.
+
+## 6. Motion — `BiyuyoTheme.motion`
+
+Durations, easings and the press spring. Full usage rules (when to animate,
+which duration, direction-correct easing) live in `biyuyo-motion` — this is
+only the token index.
+
+## 7. Contrast is a requirement, not a review note
 
 Any new color pairing must clear **WCAG AA 4.5:1** — measured, not eyeballed.
 
@@ -175,6 +208,7 @@ Two traps that already cost real bugs here:
 | `Modifier.background(c, shape)` for a panel | `style.surfaceModifier(shape, role)` |
 | `import androidx.compose.material3.*` | `compose.foundation` + these tokens |
 | `Modifier.shadow()` for dark-mode elevation | step up `surface` → `surfaceVariant` → `surface3` |
+| An instant snap on a user-triggered state change | `animateFloatAsState`/`AnimatedVisibility` + `BiyuyoTheme.motion` (see `biyuyo-motion`) |
 
 The last row is not style preference: a drop shadow cannot separate a surface
 from a near-black background (measured — pure black at alpha 0.5 over `#0B0909`
