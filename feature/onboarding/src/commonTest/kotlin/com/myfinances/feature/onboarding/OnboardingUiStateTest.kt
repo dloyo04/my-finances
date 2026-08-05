@@ -42,13 +42,17 @@ class OnboardingUiStateTest {
     }
 
     @Test
-    fun `formIsValid is true only on the Source and Error steps`() {
+    fun `formIsValid is true only on the SourceIntro Source and Error steps`() {
         // Pins the guard `finishSetup` depends on: dropping the `step` clause is
         // exactly the regression a completed wizard resubmitting used to be.
+        // SourceIntro is included because its own "Saltar por ahora" runs setup
+        // without ever visiting the real Source form.
         val steps = OnboardingStep.entries
         steps.forEach { step ->
             val state = OnboardingUiState(step = step, form = validForm)
-            val expected = step == OnboardingStep.Source || step == OnboardingStep.Error
+            val expected = step == OnboardingStep.SourceIntro ||
+                step == OnboardingStep.Source ||
+                step == OnboardingStep.Error
             assertEquals(expected, state.formIsValid, "step $step should read formIsValid=$expected")
         }
     }

@@ -2,7 +2,9 @@ package com.myfinances.android
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,9 +30,12 @@ import com.myfinances.android.startup.StartupViewModel
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalBiyuyoColors
 import com.myfinances.designsystem.LocalBiyuyoSemanticColors
+import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.feature.onboarding.OnboardingRoute
+import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.ui.button.FilledButton
+import com.myfinances.uiglass.biyuyoGlassSource
 import com.myfinances.uiglass.rememberBiyuyoBackdrop
 import com.myfinances.uiglass.rememberGlassSurfaceStyle
 import org.koin.compose.viewmodel.koinViewModel
@@ -90,10 +95,45 @@ class MainActivity : ComponentActivity() {
 
                         StartupState.Failed -> StartupFailure(onRetry = startupViewModel::resolve)
 
-                        StartupState.FirstRun -> OnboardingRoute(
-                            onFinished = startupViewModel::resolve,
-                            darkTheme = darkTheme,
-                        )
+                        StartupState.FirstRun -> {
+                            // Hoisted here rather than left to `OnboardingRoute`'s own
+                            // default: the system back gesture is an Android platform
+                            // concern (`BackHandler` is Android-only, and this module
+                            // also builds for iOS), so ONLY the composition root may
+                            // know about it. Gating on `state.canGoBack` is what stops
+                            // a back-press on Welcome from being swallowed instead of
+                            // exiting the app, since Welcome has no earlier step.
+                            val onboardingViewModel: OnboardingViewModel = koinViewModel()
+                            val onboardingState by onboardingViewModel.state.collectAsStateWithLifecycle()
+                            BackHandler(enabled = onboardingState.canGoBack) {
+                                onboardingViewModel.goBack()
+                            }
+                            // The mesh background AND the glass capture mark both
+                            // live HERE, not inside `OnboardingScreen`: `core/ui-glass`
+                            // is an `androidApp`-only concern ("only the app selects
+                            // it" — AGENTS.md), and `feature:onboarding` never depends
+                            // on it. Without this wrapper, every glass surface inside
+                            // the wizard was sampling a backdrop nobody had ever
+                            // painted into — reading as flat/solid regardless of
+                            // `glassOn`. Sibling boxes, not nested: the source layer
+                            // is `matchParentSize()` and paints nothing interactive, so
+                            // the glass never tries to sample the very content drawn on
+                            // top of it (same shape as `ComponentCatalog`'s own root).
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .biyuyoGlassSource(backdrop)
+                                        .background(BiyuyoTheme.colors.background)
+                                        .biyuyoMeshBackground(darkTheme),
+                                )
+                                OnboardingRoute(
+                                    onFinished = startupViewModel::resolve,
+                                    darkTheme = darkTheme,
+                                    viewModel = onboardingViewModel,
+                                )
+                            }
+                        }
 
                         // The placeholders live HERE, in the composition root, not
                         // inside the shell. The shell takes its tabs as slots

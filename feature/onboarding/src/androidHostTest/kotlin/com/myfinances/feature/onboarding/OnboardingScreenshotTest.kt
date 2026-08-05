@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -94,7 +95,9 @@ class OnboardingScreenshotTest {
                     onFormChange = {},
                     onStart = {},
                     onCurrencyContinue = {},
+                    onAccountIntroContinue = {},
                     onAccountContinue = {},
+                    onSourceIntroContinue = {},
                     onCreateSource = {},
                     onSkipSource = {},
                     onRetry = {},
@@ -139,6 +142,16 @@ class OnboardingScreenshotTest {
     }
 
     @Test
+    fun `the account intro hand-off card renders in light theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.AccountIntro))
+    }
+
+    @Test
+    fun `the account intro hand-off card renders in dark theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.AccountIntro), darkTheme = true)
+    }
+
+    @Test
     fun `the empty account step renders in light theme`() {
         capture(OnboardingUiState(step = OnboardingStep.Account))
     }
@@ -152,21 +165,70 @@ class OnboardingScreenshotTest {
     fun `a filled account step renders with its continue control enabled`() {
         // Pairs with the empty golden above: between them they cover both states
         // of the continue button, which is the one control whose appearance
-        // encodes whether the step is valid.
-        capture(OnboardingUiState(step = OnboardingStep.Account, form = filledForm))
+        // encodes whether the step is valid. Scrolled to the button's own
+        // label, which sits below the fold once the form is filled in.
+        capture(
+            OnboardingUiState(step = OnboardingStep.Account, form = filledForm),
+            scrollToText = OnboardingLabels.ACCOUNT_CTA,
+        )
+    }
+
+    @Test
+    fun `the account currency picker's selected row rings in primary not black`() {
+        // `AccountCurrencyField` flattens its nested `CurrencyOptionRow`s onto
+        // `SolidSurfaceStyle` to avoid nesting a second glass fill inside the
+        // panel's own — but untinted, that style's own Card-role drop shadow
+        // sat right behind the selection ring, and against `colors.primary`'s
+        // own very dark green the two read as a plain black frame instead of
+        // a colored one. This expands the picker and captures the SELECTED
+        // row so that regression is caught as a pixel diff, not just reasoned
+        // about from source.
+        composeTestRule.setContent {
+            OnboardingFrame {
+                OnboardingScreen(
+                    state = OnboardingUiState(step = OnboardingStep.Account, form = filledForm),
+                    onFormChange = {},
+                    onStart = {},
+                    onCurrencyContinue = {},
+                    onAccountIntroContinue = {},
+                    onAccountContinue = {},
+                    onSourceIntroContinue = {},
+                    onCreateSource = {},
+                    onSkipSource = {},
+                    onRetry = {},
+                    onContinue = {},
+                )
+            }
+        }
+        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_ROW_LABEL).performScrollTo().performClick()
+        // Scrolls to the second option ("Euro") rather than the first: the
+        // first option's name text ("Dólar estadounidense") is ambiguous once
+        // expanded — it now matches both the collapsed header above AND its
+        // own row in the list below. Scrolling to its unselected neighbor
+        // instead brings the selected row along with it (they sit right next
+        // to each other) while keeping the scroll target unique.
+        composeTestRule.onNodeWithText("Euro").performScrollTo()
+        composeTestRule.onRoot().captureRoboImage()
     }
 
     @Test
     fun `a refused amount shows its explanation under the field`() {
         // The message is long and the field is mid-step, so this is as much a
         // layout question as a wording one — exactly what a pixel capture
-        // answers and a behaviour test cannot.
-        capture(OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(openingBalance = "1.500")))
+        // answers and a behaviour test cannot. Scrolled to the message itself,
+        // which sits below the fold under the balance field.
+        capture(
+            OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(openingBalance = "1.500")),
+            scrollToText = OnboardingLabels.balanceMessage(BalanceProblem.Ambiguous),
+        )
     }
 
     @Test
     fun `a negative amount gets its own explanation rather than the separator advice`() {
-        capture(OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(openingBalance = "-5")))
+        capture(
+            OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(openingBalance = "-5")),
+            scrollToText = OnboardingLabels.balanceMessage(BalanceProblem.Negative),
+        )
     }
 
     @Test
@@ -188,6 +250,16 @@ class OnboardingScreenshotTest {
             OnboardingUiState(step = OnboardingStep.Account, form = filledForm.copy(alertEnabled = true)),
             scrollToText = OnboardingLabels.ALERT_THRESHOLD_LABEL,
         )
+    }
+
+    @Test
+    fun `the source intro hand-off card renders in light theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.SourceIntro))
+    }
+
+    @Test
+    fun `the source intro hand-off card renders in dark theme`() {
+        capture(OnboardingUiState(step = OnboardingStep.SourceIntro), darkTheme = true)
     }
 
     @Test
@@ -213,7 +285,12 @@ class OnboardingScreenshotTest {
 
     @Test
     fun `the submitting state names what is happening rather than freezing`() {
-        capture(OnboardingUiState(step = OnboardingStep.Source, form = filledForm, isSubmitting = true))
+        // Scrolled to the CTA's own label, which sits in the Source step's
+        // footer, past the icon grid, color row and toggle above it.
+        capture(
+            OnboardingUiState(step = OnboardingStep.Source, form = filledForm, isSubmitting = true),
+            scrollToText = OnboardingLabels.SUBMITTING,
+        )
     }
 
     @Test

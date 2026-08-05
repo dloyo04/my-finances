@@ -1,15 +1,18 @@
 package com.myfinances.feature.onboarding
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.money.CurrencyCode
 import com.myfinances.onboarding.domain.SetupResult
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,12 +43,16 @@ class OnboardingScreenBehaviorTest {
         accountCurrency = CurrencyCode("USD"),
     )
 
+    private var expectedFooterBottomPadding = 0.dp
+
     private fun screen(
         state: OnboardingUiState = OnboardingUiState(),
         onFormChange: (OnboardingForm) -> Unit = {},
         onStart: () -> Unit = {},
         onCurrencyContinue: () -> Unit = {},
+        onAccountIntroContinue: () -> Unit = {},
         onAccountContinue: () -> Unit = {},
+        onSourceIntroContinue: () -> Unit = {},
         onCreateSource: () -> Unit = {},
         onSkipSource: () -> Unit = {},
         onRetry: () -> Unit = {},
@@ -53,12 +60,15 @@ class OnboardingScreenBehaviorTest {
     ) {
         composeTestRule.setContent {
             BiyuyoTheme {
+                expectedFooterBottomPadding = BiyuyoTheme.spacing.xxl
                 OnboardingScreen(
                     state = state,
                     onFormChange = onFormChange,
                     onStart = onStart,
                     onCurrencyContinue = onCurrencyContinue,
+                    onAccountIntroContinue = onAccountIntroContinue,
                     onAccountContinue = onAccountContinue,
+                    onSourceIntroContinue = onSourceIntroContinue,
                     onCreateSource = onCreateSource,
                     onSkipSource = onSkipSource,
                     onRetry = onRetry,
@@ -83,9 +93,22 @@ class OnboardingScreenBehaviorTest {
         var started = false
         screen(state = OnboardingUiState(step = OnboardingStep.Welcome), onStart = { started = true })
 
-        composeTestRule.onNodeWithText(OnboardingLabels.WELCOME_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.WELCOME_CTA).assertIsDisplayed().performClick()
 
         assertTrue(started)
+    }
+
+    @Test
+    fun `the welcome CTA stays anchored to the useful root bottom`() {
+        screen(state = OnboardingUiState(step = OnboardingStep.Welcome))
+
+        val rootBottom = composeTestRule.onRoot().getUnclippedBoundsInRoot().bottom
+        val ctaBottom = composeTestRule.onNodeWithText(OnboardingLabels.WELCOME_CTA)
+            .assertIsDisplayed()
+            .getUnclippedBoundsInRoot()
+            .bottom
+
+        assertEquals(expectedFooterBottomPadding, rootBottom - ctaBottom)
     }
 
     // --- Currency ---
@@ -120,7 +143,7 @@ class OnboardingScreenBehaviorTest {
             onCurrencyContinue = { continued = true },
         )
 
-        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_CTA).performScrollTo().performClick()
 
         assertFalse(continued, "an unset currency must not be walkable past from the screen either")
     }
@@ -133,7 +156,30 @@ class OnboardingScreenBehaviorTest {
             onCurrencyContinue = { continued = true },
         )
 
-        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_CTA).performScrollTo().performClick()
+
+        assertTrue(continued)
+    }
+
+    // --- Account intro (hand-off card) ---
+
+    @Test
+    fun `the account intro card names the step and what comes next`() {
+        screen(state = OnboardingUiState(step = OnboardingStep.AccountIntro))
+
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_INTRO_TITLE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_INTRO_SUBTITLE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `continuing from the account intro card is reported`() {
+        var continued = false
+        screen(
+            state = OnboardingUiState(step = OnboardingStep.AccountIntro),
+            onAccountIntroContinue = { continued = true },
+        )
+
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_INTRO_CTA).assertIsDisplayed().performClick()
 
         assertTrue(continued)
     }
@@ -142,9 +188,8 @@ class OnboardingScreenBehaviorTest {
 
     @Test
     fun `the account step asks for the account name and the opening balance`() {
-        // Scrolled to: the step's own header icon, step label, title and subtitle
-        // sit above both fields, and the wider paragraph spacing + padding this
-        // step gained pushes the second field below the fold by default.
+        // Scrolled to: the form's own field spacing pushes the second field
+        // below the fold by default.
         screen(state = OnboardingUiState(step = OnboardingStep.Account))
 
         composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_NAME).performScrollTo().assertIsDisplayed()
@@ -164,14 +209,10 @@ class OnboardingScreenBehaviorTest {
 
     @Test
     fun `the account step's continue control is disabled until the account fields are valid`() {
-        // No `performScrollTo` on this button: it lives in the step's FOOTER,
-        // deliberately outside the scrolling content area (see `StepScaffold`),
-        // so it never needs scrolling into view — and asking it to scroll fails
-        // outright, the same way it would on the completed step's own button.
         var continued = false
         screen(state = OnboardingUiState(step = OnboardingStep.Account), onAccountContinue = { continued = true })
 
-        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_CTA).performScrollTo().performClick()
 
         assertFalse(continued, "an incomplete account must not be walkable past from the screen either")
     }
@@ -184,7 +225,7 @@ class OnboardingScreenBehaviorTest {
             onAccountContinue = { continued = true },
         )
 
-        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_CTA).performScrollTo().performClick()
 
         assertTrue(continued)
     }
@@ -219,21 +260,50 @@ class OnboardingScreenBehaviorTest {
         }
     }
 
-    // --- Source ---
+    // --- Source intro (hand-off card) ---
 
     @Test
-    fun `the source step is named optional`() {
-        screen(state = OnboardingUiState(step = OnboardingStep.Source))
+    fun `the source intro card names the step as optional and what comes next`() {
+        // `SOURCE_STEP_LABEL`'s "· opcional" caption belonged to this hand-off
+        // card, not the real form — `FuenteIngresoEdit.dc.html` never had it.
+        screen(state = OnboardingUiState(step = OnboardingStep.SourceIntro))
 
-        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_STEP_LABEL).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_TITLE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_SUBTITLE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_SKIP).assertIsDisplayed()
     }
+
+    @Test
+    fun `continuing from the source intro card is reported`() {
+        var continued = false
+        screen(
+            state = OnboardingUiState(step = OnboardingStep.SourceIntro),
+            onSourceIntroContinue = { continued = true },
+        )
+
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_CTA).assertIsDisplayed().performClick()
+
+        assertTrue(continued)
+    }
+
+    @Test
+    fun `skipping from the source intro card is always available and is reported`() {
+        var skipped = false
+        screen(state = OnboardingUiState(step = OnboardingStep.SourceIntro), onSkipSource = { skipped = true })
+
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_SKIP).performClick()
+
+        assertTrue(skipped)
+    }
+
+    // --- Source ---
 
     @Test
     fun `the source step's create control is disabled with a blank name`() {
         var created = false
         screen(state = OnboardingUiState(step = OnboardingStep.Source), onCreateSource = { created = true })
 
-        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_CTA).performScrollTo().performClick()
 
         assertFalse(created, "a blank income source name must not be creatable from the screen either")
     }
@@ -256,19 +326,9 @@ class OnboardingScreenBehaviorTest {
             onCreateSource = { created = true },
         )
 
-        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_CTA).performScrollTo().performClick()
 
         assertTrue(created)
-    }
-
-    @Test
-    fun `skipping the source is always available and is reported`() {
-        var skipped = false
-        screen(state = OnboardingUiState(step = OnboardingStep.Source), onSkipSource = { skipped = true })
-
-        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_SKIP).performClick()
-
-        assertTrue(skipped)
     }
 
     // --- Error ---
@@ -314,7 +374,7 @@ class OnboardingScreenBehaviorTest {
             onRetry = { retried = true },
         )
 
-        composeTestRule.onNodeWithText(OnboardingLabels.ERROR_RETRY).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.ERROR_RETRY).assertIsDisplayed().performClick()
 
         assertTrue(retried)
     }
@@ -345,7 +405,7 @@ class OnboardingScreenBehaviorTest {
         // No `performScrollTo` here, unlike the scrolling data-entry steps: the
         // completed step does not scroll, and asking a node with no scrollable
         // parent to scroll fails outright.
-        composeTestRule.onNodeWithText(OnboardingLabels.DONE_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.DONE_CTA).assertIsDisplayed().performClick()
 
         assertTrue(continued, "the shell only opens if this tap reaches the caller")
     }

@@ -6,19 +6,33 @@ import com.myfinances.onboarding.domain.FirstAccountType
 import com.myfinances.onboarding.domain.SetupResult
 
 /**
- * Where the wizard is. Six screens, matching the reference design
- * (`Onboarding.dc.html` in the Claude Design project) rather than
- * [SetupResult.Step], which enumerates what the USE CASE does internally
- * (seed categories, create account, persist currency, create income source).
- * Those are not screens: [Account] and [Source] each fill one field and the
- * whole sequence runs as one transaction when [Source] is left or skipped.
+ * Where the wizard is, matching the reference design (`Onboarding.dc.html` in
+ * the Claude Design project) rather than [SetupResult.Step], which enumerates
+ * what the USE CASE does internally (seed categories, create account, persist
+ * currency, create income source). Those are not screens: [Account] and
+ * [Source] each fill one field and the whole sequence runs as one transaction
+ * when [Source] is left or skipped.
+ *
+ * [AccountIntro] and [SourceIntro] are the reference's own hand-off cards —
+ * icon, "Paso N de 3", a paragraph naming what comes next, and a single CTA
+ * into the real form ([Account]/[Source]). They exist as distinct steps
+ * rather than folded into the form itself because that paragraph is what a
+ * PREVIOUS pass of this screen collapsed into `AccountEdit.dc.html`'s own
+ * minimal header, which the reference never does — the hand-off text belongs
+ * on its own screen, not the form's.
  *
  * [Error] is reached only from that one transaction failing — never a distinct
  * data-entry screen — and its retry re-runs the same transaction rather than
  * sending the user back to re-type anything, since [SetupUseCase] is already
  * safe to re-run from wherever it stopped.
+ *
+ * Declaration order doubles as the wizard's linear order: [OnboardingScreen]'s
+ * step transition compares two steps' `ordinal` to pick the slide direction, and
+ * [OnboardingUiState.canGoBack] relies on [Currency]/[AccountIntro]/[Account]/
+ * [SourceIntro]/[Source] sitting strictly between [Welcome] and [Error]/[Completed].
+ * Reordering this enum reorders the wizard.
  */
-enum class OnboardingStep { Welcome, Currency, Account, Source, Error, Completed }
+enum class OnboardingStep { Welcome, Currency, AccountIntro, Account, SourceIntro, Source, Error, Completed }
 
 /**
  * The raw text the user has typed, before any of it becomes a domain type.
@@ -83,6 +97,19 @@ data class OnboardingUiState(
     val isSubmitting: Boolean = false,
     val failedStep: SetupResult.Step? = null,
 ) {
+    /**
+     * Whether the SYSTEM back button/gesture should step back instead of exiting
+     * the wizard (or the app, since this is the first-run gate with nothing
+     * behind it). Only the five linear steps qualify: [Error] has no
+     * form to return to — retry is its only way out — and [Completed] is done.
+     */
+    val canGoBack: Boolean
+        get() = step == OnboardingStep.Currency ||
+            step == OnboardingStep.AccountIntro ||
+            step == OnboardingStep.Account ||
+            step == OnboardingStep.SourceIntro ||
+            step == OnboardingStep.Source
+
     /** Whether a base currency has been chosen — gates leaving the Currency step. */
     val currencyStepValid: Boolean
         get() = form.baseCurrency != null
@@ -121,14 +148,15 @@ data class OnboardingUiState(
      * the domain a form neither step would have accepted.
      *
      * The `step` clause is carried over from that same guard, not dropped —
-     * setup can now start from two different steps instead of one, but a
-     * completed wizard calling `finishSetup` again is exactly the case the old
-     * guard existed to refuse, and `currencyStepValid && accountStepValid` alone
-     * says nothing about `step`: both stay true on the Completed step too.
+     * setup can now start from three different steps instead of one ([SourceIntro]'s
+     * own "Saltar por ahora" skips straight to it without ever visiting the real
+     * form), but a completed wizard calling `finishSetup` again is exactly the case
+     * the old guard existed to refuse, and `currencyStepValid && accountStepValid`
+     * alone says nothing about `step`: both stay true on the Completed step too.
      */
     val formIsValid: Boolean
         get() = !isSubmitting &&
-            (step == OnboardingStep.Source || step == OnboardingStep.Error) &&
+            (step == OnboardingStep.SourceIntro || step == OnboardingStep.Source || step == OnboardingStep.Error) &&
             currencyStepValid &&
             accountStepValid
 

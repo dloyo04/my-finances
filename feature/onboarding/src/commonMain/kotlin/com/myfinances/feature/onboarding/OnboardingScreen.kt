@@ -1,44 +1,69 @@
 package com.myfinances.feature.onboarding
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
@@ -50,7 +75,9 @@ import com.adamglin.phosphoricons.regular.Briefcase
 import com.adamglin.phosphoricons.regular.Building
 import com.adamglin.phosphoricons.regular.Buildings
 import com.adamglin.phosphoricons.regular.CalendarBlank
+import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.CaretUp
 import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.Coin
 import com.adamglin.phosphoricons.regular.CreditCard
@@ -73,20 +100,30 @@ import com.adamglin.phosphoricons.regular.Ticket
 import com.adamglin.phosphoricons.regular.TrendUp
 import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.color.IncomeSourceColorOption
 import com.myfinances.designsystem.color.incomeSourceColorOptions
+import com.myfinances.designsystem.dimension.compactGlyphIconSize
+import com.myfinances.designsystem.dimension.infoRowIconSize
+import com.myfinances.designsystem.dimension.infoRowIconTileSize
+import com.myfinances.designsystem.dimension.minimumTouchTargetSize
+import com.myfinances.designsystem.dimension.selectionBorderWidth
+import com.myfinances.designsystem.dimension.selectionGridIconSize
 import com.myfinances.designsystem.dimension.smallGlyphIconSize
 import com.myfinances.designsystem.dimension.stepHeaderIconSize
+import com.myfinances.designsystem.surface.SolidSurfaceStyle
+import com.myfinances.designsystem.surface.SurfaceRole
+import com.myfinances.designsystem.surface.SurfaceStyle
+import com.myfinances.designsystem.surface.surfaceBorderWidth
 import com.myfinances.money.CurrencyCode
-import com.myfinances.money.CurrencyDefinition
 import com.myfinances.onboarding.domain.FirstAccountType
 import com.myfinances.onboarding.domain.SetupResult
-import com.myfinances.ui.button.FilledButton
+import com.myfinances.ui.button.PrimaryCtaButton
 import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.color.onColorFor
 import com.myfinances.ui.field.BiyuyoTextField
-import androidx.compose.foundation.horizontalScroll
+import com.myfinances.ui.motion.pressGrowth
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.myfinances.ui.icon.BiyuyoIcon
 
@@ -111,10 +148,24 @@ object OnboardingLabels {
     const val CURRENCY_SUBTITLE_EMPHASIS = "no se puede cambiar después"
     const val CURRENCY_CTA = "Continuar"
 
-    const val ACCOUNT_STEP_LABEL = "Paso 2 de 3"
-    const val ACCOUNT_TITLE = "Crea tu primera cuenta"
-    const val ACCOUNT_SUBTITLE = "¿Dónde tienes tus riales? Puede ser efectivo, un banco o una " +
-        "billetera. Después agregas las que quieras."
+    // `Onboarding.dc.html`'s own hand-off card, the screen [OnboardingStep.AccountIntro]
+    // renders — reintroduced as its own step rather than folded into the form below,
+    // per the same reference the earlier redesign pass read too literally the other way.
+    const val ACCOUNT_INTRO_EYEBROW = "Paso 2 de 3"
+    const val ACCOUNT_INTRO_TITLE = "Crea tu primera cuenta"
+    const val ACCOUNT_INTRO_SUBTITLE = "¿Dónde tienes tus riales? Efectivo, un banco o una " +
+        "billetera. Abrimos el mismo formulario de siempre — después agregas las que quieras."
+    // Same literal text as [ACCOUNT_CTA] on purpose — the reference draws both buttons
+    // with "Crear cuenta": this one only NAVIGATES to the form below, [ACCOUNT_CTA] is
+    // what actually creates the account.
+    const val ACCOUNT_INTRO_CTA = "Crear cuenta"
+
+    // NOT `ACCOUNT_TITLE`/`ACCOUNT_SUBTITLE`: that headline-plus-paragraph pair
+    // belongs to [ACCOUNT_INTRO_TITLE]'s own separate hand-off card above, the
+    // screen the user taps THROUGH to reach this one. `AccountEdit.dc.html` —
+    // what this step actually renders — has no such paragraph, only this one
+    // small title in its top bar.
+    const val ACCOUNT_FORM_TITLE = "Nueva cuenta"
     const val ACCOUNT_NAME = "Nombre de la cuenta"
     const val ACCOUNT_NAME_HINT = "Cuenta corriente"
     const val ACCOUNT_TYPE_LABEL = "Tipo de cuenta"
@@ -131,10 +182,23 @@ object OnboardingLabels {
         "por debajo del mínimo, la alerta es crítica."
     const val ACCOUNT_CTA = "Crear cuenta"
 
-    const val SOURCE_STEP_LABEL = "Paso 3 de 3 · opcional"
-    const val SOURCE_TITLE = "¿De dónde viene tu plata?"
-    const val SOURCE_SUBTITLE = "Crea una fuente de ingreso, como tu salario. Es opcional: " +
-        "podés agregarla después desde Fuentes de ingreso."
+    // `Onboarding.dc.html`'s own hand-off card, the screen [OnboardingStep.SourceIntro]
+    // renders — same reasoning as [ACCOUNT_INTRO_TITLE] above.
+    const val SOURCE_INTRO_EYEBROW = "Paso 3 de 3 · opcional"
+    const val SOURCE_INTRO_TITLE = "¿De dónde viene tu plata?"
+    const val SOURCE_INTRO_SUBTITLE = "Crea una fuente de ingreso — como tu salario. Es " +
+        "opcional: puedes saltarla y agregarla después desde Fuentes de ingreso."
+    // Same literal text as [SOURCE_CTA] on purpose — see [ACCOUNT_INTRO_CTA].
+    const val SOURCE_INTRO_CTA = "Crear fuente"
+    // The step's own skip: it runs setup with a blank income source WITHOUT ever
+    // visiting the real form below, matching `Onboarding.dc.html`'s hand-off card —
+    // `FuenteIngresoEdit.dc.html` has no skip control of its own.
+    const val SOURCE_INTRO_SKIP = "Saltar por ahora"
+
+    // Same reasoning as `ACCOUNT_FORM_TITLE`: the "¿De dónde viene tu plata?"
+    // paragraph is [SOURCE_INTRO_TITLE]'s own hand-off card above, not
+    // `FuenteIngresoEdit.dc.html`'s own header — which is just this title.
+    const val SOURCE_FORM_TITLE = "Nueva fuente"
     const val SOURCE_PREVIEW_HINT = "Así se va a ver al elegir un ingreso"
     const val INCOME_SOURCE = "Fuente de ingreso (opcional)"
     const val INCOME_SOURCE_HINT = "Sueldo"
@@ -143,7 +207,6 @@ object OnboardingLabels {
     const val SOURCE_CONTEXT_LABEL = "Contexto separado"
     const val SOURCE_CONTEXT_EXPLANATION = "Separa los movimientos de esta fuente en los reportes."
     const val SOURCE_CTA = "Crear fuente"
-    const val SOURCE_SKIP = "Saltar por ahora"
 
     /** One label per [FirstAccountType] — an exhaustive `when` with no `else`, same as [failureMessage]. */
     fun accountTypeLabel(type: FirstAccountType): String = when (type) {
@@ -153,7 +216,7 @@ object OnboardingLabels {
         FirstAccountType.CREDIT_CARD -> "Tarjeta"
     }
 
-    const val ERROR_RETRY = "Reintentar este paso"
+    const val ERROR_RETRY = "Reintentar"
     const val CATEGORIES_DONE = "Categorías creadas"
     const val ACCOUNT_DONE = "Cuenta creada"
     const val SOURCE_DONE = "Fuente de ingreso guardada"
@@ -164,7 +227,7 @@ object OnboardingLabels {
     const val DONE_TITLE = "¡Quedó fino!"
     const val DONE_SUBTITLE = "Ya está todo listo. Tu cuenta, tu moneda y tus categorías " +
         "quedaron configuradas. Ahora sí, a llevar la cuenta de tu biyuyo."
-    const val DONE_CTA = "Ir a mi dashboard"
+    const val DONE_CTA = "Ir al dashboard"
 
     const val SUBMITTING = "Creando…"
 
@@ -251,43 +314,28 @@ internal val onboardingCurrencyOptions = listOf(
 )
 
 /**
- * The Account step's OWN currency choice — every currency
- * [com.myfinances.money.CurrencyDefinition] supports, not the Currency step's
- * three-option shortlist.
+ * The Account step's OWN currency choice — a four-currency shortlist, not
+ * [com.myfinances.money.CurrencyDefinition.all]'s full catalog. `AccountEdit.dc.html`
+ * shows this field COLLAPSED with a menu behind it, not an always-open list of
+ * every catalog entry — nine inline rows was the full-catalog list this replaced.
  *
- * The two are deliberately independent: [OnboardingForm.baseCurrency] is the
- * currency net worth gets REPORTED in (`:shared:exchange` converts every
- * account into it for the dashboard total), while an account's own currency is
- * simply whatever it actually holds. Locking the first account to the base
- * currency — this screen's own first version did — breaks the moment a user
- * has accounts in more than one currency, which the app's own multi-currency
- * support exists to allow.
- *
- * Spanish display names, not [com.myfinances.money.CurrencyDefinition.displayName]:
- * that field is an English catalog description ("Argentine Peso"), never meant
- * for user-facing text in this app's own voice.
+ * [OnboardingForm.baseCurrency] and this field are deliberately independent:
+ * base currency is what net worth gets REPORTED in (`:shared:exchange` converts
+ * every account into it for the dashboard total), while an account's own
+ * currency is simply whatever it actually holds. Locking the first account to
+ * the base currency — this screen's own first version did — breaks the moment
+ * a user has accounts in more than one currency, which the app's own
+ * multi-currency support exists to allow. USD/EUR/VES cover every
+ * [onboardingCurrencyOptions] base-currency choice, so whatever seeded this
+ * field is always a member of it; USDT is the fourth because Tether is the one
+ * non-fiat balance this app's own users actually hold.
  */
-private val accountCurrencyDisplayNames: Map<String, String> = mapOf(
-    "USD" to "Dólar estadounidense",
-    "VES" to "Bolívar venezolano",
-    "EUR" to "Euro",
-    "ARS" to "Peso argentino",
-    "BRL" to "Real brasileño",
-    "GBP" to "Libra esterlina",
-    "USDT" to "Tether",
-    "JPY" to "Yen japonés",
-    "KWD" to "Dinar kuwaití",
+internal val accountCurrencyOptions: List<OnboardingCurrencyOption> = listOf(
+    OnboardingCurrencyOption(code = "USD", tileLabel = "USD", name = "Dólar estadounidense"),
+    OnboardingCurrencyOption(code = "EUR", tileLabel = "EUR", name = "Euro"),
+    OnboardingCurrencyOption(code = "VES", tileLabel = "Bs.", name = "Bolívar venezolano"),
+    OnboardingCurrencyOption(code = "USDT", tileLabel = "USDT", name = "Tether"),
 )
-
-internal val accountCurrencyOptions: List<OnboardingCurrencyOption> = CurrencyDefinition.all.map { definition ->
-    OnboardingCurrencyOption(
-        code = definition.code,
-        // "Bs." for VES, matching `onboardingCurrencyOptions`' own override — the
-        // ISO code otherwise, which is how the other eight are actually recognized.
-        tileLabel = if (definition.code == "VES") "Bs." else definition.code,
-        name = accountCurrencyDisplayNames[definition.code] ?: definition.code,
-    )
-}
 
 /** The account type grid's own icon per [FirstAccountType] — an exhaustive `when`, same reasoning as [OnboardingLabels.accountTypeLabel]. */
 private fun accountTypeIcon(type: FirstAccountType): ImageVector = when (type) {
@@ -348,12 +396,6 @@ private val currencyTileFontSize = 13.sp
 /** The square tile the code/symbol sits inside — a footprint sized for that text, not a token. */
 private val currencyTileSize = 42.dp
 
-/** `Onboarding.dc.html`'s own selected-row stroke — thick enough to read as a real selection, not a hairline. */
-private val currencyOptionSelectedBorder = 2.dp
-
-/** The unselected row's hairline, matching every other unselected outline in the kit. */
-private val currencyOptionUnselectedBorder = 1.dp
-
 /** [OnboardingProgressDots]' own scale — a track this short has no other caller to share a token with. */
 private val progressDotSize = 7.dp
 
@@ -364,12 +406,17 @@ private val currencyHeaderIconSize = 29.dp
 private val successGlyphSize = 17.dp
 
 /**
- * How long a step-to-step transition takes. Quick enough that six steps in a
- * row never feel like a wait, slow enough to read as motion rather than a cut.
+ * `durationMillis`/`easing` come from [com.myfinances.designsystem.BiyuyoTheme.motion],
+ * read by the caller in composition and passed in — this function's own scope
+ * (`AnimatedContentTransitionScope.() -> ContentTransform`) is not `@Composable`,
+ * so it cannot read the token itself.
+ *
+ * Two different [Easing] values reach here on purpose, never the same one both
+ * ways: `enter` for content arriving, `exit` for content leaving — see
+ * `biyuyo-motion`'s own rule against a symmetric curve on one transition.
  */
-private const val stepTransitionMillis = 260
-
-private fun <T> stepTransitionSpec() = tween<T>(durationMillis = stepTransitionMillis)
+private fun <T> stepTransitionSpec(durationMillis: Int, easing: Easing) =
+    tween<T>(durationMillis = durationMillis, easing = easing)
 
 /**
  * The onboarding subtitle's own size and line height. [BiyuyoTheme.typography]'s
@@ -384,12 +431,24 @@ private val onboardingBodyFontSize = 16.sp
 private val onboardingBodyLineHeight = 24.sp
 
 @Composable
-private fun onboardingSubtitleStyle(color: Color) =
+private fun onboardingSubtitleStyle(color: Color, textAlign: TextAlign = TextAlign.Start) =
     BiyuyoTheme.typography.body.copy(
         color = color,
         fontSize = onboardingBodyFontSize,
         lineHeight = onboardingBodyLineHeight,
+        textAlign = textAlign,
     )
+
+/**
+ * The width a hero paragraph wraps at, on top of [TextAlign.Center] — matching
+ * `Onboarding.dc.html`'s own hero steps, which cap their paragraph at
+ * `max-width:290px` inside a 324px content column (`text-align:center` on the
+ * wrapping div) rather than letting it run edge to edge. Left full-width, the
+ * paragraph's longest wrapped line sits so close to the column's own width
+ * that centering barely reads; narrowing it first is what makes the centered
+ * block look deliberate instead of a stray line-break.
+ */
+private const val heroParagraphWidthFraction = 0.9f
 
 /**
  * The card a mascot glyph sits inside on the welcome and completion steps —
@@ -417,45 +476,90 @@ private fun MascotCard(size: Dp, contentDescription: String, modifier: Modifier 
 @Composable
 private fun OnboardingProgressDots(activeIndex: Int, modifier: Modifier = Modifier) {
     val colors = BiyuyoTheme.colors
+    val motionQuick = BiyuyoTheme.motion.quick
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.xs)) {
         repeat(3) { index ->
+            // Advancing to the next step is direct user interaction (a CTA
+            // tap), so the active dot's width and every dot's color animate
+            // rather than snap, same rule as every other stateful control here.
+            val width by animateDpAsState(
+                targetValue = if (index == activeIndex) smallGlyphIconSize else progressDotSize,
+                animationSpec = tween(motionQuick),
+                label = "progressDotWidth",
+            )
+            val color by animateColorAsState(
+                targetValue = if (index <= activeIndex) colors.primary else colors.outline,
+                animationSpec = tween(motionQuick),
+                label = "progressDotColor",
+            )
             Box(
                 modifier = Modifier
                     .height(progressDotSize)
-                    .width(if (index == activeIndex) smallGlyphIconSize else progressDotSize)
-                    .background(
-                        color = if (index <= activeIndex) colors.primary else colors.outline,
-                        shape = BiyuyoTheme.shapes.pill,
-                    ),
+                    .width(width)
+                    .background(color = color, shape = BiyuyoTheme.shapes.pill),
             )
         }
     }
 }
 
-/** One row of [onboardingCurrencyOptions] — a leading code tile, name + sub, a trailing selection glyph. */
+/**
+ * One row of [onboardingCurrencyOptions] — a leading code tile, name + sub, a trailing
+ * selection glyph. [style] follows the ambient [LocalSurfaceStyle], the same convention
+ * `core/ui`'s own [com.myfinances.ui.chip.Chip] and [com.myfinances.ui.entry.AccountCard]
+ * use: a screen sets its glass tier once and every surface-bearing row here follows it,
+ * instead of staying a hardcoded flat fill regardless of tier.
+ *
+ * The selected/unselected border stays a manual override on top of [style]'s own hairline
+ * border, matching `Onboarding.dc.html`'s own selected state exactly (`2px solid` primary
+ * vs `1px solid` outline) on every tier — [SurfaceRole.Selection]'s tinted-fill treatment
+ * would replace the row's background outright, which the reference never does.
+ *
+ * [tint], when non-null, is forwarded straight to [style]'s own `surfaceModifier` — for
+ * [SolidSurfaceStyle] specifically, a non-null tint is what flattens the profile's neutral
+ * [BiyuyoColors.outline] hairline and card-level drop shadow away (see `solidProfile` in
+ * `:core:designsystem`). [AccountCurrencyField]'s nested rows need exactly that: without
+ * it, the untinted Card profile's own dark shadow sits right behind this row's animated
+ * selection ring, and against `colors.primary`'s own very dark, low-saturation green the two
+ * blend into what reads as a plain black frame instead of a green one — a defect that never
+ * showed on the Currency step's own list because that one stays on the ambient (glass) tier,
+ * which never draws a `Modifier.shadow` at all.
+ */
 @Composable
 private fun CurrencyOptionRow(
     option: OnboardingCurrencyOption,
     selected: Boolean,
     onClick: () -> Unit,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
+    tint: Color? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
     val shape = BiyuyoTheme.shapes.card
+    val motionQuick = BiyuyoTheme.motion.quick
+    // The border stays in the chain always, at a constant width — only its
+    // color animates to transparent when unselected — so tapping a row never
+    // snaps the ring in or out, matching `biyuyo-motion`'s rule against an
+    // instant swap on a direct tap.
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) colors.primary else Color.Transparent,
+        animationSpec = tween(motionQuick),
+        label = "currencyOptionBorder",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (selected) colors.primary else colors.onSurface3,
+        animationSpec = tween(motionQuick),
+        label = "currencyOptionIcon",
+    )
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surface, shape)
-            .border(
-                width = if (selected) currencyOptionSelectedBorder else currencyOptionUnselectedBorder,
-                color = if (selected) colors.primary else colors.outline,
-                shape = shape,
-            )
+            .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = tint))
+            .border(selectionBorderWidth, borderColor, shape)
             .clickable(onClick = onClick)
-            .padding(spacing.md),
+            .padding(spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
@@ -480,14 +584,11 @@ private fun CurrencyOptionRow(
             // rule asks for, but a screen reader cannot see a shape — so selection
             // is named here too, not left to the icon's tint alone.
             contentDescription = if (selected) "Seleccionada" else null,
-            tint = if (selected) colors.primary else colors.onSurface3,
+            tint = iconTint,
             size = smallGlyphIconSize,
         )
     }
 }
-
-/** The account type grid cell's icon size — a first-run flourish this one row alone wants. */
-private val accountTypeIconSize = 20.dp
 
 /** The 4-cell account type grid — `AccountEdit.dc.html`'s own icon+label cards. */
 @Composable
@@ -500,17 +601,52 @@ private fun AccountTypeGrid(
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
     val shape = BiyuyoTheme.shapes.card
+    val motionQuick = BiyuyoTheme.motion.quick
 
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
         FirstAccountType.entries.forEach { type ->
             val active = type == selected
-            val contentColor = if (active) onColorFor(colors.primary) else colors.onSurfaceVariant
+            // All three animated rather than swapped instantly: a tap on this
+            // grid is direct user interaction, and `biyuyo-motion`'s hard rule
+            // against a snap applies to the fill and border exactly as much as
+            // to a more obviously "animated" control.
+            val contentColor by animateColorAsState(
+                targetValue = if (active) onColorFor(colors.primary) else colors.onSurfaceVariant,
+                animationSpec = tween(motionQuick),
+                label = "accountTypeContent",
+            )
+            val fillColor by animateColorAsState(
+                targetValue = if (active) colors.primary else colors.surface,
+                animationSpec = tween(motionQuick),
+                label = "accountTypeFill",
+            )
+            // The border stays in the modifier chain always — only its color
+            // animates to transparent on the active cell — rather than adding
+            // and removing a `.border()` modifier, which would still snap.
+            val borderColor by animateColorAsState(
+                targetValue = if (active) Color.Transparent else colors.outline,
+                animationSpec = tween(motionQuick),
+                label = "accountTypeBorder",
+            )
+            // Same press-grow feedback as `BiyuyoButton`, not the platform's
+            // default ripple: a rectangular ripple ignores this cell's own
+            // rounded `shape` and reads as a stray hover/shadow instead of a
+            // deliberate press. `indication = null` below removes it; this
+            // modifier replaces it.
+            val interactionSource = remember { MutableInteractionSource() }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .background(if (active) colors.primary else colors.surface, shape)
-                    .let { if (!active) it.border(currencyOptionUnselectedBorder, colors.outline, shape) else it }
-                    .clickable(onClick = { onSelect(type) })
+                    .pressGrowth(interactionSource)
+                    .background(fillColor, shape)
+                    .border(surfaceBorderWidth, borderColor, shape)
+                    .selectable(
+                        selected = active,
+                        role = Role.RadioButton,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onSelect(type) },
+                    )
                     .padding(vertical = spacing.sm),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -519,7 +655,7 @@ private fun AccountTypeGrid(
                     icon = accountTypeIcon(type),
                     contentDescription = null,
                     tint = contentColor,
-                    size = accountTypeIconSize,
+                    size = selectionGridIconSize,
                 )
                 BasicText(
                     text = OnboardingLabels.accountTypeLabel(type),
@@ -529,10 +665,6 @@ private fun AccountTypeGrid(
         }
     }
 }
-
-/** A row's icon tile size, shared by every glass info row below. */
-private val infoRowIconTileSize = 36.dp
-private val infoRowIconSize = 19.dp
 
 /**
  * A read-only glass row: icon tile, label + value, and an optional trailing badge —
@@ -549,6 +681,7 @@ private fun ReadOnlyInfoRow(
     modifier: Modifier = Modifier,
     trailingBadge: String? = null,
     helperText: String? = null,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
@@ -557,8 +690,8 @@ private fun ReadOnlyInfoRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surfaceVariant, BiyuyoTheme.shapes.card)
-            .padding(spacing.md),
+            .then(style.surfaceModifier(BiyuyoTheme.shapes.card, SurfaceRole.Card))
+            .padding(spacing.lg),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             Box(
@@ -590,6 +723,128 @@ private fun ReadOnlyInfoRow(
     }
 }
 
+/**
+ * The Account step's currency picker — collapsed, matching `AccountEdit.dc.html`'s own
+ * Moneda row, with the caret this reference draws as a menu behind it rather than the
+ * always-open list [accountCurrencyOptions] replaced. Tapping expands the option list
+ * INLINE, in the form's own layout flow — pushing whatever sits below it down rather
+ * than floating a panel over the screen — reusing [CurrencyOptionRow] for each of the
+ * four choices so selecting one reads exactly like the Currency step's own picker.
+ *
+ * Deliberately NOT a `Popup`: an early version anchored one below the row, but a
+ * floating menu reads as leaving the form rather than answering one of its questions
+ * inline, and it needed its own width-matching/max-height/scroll plumbing that this
+ * plain expand-in-place doesn't. Selecting an option collapses it back
+ * (`expanded = false` alongside `onSelect`), so the row still reads as "collapse,
+ * select, re-collapse" — only the mechanism moved from an overlay to `AnimatedVisibility`
+ * in the same column.
+ *
+ * Both the collapsed row and the expanded panel follow [style] — the same ambient
+ * [LocalSurfaceStyle] every other row on this screen now reads from — so the panel
+ * renders as real glass on a device that supports it, not a flat fill regardless of tier.
+ *
+ * Built on plain `compose.foundation`/`compose.animation` rather than any material
+ * component: this kit never imports `material3` (see AGENTS.md's Design Tokens rule).
+ */
+@Composable
+private fun AccountCurrencyField(
+    selected: OnboardingCurrencyOption,
+    onSelect: (OnboardingCurrencyOption) -> Unit,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BiyuyoTheme.colors
+    val spacing = BiyuyoTheme.spacing
+    val typography = BiyuyoTheme.typography
+    val shape = BiyuyoTheme.shapes.card
+    val motionQuick = BiyuyoTheme.motion.quick
+    val motionEnter = BiyuyoTheme.motion.enter
+    val motionExit = BiyuyoTheme.motion.exit
+
+    var expanded by remember { mutableStateOf(false) }
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(style.surfaceModifier(shape, SurfaceRole.Card))
+                .clickable(onClick = { expanded = !expanded })
+                .padding(spacing.lg),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(infoRowIconTileSize)
+                    .background(colors.surface, BiyuyoTheme.shapes.iconTile),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = selected.tileLabel,
+                    style = typography.caption.copy(color = colors.onSurfaceVariant, fontWeight = FontWeight.Bold),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                BasicText(text = OnboardingLabels.CURRENCY_ROW_LABEL, style = typography.caption.copy(color = colors.onSurface3))
+                BasicText(text = selected.name, style = typography.body.copy(color = colors.onSurface))
+            }
+            BiyuyoIcon(
+                icon = if (expanded) PhosphorIcons.Regular.CaretUp else PhosphorIcons.Regular.CaretDown,
+                contentDescription = if (expanded) "Contraer" else "Expandir",
+                tint = colors.onSurface3,
+                size = smallGlyphIconSize,
+            )
+        }
+
+        AnimatedVisibility(
+            visible = expanded,
+            enter = fadeIn(tween(motionQuick, easing = motionEnter)) +
+                expandVertically(
+                    animationSpec = tween(motionQuick, easing = motionEnter),
+                    expandFrom = Alignment.Top,
+                ),
+            exit = fadeOut(tween(motionQuick, easing = motionExit)) +
+                shrinkVertically(
+                    animationSpec = tween(motionQuick, easing = motionExit),
+                    shrinkTowards = Alignment.Top,
+                ),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = spacing.xs)
+                    .then(style.surfaceModifier(shape, SurfaceRole.Card))
+                    .padding(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                accountCurrencyOptions.forEach { option ->
+                    CurrencyOptionRow(
+                        option = option,
+                        selected = option.code == selected.code,
+                        onClick = {
+                            onSelect(option)
+                            expanded = false
+                        },
+                        // Flattened, not the ambient `style`: this row already
+                        // sits inside the panel's OWN glass surface above, and
+                        // stacking a second glass fill inside a glass fill is
+                        // exactly what `biyuyo-component-reuse` forbids. `tint`
+                        // rides along so `SolidSurfaceStyle` drops its OWN
+                        // shadow + neutral border too — untinted, that shadow
+                        // sat right behind the selection ring and, against
+                        // `primary`'s own very dark green, read as plain black
+                        // instead of a colored ring (see `CurrencyOptionRow`'s
+                        // own KDoc for the full contrast story).
+                        style = SolidSurfaceStyle,
+                        tint = colors.surface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The toggle track/knob geometry below — a calibration lifted straight from the reference switch, not a token. */
 private val toggleTrackWidth = 44.dp
 private val toggleTrackHeight = 26.dp
 private val toggleKnobSize = 20.dp
@@ -604,15 +859,33 @@ private val toggleKnobInset = 3.dp
 @Composable
 private fun OnboardingToggle(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val colors = BiyuyoTheme.colors
+    val motionQuick = BiyuyoTheme.motion.quick
+    // Both the track's fill and the knob's slide are USER-TRIGGERED state
+    // changes — `biyuyo-motion`'s hard rule against an instant snap applies to
+    // both, not just the more obviously "animated" controls.
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) colors.primary else colors.surface3,
+        animationSpec = tween(motionQuick),
+        label = "onboardingToggleTrack",
+    )
+    val knobStart by animateDpAsState(
+        targetValue = if (checked) toggleTrackWidth - toggleKnobSize - toggleKnobInset else toggleKnobInset,
+        animationSpec = tween(motionQuick),
+        label = "onboardingToggleKnob",
+    )
     Box(
         modifier = modifier
             .size(width = toggleTrackWidth, height = toggleTrackHeight)
-            .background(if (checked) colors.primary else colors.surface3, BiyuyoTheme.shapes.pill)
-            .clickable(onClick = { onCheckedChange(!checked) }),
+            .background(trackColor, BiyuyoTheme.shapes.pill)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
     ) {
         Box(
             modifier = Modifier
-                .padding(start = if (checked) toggleTrackWidth - toggleKnobSize - toggleKnobInset else toggleKnobInset)
+                .padding(start = knobStart)
                 .padding(top = toggleKnobInset)
                 .size(toggleKnobSize)
                 .background(onColorFor(colors.primary), BiyuyoTheme.shapes.pill),
@@ -628,6 +901,7 @@ private fun ToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
     content: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = BiyuyoTheme.colors
@@ -637,8 +911,8 @@ private fun ToggleRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.surfaceVariant, BiyuyoTheme.shapes.card)
-            .padding(spacing.md),
+            .then(style.surfaceModifier(BiyuyoTheme.shapes.card, SurfaceRole.Card))
+            .padding(spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -663,16 +937,41 @@ private fun ToggleRow(
     }
 }
 
+/** The +/- stepper button's own hit-and-fill size — a compact control with no other caller to share a token with. */
 private val stepperButtonSize = 32.dp
 private val alertThresholdMin = 100
 private val alertThresholdMax = 300
 private val alertThresholdStep = 5
 
-/** The +/- stepper's own glyph size — smaller than [smallGlyphIconSize], this row's buttons are compact by design. */
-private val stepperGlyphSize = 18.dp
-
 /** The stepper's percentage readout — sized down from [BiyuyoTheme]'s mono `display` style, same pattern as [currencyTileFontSize]. */
 private val stepperPercentFontSize = 15.sp
+
+/**
+ * Keeps the stepper's compact visual circle while the screen-level view
+ * configuration expands its button touch bounds to the shared minimum.
+ */
+@Composable
+private fun ThresholdStepperButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    Box(
+        modifier = Modifier
+            .size(stepperButtonSize)
+            .background(colors.surface, BiyuyoTheme.shapes.pill)
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        BiyuyoIcon(
+            icon = icon,
+            contentDescription = contentDescription,
+            tint = colors.onSurfaceVariant,
+            size = compactGlyphIconSize,
+        )
+    }
+}
 
 /** The balance-alert threshold's own +/- stepper — a percent, never free text (see [OnboardingForm.warningThresholdPercent]). */
 @Composable
@@ -689,32 +988,28 @@ private fun AlertThresholdStepper(percent: Int, onPercentChange: (Int) -> Unit, 
         ) {
             BasicText(text = OnboardingLabels.ALERT_THRESHOLD_LABEL, style = typography.label.copy(color = colors.onSurface))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Box(
-                    modifier = Modifier
-                        .size(stepperButtonSize)
-                        .background(colors.surface, BiyuyoTheme.shapes.pill)
-                        .clickable(
-                            onClick = { onPercentChange((percent - alertThresholdStep).coerceIn(alertThresholdMin, alertThresholdMax)) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BiyuyoIcon(icon = PhosphorIcons.Regular.Minus, contentDescription = "Bajar umbral", tint = colors.onSurfaceVariant, size = stepperGlyphSize)
-                }
+                ThresholdStepperButton(
+                    icon = PhosphorIcons.Regular.Minus,
+                    contentDescription = "Bajar umbral",
+                    onClick = {
+                        onPercentChange(
+                            (percent - alertThresholdStep).coerceIn(alertThresholdMin, alertThresholdMax),
+                        )
+                    },
+                )
                 BasicText(
                     text = "$percent%",
                     style = typography.display.copy(fontSize = stepperPercentFontSize, color = colors.primary),
                 )
-                Box(
-                    modifier = Modifier
-                        .size(stepperButtonSize)
-                        .background(colors.surface, BiyuyoTheme.shapes.pill)
-                        .clickable(
-                            onClick = { onPercentChange((percent + alertThresholdStep).coerceIn(alertThresholdMin, alertThresholdMax)) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BiyuyoIcon(icon = PhosphorIcons.Regular.Plus, contentDescription = "Subir umbral", tint = colors.onSurfaceVariant, size = stepperGlyphSize)
-                }
+                ThresholdStepperButton(
+                    icon = PhosphorIcons.Regular.Plus,
+                    contentDescription = "Subir umbral",
+                    onClick = {
+                        onPercentChange(
+                            (percent + alertThresholdStep).coerceIn(alertThresholdMin, alertThresholdMax),
+                        )
+                    },
+                )
             }
         }
         BasicText(
@@ -726,16 +1021,15 @@ private fun AlertThresholdStepper(percent: Int, onPercentChange: (Int) -> Unit, 
 
 /** The income source preview + icon/color pickers' shared tile size. */
 private val incomeIconTileSize = 46.dp
-private val incomeIconGridCellSize = 20.dp
 private val incomeColorSwatchSize = 36.dp
 
-/** The live preview's own glyph, sized up from [incomeIconGridCellSize] to read as the "real" row it previews. */
+/** The live preview's own glyph, sized up from [selectionGridIconSize] to read as the "real" row it previews. */
 private val incomePreviewGlyphSize = 23.dp
 
 /** An active icon-grid cell's fill — a soft wash of the swatch color, not the full-strength [IncomeSourceColorOption.swatch] the border already carries. */
 private val incomeIconActiveFillAlpha = 0.16f
 
-/** An active icon-grid cell's border — thinner than [currencyOptionSelectedBorder]'s 2dp: this ring frames a small icon tile, not a full-width row. */
+/** An active icon-grid cell's border — thinner than [selectionBorderWidth]'s 2dp: this ring frames a small icon tile, not a full-width row. */
 private val incomeIconActiveBorder = 1.5.dp
 
 /** How the just-picked icon/color would render as a real income source row, above the fields that choose them. */
@@ -768,6 +1062,7 @@ private fun IncomeLivePreview(icon: ImageVector, colorOption: IncomeSourceColorO
 private fun IncomeIconGrid(selected: String, tint: Color, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
+    val motionQuick = BiyuyoTheme.motion.quick
     val columns = 6
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -775,25 +1070,38 @@ private fun IncomeIconGrid(selected: String, tint: Color, onSelect: (String) -> 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
                 row.forEach { option ->
                     val active = option.key == selected
+                    // Fill, border and glyph tint all animate rather than swap
+                    // instantly: a tap on this grid is direct user interaction,
+                    // same reasoning as `AccountTypeGrid`'s own fix above.
+                    val fillColor by animateColorAsState(
+                        targetValue = if (active) tint.copy(alpha = incomeIconActiveFillAlpha) else colors.surfaceVariant,
+                        animationSpec = tween(motionQuick),
+                        label = "incomeIconFill",
+                    )
+                    val borderColor by animateColorAsState(
+                        targetValue = if (active) tint else Color.Transparent,
+                        animationSpec = tween(motionQuick),
+                        label = "incomeIconBorder",
+                    )
+                    val glyphTint by animateColorAsState(
+                        targetValue = if (active) tint else colors.onSurfaceVariant,
+                        animationSpec = tween(motionQuick),
+                        label = "incomeIconGlyph",
+                    )
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .aspectRatio(1f)
-                            .background(
-                                if (active) tint.copy(alpha = incomeIconActiveFillAlpha) else colors.surfaceVariant,
-                                BiyuyoTheme.shapes.iconTile,
-                            )
-                            .let {
-                                if (active) it.border(incomeIconActiveBorder, tint, BiyuyoTheme.shapes.iconTile) else it
-                            }
+                            .background(fillColor, BiyuyoTheme.shapes.iconTile)
+                            .border(incomeIconActiveBorder, borderColor, BiyuyoTheme.shapes.iconTile)
                             .clickable(onClick = { onSelect(option.key) }),
                         contentAlignment = Alignment.Center,
                     ) {
                         BiyuyoIcon(
                             icon = option.icon,
                             contentDescription = null,
-                            tint = if (active) tint else colors.onSurfaceVariant,
-                            size = incomeIconGridCellSize,
+                            tint = glyphTint,
+                            size = selectionGridIconSize,
                         )
                     }
                 }
@@ -807,20 +1115,31 @@ private fun IncomeIconGrid(selected: String, tint: Color, onSelect: (String) -> 
 @Composable
 private fun IncomeColorRow(selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
     val spacing = BiyuyoTheme.spacing
+    val motionQuick = BiyuyoTheme.motion.quick
     Row(
         modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         incomeSourceColorOptions.forEach { option ->
             val active = option.key == selected
+            // Constant-width border, animated color: the swap this replaces
+            // added/removed the whole `.border()` modifier on a tap, which
+            // always snapped regardless of duration.
+            val borderColor by animateColorAsState(
+                targetValue = if (active) BiyuyoTheme.colors.onSurface else Color.Transparent,
+                animationSpec = tween(motionQuick),
+                label = "incomeColorBorder",
+            )
             Box(
                 modifier = Modifier
                     .size(incomeColorSwatchSize)
                     .background(option.swatch, BiyuyoTheme.shapes.pill)
-                    .let {
-                        if (active) it.border(currencyOptionSelectedBorder, BiyuyoTheme.colors.onSurface, BiyuyoTheme.shapes.pill) else it
-                    }
-                    .clickable(onClick = { onSelect(option.key) }),
+                    .border(selectionBorderWidth, borderColor, BiyuyoTheme.shapes.pill)
+                    .selectable(
+                        selected = active,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(option.key) },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (active) {
@@ -828,7 +1147,7 @@ private fun IncomeColorRow(selected: String, onSelect: (String) -> Unit, modifie
                         icon = PhosphorIcons.Regular.CheckCircle,
                         contentDescription = "Seleccionado",
                         tint = onColorFor(option.swatch),
-                        size = stepperGlyphSize,
+                        size = compactGlyphIconSize,
                     )
                 }
             }
@@ -836,25 +1155,33 @@ private fun IncomeColorRow(selected: String, onSelect: (String) -> Unit, modifie
     }
 }
 
+/** [StepScaffold]'s `SubcomposeLayout` slots for [StepScaffold.centerWhenShort] steps. */
+private enum class CenteredStepSlot { Content, ContentProbe, Footer }
+
 /**
- * The layout every step shares: a content area (top-aligned for data-entry
- * steps, centered for hero/confirmation ones WHEN IT FITS) with the step's
- * call-to-action pinned below it — never inside the scroll, so the button is
- * never lost off-screen on a short device the way the single-screen form's
- * failure banner once was.
+ * The layout every step shares: a content area with the step's call-to-action
+ * below it. The two [centerWhenShort] branches solve genuinely different
+ * layout problems, not one shared trick:
  *
- * Every step scrolls, including the "centered" ones: [centerWhenShort] only
- * changes whether short content centers vertically or stacks from the top. A
- * hero step's content is short on almost every real device, but "almost" is
- * not "always" — the bigger paragraph spacing this screen gained made the
- * Welcome step's own text overflow the smallest phone this app targets, and a
- * step with no scroll at all would have clipped it with no way to reach the
- * rest. `heightIn(min = maxHeight)` is what makes centering possible without
- * giving that up: `Modifier.verticalScroll` measures its child with unbounded
- * height, which leaves `Arrangement.Center` nothing to distribute and silently
- * collapses it to top-alignment — forcing a minimum height equal to the
- * viewport restores the leftover space centering needs, while content taller
- * than that minimum still grows past it and scrolls instead of clipping.
+ * - `false` (the data-entry forms — Account, Source, Currency): everything
+ *   scrolls as ONE column, footer included as its last items. A footer held
+ *   out on its own fixed area stays visible at a FIXED spot on the device
+ *   screen no matter how far the content above it scrolls, which reads as a
+ *   control floating over the view rather than as part of it — so the footer
+ *   is reached by scrolling to it instead.
+ * - `true` (the sparse hero/hand-off/confirmation steps — Welcome, the two
+ *   intro cards, Error, Completed): the footer is pinned to the literal bottom
+ *   edge, and content centers in whatever is left above it. This needs a real
+ *   two-pass measurement, not a single `Column`: [SubcomposeLayout] measures
+ *   the footer FIRST to get its exact height, then gives the content area a
+ *   FIXED [Modifier.height] of `viewport - footerHeight` — fixed, not a
+ *   [Modifier.heightIn] minimum, so content can never grow past its slot and
+ *   push into the footer; content taller than that slot scrolls within it
+ *   instead. A `weight(1f)` sibling was tried first and measured this area too
+ *   short, silently clipping the last line of Welcome's own subtitle — this
+ *   replaces it because that failure mode (content overlapping the footer, or
+ *   getting clipped against it) is exactly what a fixed, measured slot rules
+ *   out structurally.
  */
 @Composable
 private fun StepScaffold(
@@ -864,29 +1191,116 @@ private fun StepScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spacing = BiyuyoTheme.spacing
-    Column(modifier = modifier.fillMaxSize()) {
-        BoxWithConstraints(modifier = Modifier.weight(1f)) {
-            val viewportHeight = maxHeight
+    // `xl`/`lg` preserve the established side and seam spacing, while `xxl`
+    // lifts every CTA one token above the bottom edge. The reference design's
+    // own steps pad roughly 20-34dp around their content, a full tier above
+    // what this screen shipped with — cramped enough that it was one of the
+    // first things flagged once the redesign hit a real device.
+    if (centerWhenShort) {
+        SubcomposeLayout(modifier = modifier.fillMaxSize()) { constraints ->
+            val looseConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+            val footerPlaceable = subcompose(CenteredStepSlot.Footer) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.xl)
+                        .padding(top = spacing.lg, bottom = spacing.xxl),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                    content = footer,
+                )
+            }.first().measure(looseConstraints)
+
+            val contentAreaHeightPx = (constraints.maxHeight - footerPlaceable.height).coerceAtLeast(0)
+
+            // Measured unconstrained, purely to learn how tall `content()`
+            // WANTS to be — never placed. `Arrangement.Center` inside a
+            // scrolling column with content taller than its own space places
+            // the first child at a NEGATIVE offset (half the overflow above,
+            // half below), and a capture at the scroll's default position
+            // shows that offset view — clipping the last line whether or not
+            // the column can technically still be scrolled to reach it. Two
+            // different scaffold shapes hit this exact failure before this one:
+            // a `weight(1f)` sibling and a fixed-height `Center` column both
+            // repeated it. Computing the leading gap by hand and using
+            // `Arrangement.Top` below sidesteps that math entirely — Top never
+            // produces a negative offset, so scroll position 0 is always the
+            // genuine top, overflow or not.
+            //
+            // `clearAndSetSemantics {}`: this composes `content()` a SECOND
+            // time (once here to measure, once below to place), and without
+            // this, every text/button node inside it exists TWICE in the
+            // semantics tree — `onNodeWithText` and friends started failing
+            // with an ambiguous-match error the moment this probe was added,
+            // even though nothing about what the user sees changed.
+            val naturalContentPlaceable = subcompose(CenteredStepSlot.ContentProbe) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        // Top only, not both edges: the footer below supplies
+                        // its OWN top gap (`spacing.lg`), and giving content a
+                        // trailing `xl` on top of that double-padded the seam
+                        // between them for no reason — the exact few pixels
+                        // that pushed the shortest supported viewport into
+                        // overflow.
+                        .padding(horizontal = spacing.xl)
+                        .padding(top = spacing.xl)
+                        .clearAndSetSemantics {},
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    content = content,
+                )
+            }.first().measure(looseConstraints.copy(maxHeight = Constraints.Infinity))
+
+            val leadingGap = (contentAreaHeightPx - naturalContentPlaceable.height).coerceAtLeast(0) / 2
+            val contentPlaceable = subcompose(CenteredStepSlot.Content) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(contentAreaHeightPx.toDp())
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = spacing.xl)
+                        .padding(top = spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(modifier = Modifier.height(leadingGap.toDp()))
+                    content()
+                }
+            }.first().measure(looseConstraints)
+
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                contentPlaceable.placeRelative(0, 0)
+                footerPlaceable.placeRelative(0, constraints.maxHeight - footerPlaceable.height)
+            }
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = spacing.xl,
+                    top = spacing.xl,
+                    end = spacing.xl,
+                    bottom = spacing.xxl,
+                ),
+            // `xl`, not `lg`: each field in this form is its own section, not a
+            // tightly related list item, and the tighter gap read as cramped
+            // once the form grew past three or four fields on a real device.
+            verticalArrangement = Arrangement.spacedBy(spacing.xl),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            content()
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .let { if (centerWhenShort) it.heightIn(min = viewportHeight) else it }
-                    // `xl`/`lg`, not `lg`/`md`: the reference design's own steps pad
-                    // roughly 20-34dp around their content, a full tier above what
-                    // this screen shipped with — cramped enough that it was one of
-                    // the first things flagged once the redesign hit a real device.
-                    .padding(spacing.xl),
-                verticalArrangement = if (centerWhenShort) Arrangement.Center else Arrangement.spacedBy(spacing.lg),
-                horizontalAlignment = if (centerWhenShort) Alignment.CenterHorizontally else Alignment.Start,
-                content = content,
+                    .fillMaxWidth()
+                    .padding(top = spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                content = footer,
             )
         }
-        Column(
-            modifier = Modifier.padding(horizontal = spacing.xl, vertical = spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            content = footer,
-        )
     }
 }
 
@@ -897,14 +1311,22 @@ private fun WelcomeStepBody(onStart: () -> Unit) {
     StepScaffold(
         centerWhenShort = true,
         footer = {
-            FilledButton(label = OnboardingLabels.WELCOME_CTA, onClick = onStart, modifier = Modifier.fillMaxWidth())
+            PrimaryCtaButton(
+                label = OnboardingLabels.WELCOME_CTA,
+                onClick = onStart,
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
     ) {
         MascotCard(size = welcomeMascotSize, contentDescription = "Biyuyo")
-        BasicText(text = OnboardingLabels.WELCOME_TITLE, style = typography.headline)
+        BasicText(
+            text = OnboardingLabels.WELCOME_TITLE,
+            style = typography.headline.copy(textAlign = TextAlign.Center),
+        )
         BasicText(
             text = OnboardingLabels.WELCOME_SUBTITLE,
-            style = onboardingSubtitleStyle(colors.onSurfaceVariant),
+            style = onboardingSubtitleStyle(colors.onSurfaceVariant, textAlign = TextAlign.Center),
+            modifier = Modifier.fillMaxWidth(heroParagraphWidthFraction),
         )
     }
 }
@@ -930,7 +1352,7 @@ private fun CurrencyStepBody(
     StepScaffold(
         centerWhenShort = false,
         footer = {
-            FilledButton(
+            PrimaryCtaButton(
                 label = OnboardingLabels.CURRENCY_CTA,
                 onClick = onContinue,
                 enabled = canContinue,
@@ -958,6 +1380,53 @@ private fun CurrencyStepBody(
     }
 }
 
+/**
+ * `Onboarding.dc.html`'s own hand-off card for the Account step: icon, "Paso 2
+ * de 3", [OnboardingLabels.ACCOUNT_INTRO_TITLE] and its paragraph, one CTA into
+ * the real form below. See [OnboardingStep.AccountIntro]'s own KDoc for why
+ * this is a distinct step rather than folded into that form.
+ */
+@Composable
+private fun AccountIntroStepBody(onContinue: () -> Unit) {
+    val typography = BiyuyoTheme.typography
+    val colors = BiyuyoTheme.colors
+
+    StepScaffold(
+        centerWhenShort = true,
+        footer = {
+            PrimaryCtaButton(
+                label = OnboardingLabels.ACCOUNT_INTRO_CTA,
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) {
+        BiyuyoIcon(
+            icon = PhosphorIcons.Regular.Wallet,
+            contentDescription = null,
+            tint = colors.primary,
+            size = stepHeaderIconSize,
+        )
+        BasicText(
+            text = OnboardingLabels.ACCOUNT_INTRO_EYEBROW,
+            style = typography.caption.copy(
+                color = colors.primary,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            ),
+        )
+        BasicText(
+            text = OnboardingLabels.ACCOUNT_INTRO_TITLE,
+            style = typography.headline.copy(textAlign = TextAlign.Center),
+        )
+        BasicText(
+            text = OnboardingLabels.ACCOUNT_INTRO_SUBTITLE,
+            style = onboardingSubtitleStyle(colors.onSurfaceVariant, textAlign = TextAlign.Center),
+            modifier = Modifier.fillMaxWidth(heroParagraphWidthFraction),
+        )
+    }
+}
+
 @Composable
 private fun AccountStepBody(
     form: OnboardingForm,
@@ -974,7 +1443,7 @@ private fun AccountStepBody(
     StepScaffold(
         centerWhenShort = false,
         footer = {
-            FilledButton(
+            PrimaryCtaButton(
                 label = OnboardingLabels.ACCOUNT_CTA,
                 onClick = onContinue,
                 enabled = canContinue,
@@ -982,18 +1451,10 @@ private fun AccountStepBody(
             )
         },
     ) {
-        BiyuyoIcon(
-            icon = PhosphorIcons.Regular.Wallet,
-            contentDescription = null,
-            tint = colors.primary,
-            size = stepHeaderIconSize,
-        )
-        BasicText(
-            text = OnboardingLabels.ACCOUNT_STEP_LABEL,
-            style = typography.caption.copy(color = colors.primary, fontWeight = FontWeight.Bold),
-        )
-        BasicText(text = OnboardingLabels.ACCOUNT_TITLE, style = typography.headline)
-        BasicText(text = OnboardingLabels.ACCOUNT_SUBTITLE, style = onboardingSubtitleStyle(colors.onSurfaceVariant))
+        // No icon, no "Paso 2 de 3", no descriptive paragraph: `AccountEdit.dc.html`'s
+        // own header is only this one title, in its top bar — see `ACCOUNT_FORM_TITLE`'s
+        // own KDoc for why the longer version does not belong on this screen.
+        BasicText(text = OnboardingLabels.ACCOUNT_FORM_TITLE, style = typography.title)
 
         BiyuyoTextField(
             value = form.accountName,
@@ -1025,25 +1486,15 @@ private fun AccountStepBody(
 
         // The account's OWN currency — seeded from the base currency chosen a
         // step ago (`OnboardingViewModel.goToAccount`), but independently
-        // changeable here. Full catalog, not the Currency step's three-option
-        // shortlist: this is the account's actual holding currency, and an
-        // account in USDT or a currency the base-currency shortlist never
-        // offered is the ordinary multi-currency case, not an edge case.
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-            BasicText(
-                text = OnboardingLabels.CURRENCY_ROW_LABEL,
-                style = typography.caption.copy(color = colors.onSurfaceVariant),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                accountCurrencyOptions.forEach { option ->
-                    CurrencyOptionRow(
-                        option = option,
-                        selected = form.accountCurrency == CurrencyCode(option.code),
-                        onClick = { onFormChange(form.copy(accountCurrency = CurrencyCode(option.code))) },
-                    )
-                }
-            }
-        }
+        // changeable here. [accountCurrencyOptions]' own four-currency
+        // shortlist, not the full catalog: this is the account's actual
+        // holding currency, and an account in USDT is the ordinary
+        // multi-currency case this field exists to allow, not an edge case.
+        AccountCurrencyField(
+            selected = accountCurrencyOptions.firstOrNull { it.code == form.accountCurrency?.value }
+                ?: accountCurrencyOptions.first(),
+            onSelect = { onFormChange(form.copy(accountCurrency = CurrencyCode(it.code))) },
+        )
 
         // No date picker in this pass — the wizard has always opened the account
         // on whatever `today()` resolves to at submission, never a user choice,
@@ -1079,32 +1530,29 @@ private fun AccountStepBody(
     }
 }
 
+/**
+ * `Onboarding.dc.html`'s own hand-off card for the Source step: icon, "Paso 3
+ * de 3 · opcional", [OnboardingLabels.SOURCE_INTRO_TITLE] and its paragraph,
+ * one CTA into the real form below plus its own "Saltar por ahora" — the ONE
+ * place this wizard can skip the income source entirely, matching the
+ * reference: `FuenteIngresoEdit.dc.html` has no skip control of its own.
+ */
 @Composable
-private fun SourceStepBody(
-    form: OnboardingForm,
-    isSubmitting: Boolean,
-    darkTheme: Boolean,
-    onFormChange: (OnboardingForm) -> Unit,
-    onCreateSource: () -> Unit,
-    onSkip: () -> Unit,
-) {
+private fun SourceIntroStepBody(onContinue: () -> Unit, onSkip: () -> Unit, isSubmitting: Boolean) {
     val typography = BiyuyoTheme.typography
     val colors = BiyuyoTheme.colors
-    val spacing = BiyuyoTheme.spacing
-    val selectedColorOption = incomeSourceColorOptions.first { it.key == form.incomeSourceColor }
-    val selectedIcon = onboardingIncomeIconOptions.first { it.key == form.incomeSourceIcon }.icon
 
     StepScaffold(
-        centerWhenShort = false,
+        centerWhenShort = true,
         footer = {
-            FilledButton(
-                label = if (isSubmitting) OnboardingLabels.SUBMITTING else OnboardingLabels.SOURCE_CTA,
-                onClick = onCreateSource,
-                enabled = !isSubmitting && form.incomeSourceName.isNotBlank(),
+            PrimaryCtaButton(
+                label = if (isSubmitting) OnboardingLabels.SUBMITTING else OnboardingLabels.SOURCE_INTRO_CTA,
+                onClick = onContinue,
+                enabled = !isSubmitting,
                 modifier = Modifier.fillMaxWidth(),
             )
             TextButton(
-                label = OnboardingLabels.SOURCE_SKIP,
+                label = OnboardingLabels.SOURCE_INTRO_SKIP,
                 onClick = onSkip,
                 enabled = !isSubmitting,
                 modifier = Modifier.fillMaxWidth(),
@@ -1118,11 +1566,54 @@ private fun SourceStepBody(
             size = stepHeaderIconSize,
         )
         BasicText(
-            text = OnboardingLabels.SOURCE_STEP_LABEL,
-            style = typography.caption.copy(color = colors.primary, fontWeight = FontWeight.Bold),
+            text = OnboardingLabels.SOURCE_INTRO_EYEBROW,
+            style = typography.caption.copy(
+                color = colors.primary,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            ),
         )
-        BasicText(text = OnboardingLabels.SOURCE_TITLE, style = typography.headline)
-        BasicText(text = OnboardingLabels.SOURCE_SUBTITLE, style = onboardingSubtitleStyle(colors.onSurfaceVariant))
+        BasicText(
+            text = OnboardingLabels.SOURCE_INTRO_TITLE,
+            style = typography.headline.copy(textAlign = TextAlign.Center),
+        )
+        BasicText(
+            text = OnboardingLabels.SOURCE_INTRO_SUBTITLE,
+            style = onboardingSubtitleStyle(colors.onSurfaceVariant, textAlign = TextAlign.Center),
+            modifier = Modifier.fillMaxWidth(heroParagraphWidthFraction),
+        )
+    }
+}
+
+@Composable
+private fun SourceStepBody(
+    form: OnboardingForm,
+    isSubmitting: Boolean,
+    darkTheme: Boolean,
+    onFormChange: (OnboardingForm) -> Unit,
+    onCreateSource: () -> Unit,
+) {
+    val typography = BiyuyoTheme.typography
+    val colors = BiyuyoTheme.colors
+    val spacing = BiyuyoTheme.spacing
+    val selectedColorOption = incomeSourceColorOptions.first { it.key == form.incomeSourceColor }
+    val selectedIcon = onboardingIncomeIconOptions.first { it.key == form.incomeSourceIcon }.icon
+
+    StepScaffold(
+        centerWhenShort = false,
+        footer = {
+            PrimaryCtaButton(
+                label = if (isSubmitting) OnboardingLabels.SUBMITTING else OnboardingLabels.SOURCE_CTA,
+                onClick = onCreateSource,
+                enabled = !isSubmitting && form.incomeSourceName.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+    ) {
+        // Same reasoning as `AccountStepBody`: `FuenteIngresoEdit.dc.html`'s own
+        // header is only this title — no icon, no "Paso 3 de 3 · opcional", no
+        // paragraph. See `SOURCE_FORM_TITLE`'s own KDoc.
+        BasicText(text = OnboardingLabels.SOURCE_FORM_TITLE, style = typography.title)
 
         IncomeLivePreview(
             icon = selectedIcon,
@@ -1190,7 +1681,7 @@ private fun ErrorStepBody(
     StepScaffold(
         centerWhenShort = true,
         footer = {
-            FilledButton(
+            PrimaryCtaButton(
                 label = if (isSubmitting) OnboardingLabels.SUBMITTING else OnboardingLabels.ERROR_RETRY,
                 onClick = onRetry,
                 enabled = !isSubmitting,
@@ -1211,14 +1702,14 @@ private fun ErrorStepBody(
             // fallback exists only so a future caller cannot crash the screen
             // by violating that invariant, not because it is expected to render.
             text = failedStep?.let { OnboardingLabels.failureMessage(it) } ?: OnboardingLabels.ERROR_RETRY,
-            style = typography.headline,
+            style = typography.headline.copy(textAlign = TextAlign.Center),
         )
         if (completedStepLabels.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surfaceVariant, BiyuyoTheme.shapes.card)
-                    .padding(spacing.md),
+                    .then(LocalSurfaceStyle.current.surfaceModifier(BiyuyoTheme.shapes.card, SurfaceRole.Card))
+                    .padding(spacing.lg),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 completedStepLabels.forEach { label ->
@@ -1247,22 +1738,30 @@ private fun CompletedStepBody(onContinue: () -> Unit) {
     StepScaffold(
         centerWhenShort = true,
         footer = {
-            FilledButton(label = OnboardingLabels.DONE_CTA, onClick = onContinue, modifier = Modifier.fillMaxWidth())
+            PrimaryCtaButton(
+                label = OnboardingLabels.DONE_CTA,
+                onClick = onContinue,
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
     ) {
         MascotCard(size = completedMascotSize, contentDescription = "Biyuyo")
-        BasicText(text = OnboardingLabels.DONE_TITLE, style = typography.headline)
+        BasicText(
+            text = OnboardingLabels.DONE_TITLE,
+            style = typography.headline.copy(textAlign = TextAlign.Center),
+        )
         BasicText(
             text = OnboardingLabels.DONE_SUBTITLE,
-            style = onboardingSubtitleStyle(colors.onSurfaceVariant),
+            style = onboardingSubtitleStyle(colors.onSurfaceVariant, textAlign = TextAlign.Center),
+            modifier = Modifier.fillMaxWidth(heroParagraphWidthFraction),
         )
     }
 }
 
 /**
- * The first-run wizard: six steps matching the reference design
+ * The first-run wizard: eight steps matching the reference design
  * (`Onboarding.dc.html` in the Claude Design project) — Welcome, Currency,
- * Account, Source, Error and Completed.
+ * AccountIntro, Account, SourceIntro, Source, Error and Completed.
  *
  * Dumb, like every step body it dispatches to: it renders [state] and reports
  * intent through the callbacks. It decides nothing about validity — that lives
@@ -1275,7 +1774,9 @@ fun OnboardingScreen(
     onFormChange: (OnboardingForm) -> Unit,
     onStart: () -> Unit,
     onCurrencyContinue: () -> Unit,
+    onAccountIntroContinue: () -> Unit,
     onAccountContinue: () -> Unit,
+    onSourceIntroContinue: () -> Unit,
     onCreateSource: () -> Unit,
     onSkipSource: () -> Unit,
     onRetry: () -> Unit,
@@ -1290,22 +1791,39 @@ fun OnboardingScreen(
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
+    val platformViewConfiguration = LocalViewConfiguration.current
+    val touchTargetSize = minimumTouchTargetSize
+    val onboardingViewConfiguration: ViewConfiguration =
+        remember(platformViewConfiguration, touchTargetSize) {
+            object : ViewConfiguration by platformViewConfiguration {
+                override val minimumTouchTargetSize: DpSize = DpSize(
+                    width = touchTargetSize,
+                    height = touchTargetSize,
+                )
+            }
+        }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background)
+    CompositionLocalProvider(LocalViewConfiguration provides onboardingViewConfiguration) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(colors.background)
             // The mesh is what the reference design's own background is — and
             // what gives the glass tier's buttons and cards something varied to
             // refract. A flat `colors.background` behind a glass fill reads as a
             // plain solid color, which is indistinguishable from not being glass
             // at all.
-            .biyuyoMeshBackground(darkTheme),
+            .biyuyoMeshBackground(darkTheme)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
+        // AccountIntro shares Account's dot and SourceIntro shares Source's: the
+        // reference's own 3-dot indicator (`stepOrder = ['currency','account','source']`
+        // in `Onboarding.dc.html`) treats each hand-off card and the real form it
+        // leads to as one conceptual step, not two.
         val progressIndex = when (state.step) {
             OnboardingStep.Currency -> 0
-            OnboardingStep.Account -> 1
-            OnboardingStep.Source -> 2
+            OnboardingStep.AccountIntro, OnboardingStep.Account -> 1
+            OnboardingStep.SourceIntro, OnboardingStep.Source -> 2
             else -> null
         }
         if (progressIndex != null) {
@@ -1315,19 +1833,40 @@ fun OnboardingScreen(
         }
 
         Box(modifier = Modifier.weight(1f)) {
+            val motionStandard = BiyuyoTheme.motion.standard
+            val motionEnter = BiyuyoTheme.motion.enter
+            val motionExit = BiyuyoTheme.motion.exit
             AnimatedContent(
                 targetState = state.step,
+                modifier = Modifier.fillMaxSize(),
                 label = "onboardingStep",
                 transitionSpec = {
-                    // A step always moves FORWARD (there is no back navigation in
-                    // this wizard — see `OnboardingStep`'s own KDoc), so the
-                    // transition is directional rather than a plain cross-fade:
-                    // the new step slides in from the trailing edge as the old
-                    // one recedes, matching the sense of moving ahead.
-                    (slideInHorizontally(animationSpec = stepTransitionSpec()) { it / 4 } + fadeIn(stepTransitionSpec()))
+                    // Directional rather than a plain cross-fade, and the direction
+                    // itself follows `OnboardingStep`'s declaration order (Welcome <
+                    // Currency < AccountIntro < Account < SourceIntro < Source < Error
+                    // < Completed): moving to a LATER step slides the new content in
+                    // from the trailing edge as
+                    // the old one recedes toward the leading edge, and the system
+                    // back button (wired in `androidApp`, the only caller that knows
+                    // about hardware back) reverses both the step and this slide by
+                    // landing on an EARLIER ordinal.
+                    val forward = targetState.ordinal > initialState.ordinal
+                    val enterOffset: (Int) -> Int = if (forward) { width -> width / 4 } else { width -> -width / 4 }
+                    val exitOffset: (Int) -> Int = if (forward) { width -> -width / 4 } else { width -> width / 4 }
+
+                    (
+                        slideInHorizontally(
+                            animationSpec = stepTransitionSpec(motionStandard, motionEnter),
+                            initialOffsetX = enterOffset,
+                        ) +
+                            fadeIn(stepTransitionSpec(motionStandard, motionEnter))
+                        )
                         .togetherWith(
-                            slideOutHorizontally(animationSpec = stepTransitionSpec()) { -it / 4 } +
-                                fadeOut(stepTransitionSpec()),
+                            slideOutHorizontally(
+                                animationSpec = stepTransitionSpec(motionStandard, motionExit),
+                                targetOffsetX = exitOffset,
+                            ) +
+                                fadeOut(stepTransitionSpec(motionStandard, motionExit)),
                         )
                 },
             ) { step ->
@@ -1339,6 +1878,7 @@ fun OnboardingScreen(
                         canContinue = state.currencyStepValid,
                         onContinue = onCurrencyContinue,
                     )
+                    OnboardingStep.AccountIntro -> AccountIntroStepBody(onContinue = onAccountIntroContinue)
                     OnboardingStep.Account -> AccountStepBody(
                         form = state.form,
                         balanceProblem = state.balanceProblem,
@@ -1347,13 +1887,17 @@ fun OnboardingScreen(
                         canContinue = state.accountStepValid,
                         onContinue = onAccountContinue,
                     )
+                    OnboardingStep.SourceIntro -> SourceIntroStepBody(
+                        onContinue = onSourceIntroContinue,
+                        onSkip = onSkipSource,
+                        isSubmitting = state.isSubmitting,
+                    )
                     OnboardingStep.Source -> SourceStepBody(
                         form = state.form,
                         isSubmitting = state.isSubmitting,
                         darkTheme = darkTheme,
                         onFormChange = onFormChange,
                         onCreateSource = onCreateSource,
-                        onSkip = onSkipSource,
                     )
                     OnboardingStep.Error -> ErrorStepBody(
                         failedStep = state.failedStep,
@@ -1366,4 +1910,5 @@ fun OnboardingScreen(
             }
         }
     }
+}
 }

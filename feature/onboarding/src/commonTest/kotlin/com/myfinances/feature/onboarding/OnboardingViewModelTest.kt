@@ -71,11 +71,16 @@ class OnboardingViewModelTest {
         incomeSourceName = "",
     )
 
-    /** Walks a fresh ViewModel to the Source step, as every `finishSetup` test needs. */
+    /**
+     * Walks a fresh ViewModel to the Source step, as every `finishSetup` test
+     * needs — through both hand-off cards, matching the real navigation order.
+     */
     private fun OnboardingViewModel.walkToSource(form: OnboardingForm = validForm) {
         onFormChange(form)
         goToCurrency()
+        goToAccountIntro()
         goToAccount()
+        goToSourceIntro()
         goToSource()
     }
 
@@ -99,20 +104,32 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `goToAccount is refused without a chosen currency`() {
+    fun `goToAccountIntro is refused without a chosen currency`() {
         val vm = viewModel()
         vm.goToCurrency()
 
-        vm.goToAccount()
+        vm.goToAccountIntro()
 
         assertEquals(OnboardingStep.Currency, vm.state.value.step, "an unset currency must not be walkable past")
     }
 
     @Test
-    fun `goToAccount advances once a currency is chosen`() {
+    fun `goToAccountIntro advances once a currency is chosen`() {
         val vm = viewModel()
         vm.onFormChange(OnboardingForm(baseCurrency = CurrencyCode("USD")))
         vm.goToCurrency()
+
+        vm.goToAccountIntro()
+
+        assertEquals(OnboardingStep.AccountIntro, vm.state.value.step)
+    }
+
+    @Test
+    fun `goToAccount advances unconditionally from the hand-off card`() {
+        val vm = viewModel()
+        vm.onFormChange(OnboardingForm(baseCurrency = CurrencyCode("USD")))
+        vm.goToCurrency()
+        vm.goToAccountIntro()
 
         vm.goToAccount()
 
@@ -124,6 +141,7 @@ class OnboardingViewModelTest {
         val vm = viewModel()
         vm.onFormChange(OnboardingForm(baseCurrency = CurrencyCode("EUR")))
         vm.goToCurrency()
+        vm.goToAccountIntro()
 
         vm.goToAccount()
 
@@ -139,8 +157,10 @@ class OnboardingViewModelTest {
         val vm = viewModel(setup)
         vm.onFormChange(validForm.copy(baseCurrency = CurrencyCode("USD")))
         vm.goToCurrency()
+        vm.goToAccountIntro()
         vm.goToAccount()
         vm.onFormChange(vm.state.value.form.copy(accountCurrency = CurrencyCode("VES")))
+        vm.goToSourceIntro()
         vm.goToSource()
 
         vm.finishSetup()
@@ -152,23 +172,110 @@ class OnboardingViewModelTest {
     }
 
     @Test
-    fun `goToSource is refused while the account fields are incomplete`() {
+    fun `goToSourceIntro is refused while the account fields are incomplete`() {
         val vm = viewModel()
         vm.onFormChange(OnboardingForm(baseCurrency = CurrencyCode("USD")))
         vm.goToCurrency()
+        vm.goToAccountIntro()
         vm.goToAccount()
 
-        vm.goToSource()
+        vm.goToSourceIntro()
 
         assertEquals(OnboardingStep.Account, vm.state.value.step, "an incomplete account must not be walkable past")
     }
 
     @Test
-    fun `goToSource advances once the account fields are valid`() {
+    fun `goToSourceIntro advances once the account fields are valid`() {
+        val vm = viewModel()
+        vm.onFormChange(validForm)
+        vm.goToCurrency()
+        vm.goToAccountIntro()
+        vm.goToAccount()
+
+        vm.goToSourceIntro()
+
+        assertEquals(OnboardingStep.SourceIntro, vm.state.value.step)
+    }
+
+    @Test
+    fun `goToSource advances unconditionally from the hand-off card`() {
+        val vm = viewModel()
+        vm.onFormChange(validForm)
+        vm.goToCurrency()
+        vm.goToAccountIntro()
+        vm.goToAccount()
+        vm.goToSourceIntro()
+
+        vm.goToSource()
+
+        assertEquals(OnboardingStep.Source, vm.state.value.step)
+    }
+
+    @Test
+    fun `goBack steps back one screen at a time through the five linear steps`() {
         val vm = viewModel()
         vm.walkToSource()
 
-        assertEquals(OnboardingStep.Source, vm.state.value.step)
+        vm.goBack()
+        assertEquals(OnboardingStep.SourceIntro, vm.state.value.step)
+
+        vm.goBack()
+        assertEquals(OnboardingStep.Account, vm.state.value.step)
+
+        vm.goBack()
+        assertEquals(OnboardingStep.AccountIntro, vm.state.value.step)
+
+        vm.goBack()
+        assertEquals(OnboardingStep.Currency, vm.state.value.step)
+
+        vm.goBack()
+        assertEquals(OnboardingStep.Welcome, vm.state.value.step)
+    }
+
+    @Test
+    fun `goBack from Welcome is a no-op since there is nothing before it`() {
+        val vm = viewModel()
+
+        vm.goBack()
+
+        assertEquals(OnboardingStep.Welcome, vm.state.value.step)
+    }
+
+    @Test
+    fun `goBack keeps every typed field exactly as it was`() {
+        // Stepping back must not read as "start over": the reference design's own
+        // Account/Source hand-off cards never re-ask anything already typed.
+        val vm = viewModel()
+        vm.walkToSource()
+
+        vm.goBack()
+
+        assertEquals(validForm.accountName, vm.state.value.form.accountName)
+        assertEquals(validForm.openingBalance, vm.state.value.form.openingBalance)
+        assertEquals(validForm.baseCurrency, vm.state.value.form.baseCurrency)
+    }
+
+    @Test
+    fun `canGoBack is true only on the five linear data-entry steps`() {
+        val vm = viewModel()
+        assertFalse(vm.state.value.canGoBack, "Welcome has nothing before it")
+
+        vm.goToCurrency()
+        assertTrue(vm.state.value.canGoBack)
+
+        vm.onFormChange(OnboardingForm(baseCurrency = CurrencyCode("USD")))
+        vm.goToAccountIntro()
+        assertTrue(vm.state.value.canGoBack)
+
+        vm.goToAccount()
+        assertTrue(vm.state.value.canGoBack)
+
+        vm.onFormChange(validForm)
+        vm.goToSourceIntro()
+        assertTrue(vm.state.value.canGoBack)
+
+        vm.goToSource()
+        assertTrue(vm.state.value.canGoBack)
     }
 
     @Test
@@ -247,6 +354,26 @@ class OnboardingViewModelTest {
         assertEquals(1, setup.calls)
         assertEquals(null, setup.lastInput?.incomeSource, "a skip must not create a source from a stray draft")
         assertEquals("", vm.state.value.form.incomeSourceName)
+    }
+
+    @Test
+    fun `skipSource works directly from the hand-off card without ever visiting the real form`() = runTest(dispatcher) {
+        // The whole reason `formIsValid` now accepts SourceIntro too: the reference
+        // design's own "Saltar por ahora" lives on that hand-off card, not the real
+        // `FuenteIngresoEdit`-shaped form the user never has to open to skip it.
+        val setup = FakeSetup(SetupResult.Success)
+        val vm = viewModel(setup)
+        vm.onFormChange(validForm)
+        vm.goToCurrency()
+        vm.goToAccountIntro()
+        vm.goToAccount()
+        vm.goToSourceIntro()
+
+        vm.skipSource()
+        advanceUntilIdle()
+
+        assertEquals(1, setup.calls)
+        assertEquals(OnboardingStep.Completed, vm.state.value.step)
     }
 
     @Test

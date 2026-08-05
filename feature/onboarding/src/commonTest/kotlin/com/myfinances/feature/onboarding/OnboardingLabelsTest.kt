@@ -20,6 +20,23 @@ import kotlin.test.assertTrue
 class OnboardingLabelsTest {
 
     @Test
+    fun `primary action labels keep their exact copy`() {
+        assertEquals("Empezar", OnboardingLabels.WELCOME_CTA)
+        assertEquals("Continuar", OnboardingLabels.CURRENCY_CTA)
+        assertEquals("Crear cuenta", OnboardingLabels.ACCOUNT_INTRO_CTA)
+        assertEquals("Crear cuenta", OnboardingLabels.ACCOUNT_CTA)
+        assertEquals("Crear fuente", OnboardingLabels.SOURCE_INTRO_CTA)
+        assertEquals("Crear fuente", OnboardingLabels.SOURCE_CTA)
+        assertEquals("Reintentar", OnboardingLabels.ERROR_RETRY)
+        assertEquals("Ir al dashboard", OnboardingLabels.DONE_CTA)
+    }
+
+    @Test
+    fun `secondary skip label keeps its exact copy`() {
+        assertEquals("Saltar por ahora", OnboardingLabels.SOURCE_INTRO_SKIP)
+    }
+
+    @Test
     fun `every failure step has its own message`() {
         // A `when` that falls back to a default would silently give three steps
         // the same text the day a fourth is added.
@@ -124,5 +141,31 @@ class OnboardingLabelsTest {
         val codes = onboardingCurrencyOptions.map { it.code }
 
         assertEquals(codes.size, codes.toSet().size, "a duplicate code would make two rows select as one")
+    }
+
+    @Test
+    fun `every account currency option names a code the real catalog still supports`() {
+        // `accountCurrencyOptions` hardcodes four codes rather than reading
+        // `CurrencyDefinition.all`, on purpose — the Account step's dropdown
+        // offers four, not the full catalog. Same reasoning as the onboarding
+        // shortlist above, same test shape.
+        accountCurrencyOptions.forEach { option ->
+            assertTrue(
+                CurrencyDefinition.isValid(option.code),
+                "\"${option.code}\" is no longer in CurrencyDefinition's catalog",
+            )
+        }
+    }
+
+    @Test
+    fun `no two account currency options share a code`() {
+        val codes = accountCurrencyOptions.map { it.code }
+
+        assertEquals(codes.size, codes.toSet().size, "a duplicate code would make two dropdown rows select as one")
+    }
+
+    @Test
+    fun `the account currency dropdown offers USD then EUR then VES then USDT`() {
+        assertEquals(listOf("USD", "EUR", "VES", "USDT"), accountCurrencyOptions.map { it.code })
     }
 }

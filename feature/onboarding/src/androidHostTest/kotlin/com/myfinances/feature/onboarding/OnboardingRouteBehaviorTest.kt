@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.onboarding.domain.SetupResult
@@ -64,22 +65,29 @@ class OnboardingRouteBehaviorTest {
         composeTestRule.waitForIdle()
     }
 
-    /** Walks Welcome -> Currency -> Account -> Source, the way a user would. */
-    private fun walkToSource() {
+    /**
+     * Walks Welcome -> Currency -> AccountIntro -> Account -> SourceIntro, the
+     * way a user would — tapping through both hand-off cards, not just the two
+     * real forms.
+     */
+    private fun walkToSourceIntro() {
         composeTestRule.onNodeWithText(OnboardingLabels.WELCOME_CTA).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("USD").performClick()
-        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_CTA).performClick()
+        composeTestRule.onNodeWithText(OnboardingLabels.CURRENCY_CTA).performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_INTRO_CTA).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithContentDescription(OnboardingLabels.ACCOUNT_NAME)
             .performTextInput("Cuenta corriente")
         composeTestRule.onNodeWithContentDescription(OnboardingLabels.OPENING_BALANCE)
             .performTextInput("1000")
-        // No `performScrollTo`: this button lives in the step's footer, outside
-        // the scrolling content area, so it never needs scrolling into view.
-        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_CTA).performClick()
+        // Scrolled to: the button is now the last item in the step's own
+        // scrolling content (see `StepScaffold`), not a separate fixed area.
+        composeTestRule.onNodeWithText(OnboardingLabels.ACCOUNT_CTA).performScrollTo().performClick()
         composeTestRule.waitForIdle()
     }
 
@@ -94,8 +102,8 @@ class OnboardingRouteBehaviorTest {
     fun `a successful setup reaches the confirmation`() {
         route()
 
-        walkToSource()
-        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_SKIP).performClick()
+        walkToSourceIntro()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_SKIP).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(OnboardingLabels.DONE_TITLE).assertIsDisplayed()
@@ -109,8 +117,8 @@ class OnboardingRouteBehaviorTest {
         var finished = false
         route(onFinished = { finished = true })
 
-        walkToSource()
-        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_SKIP).performClick()
+        walkToSourceIntro()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_SKIP).performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(OnboardingLabels.DONE_CTA).performClick()
 
@@ -121,8 +129,8 @@ class OnboardingRouteBehaviorTest {
     fun `a failed setup moves to the Error step with the reason named`() {
         route(result = SetupResult.FailedAt(SetupResult.Step.ACCOUNT))
 
-        walkToSource()
-        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_SKIP).performClick()
+        walkToSourceIntro()
+        composeTestRule.onNodeWithText(OnboardingLabels.SOURCE_INTRO_SKIP).performClick()
         composeTestRule.waitForIdle()
 
         // `assertIsDisplayed`, not `assertExists`: the first version of this test

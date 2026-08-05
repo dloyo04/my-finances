@@ -74,8 +74,16 @@ class OnboardingViewModel(
     }
 
     /**
-     * Currency -> Account. Guarded so a caller other than the (disabled-until-valid)
-     * button cannot advance past an unset currency.
+     * Currency -> AccountIntro. Guarded so a caller other than the
+     * (disabled-until-valid) button cannot advance past an unset currency.
+     */
+    fun goToAccountIntro() {
+        if (!_state.value.currencyStepValid) return
+        _state.update { it.copy(step = OnboardingStep.AccountIntro) }
+    }
+
+    /**
+     * AccountIntro -> Account, the hand-off card's own "Crear cuenta" tap.
      *
      * Seeds [OnboardingForm.accountCurrency] from [OnboardingForm.baseCurrency] the
      * FIRST time this step is reached, if nothing has set it yet — a starting guess
@@ -84,8 +92,6 @@ class OnboardingViewModel(
      * currency is the ordinary multi-currency case, not an edge case to prevent.
      */
     fun goToAccount() {
-        val current = _state.value
-        if (!current.currencyStepValid) return
         _state.update {
             it.copy(
                 step = OnboardingStep.Account,
@@ -98,16 +104,48 @@ class OnboardingViewModel(
         }
     }
 
-    /** Account -> Source. Guarded the same way [goToAccount] is. */
-    fun goToSource() {
+    /** Account -> SourceIntro. Guarded the same way [goToAccountIntro] is. */
+    fun goToSourceIntro() {
         if (!_state.value.accountStepValid) return
+        _state.update { it.copy(step = OnboardingStep.SourceIntro) }
+    }
+
+    /** SourceIntro -> Source, the hand-off card's own "Crear fuente" tap. */
+    fun goToSource() {
         _state.update { it.copy(step = OnboardingStep.Source) }
     }
 
     /**
-     * Leaves the income source blank and runs setup. Clearing the field first
-     * rather than branching around it in [finishSetup]: [toSetupInput] already
-     * turns a blank name into "no income source", so skipping and typing-then-
+     * One step back — the SYSTEM back button/gesture's counterpart to
+     * [goToCurrency]/[goToAccountIntro]/[goToAccount]/[goToSourceIntro]/[goToSource],
+     * wired from `androidApp` rather than a button on screen (there is no back
+     * control in the reference design).
+     *
+     * A no-op outside [OnboardingUiState.canGoBack]'s five steps: [OnboardingStep.Error]
+     * and [OnboardingStep.Completed] have no form to return to, so the caller's own
+     * `enabled` gate should already keep this from firing there — this check is the
+     * same guarantee the forward transitions give their own step, applied in reverse.
+     *
+     * Never clears any field: every value already typed stays exactly as it was,
+     * the same way switching steps forward keeps it.
+     */
+    fun goBack() {
+        val previous = when (_state.value.step) {
+            OnboardingStep.Currency -> OnboardingStep.Welcome
+            OnboardingStep.AccountIntro -> OnboardingStep.Currency
+            OnboardingStep.Account -> OnboardingStep.AccountIntro
+            OnboardingStep.SourceIntro -> OnboardingStep.Account
+            OnboardingStep.Source -> OnboardingStep.SourceIntro
+            else -> return
+        }
+        _state.update { it.copy(step = previous) }
+    }
+
+    /**
+     * Leaves the income source blank and runs setup — [OnboardingStep.SourceIntro]'s
+     * own "Saltar por ahora", reached without ever visiting the real form. Clearing
+     * the field first rather than branching around it in [finishSetup]: [toSetupInput]
+     * already turns a blank name into "no income source", so skipping and typing-then-
      * clearing both go through the exact same path to the domain.
      */
     fun skipSource() {
