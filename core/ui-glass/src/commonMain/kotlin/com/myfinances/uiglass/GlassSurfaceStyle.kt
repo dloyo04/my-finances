@@ -111,15 +111,12 @@ internal class GlassSurfaceStyle(private val backdrop: Backdrop) : SurfaceStyle 
             highlight = highlightFor(profile.borderColor),
             // The base profile fill carries readability; the tint carries
             // semantics. The `BlendMode.Hue` pass is the glass guide's Rule 7
-            // treatment for tinted glass — recolor the backdrop rather than bury
-            // it — but be honest about its weight here: `glassTintAlpha` had to
-            // be calibrated up to 0.90-0.95 for a brand fill to survive at all
-            // (see its KDoc for the measurements), so the Hue pass only shows
-            // through in the remaining ~8%. It is the polish, not the mechanism.
-            //
-            // That is a deliberate trade: a lighter wash renders prettier glass
-            // and the WRONG COLOR, and a button and a chip asking for one token
-            // then painted two visibly different colors is the worse defect.
+            // treatment for tinted glass: recolor the backdrop rather than bury
+            // it. Historical semantic roles retain their calibrated 0.90-0.95
+            // wash; Button shares that exact 0.90-0.92 wash (`glassTintAlpha`)
+            // rather than a dedicated, weaker CTA alpha. The Hue pass remains
+            // polish around those role-specific weights, not a replacement for
+            // the alpha wash.
             onDrawSurface = {
                 drawRect(profile.fill)
                 if (tint != null) {

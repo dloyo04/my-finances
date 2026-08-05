@@ -7,8 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
@@ -16,6 +14,8 @@ import com.kyant.backdrop.effects.colorControls
 import com.myfinances.designsystem.LocalBiyuyoGlassColors
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
+import com.myfinances.designsystem.surface.historicalTintOverlayAlpha
+import com.myfinances.designsystem.surface.surfaceBorderWidth
 
 /**
  * `backdrop-filter: blur(20px)`'s radius, carried over unchanged from
@@ -26,24 +26,6 @@ private const val blurRadiusPx = 20f
 
 /** `backdrop-filter: ... saturate(170%)`'s saturation boost, same as the full tier. */
 private const val saturationBoost = 1.7f
-
-/**
- * A non-null [Color] tint's composite alpha over the resolved glass fill.
- *
- * This NO LONGER matches the full tier, and the divergence is deliberate. The
- * full tier composites its tint over a live refracted backdrop, so its wash has
- * to fight whatever is behind the glass — it ended up theme-aware and much
- * higher (0.90–0.95, see `glassTintAlpha`). This tier composites over an already
- * resolved OPAQUE fill, so there is no backdrop leaking through and no
- * asymmetry to correct: a light 0.35 reads as a tint rather than as paint.
- *
- * Matching the two numbers would make the basic tier look heavier than the tier
- * it degrades from, which is backwards.
- */
-private const val tintOverlayAlpha = 0.35f
-
-/** All three roles share the same hairline border width, matching the other tiers. */
-private val surfaceBorderWidth: Dp = 1.dp
 
 /**
  * The basic glass tier: API 31-32 devices that support `RenderEffect` but not
@@ -75,8 +57,13 @@ internal class GlassBasicSurfaceStyle(private val backdrop: Backdrop) : SurfaceS
     override fun surfaceModifier(shape: Shape, role: SurfaceRole, tint: Color?): Modifier {
         val glassColors = LocalBiyuyoGlassColors.current
         val profile = glassSurfaceProfile(role, glassColors)
+        val tintAlpha = if (role == SurfaceRole.Button) {
+            glassTintAlpha(role, glassColors.isDark)
+        } else {
+            historicalTintOverlayAlpha
+        }
         val fill = if (tint != null) {
-            tint.copy(alpha = tintOverlayAlpha).compositeOver(profile.fill)
+            tint.copy(alpha = tintAlpha).compositeOver(profile.fill)
         } else {
             profile.fill
         }

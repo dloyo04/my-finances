@@ -1,14 +1,26 @@
 package com.myfinances.ui.button
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.color.lightBiyuyoColors
+import com.myfinances.designsystem.dimension.minimumTouchTargetSize
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
+import com.myfinances.designsystem.surface.SurfaceRole
+import com.myfinances.designsystem.surface.SurfaceStyle
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Rule
@@ -23,6 +35,18 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class BiyuyoButtonBehaviorTest {
+
+    private class RecordingSurfaceStyle : SurfaceStyle {
+        var role: SurfaceRole? = null
+        var tint: Color? = null
+
+        @Composable
+        override fun surfaceModifier(shape: Shape, role: SurfaceRole, tint: Color?): Modifier {
+            this.role = role
+            this.tint = tint
+            return Modifier
+        }
+    }
 
     @get:Rule
     val composeTestRule = createComposeRule()
@@ -53,6 +77,40 @@ class BiyuyoButtonBehaviorTest {
         composeTestRule.onNodeWithText("Save").performClick()
 
         assertTrue(tapped)
+    }
+
+    @Test
+    fun `primary CTA requests the button role and primary tint`() {
+        val style = RecordingSurfaceStyle()
+        var minimumTouchTargetPx = 0f
+        composeTestRule.setContent {
+            minimumTouchTargetPx = with(LocalDensity.current) { minimumTouchTargetSize.toPx() }
+            BiyuyoTheme(surfaceStyle = style) {
+                PrimaryCtaButton(label = "Continue", onClick = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val buttonNode = composeTestRule.onNodeWithText("Continue").fetchSemanticsNode()
+        assertEquals(SurfaceRole.Button, style.role)
+        assertEquals(lightBiyuyoColors.primary, style.tint)
+        assertEquals(Role.Button, buttonNode.config[SemanticsProperties.Role])
+        assertTrue(buttonNode.touchBoundsInRoot.width >= minimumTouchTargetPx)
+        assertTrue(buttonNode.touchBoundsInRoot.height >= minimumTouchTargetPx)
+    }
+
+    @Test
+    fun `ordinary filled button keeps the card role and primary tint`() {
+        val style = RecordingSurfaceStyle()
+        composeTestRule.setContent {
+            BiyuyoTheme(surfaceStyle = style) {
+                FilledButton(label = "Save", onClick = {})
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        assertEquals(SurfaceRole.Card, style.role)
+        assertEquals(lightBiyuyoColors.primary, style.tint)
     }
 
     @Test

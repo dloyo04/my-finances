@@ -10,14 +10,17 @@ import kotlin.test.assertEquals
  */
 class SurfaceStyleTest {
     @Test
-    fun `SurfaceRole has exactly four entries in this order`() {
-        // Selection joined the original three when selectable controls (chips,
-        // segmented thumbs) needed a surface that washes harder than a passive
-        // container. Appended last on purpose: the enum's order is asserted, so
-        // inserting mid-list would be a silent behavior change for anything
-        // that iterates it.
+    fun `SurfaceRole has exactly five entries in this order`() {
+        // New roles append after the original four so iteration order remains
+        // stable for existing callers and screenshot fixtures.
         assertEquals(
-            listOf(SurfaceRole.Card, SurfaceRole.Dock, SurfaceRole.Modal, SurfaceRole.Selection),
+            listOf(
+                SurfaceRole.Card,
+                SurfaceRole.Dock,
+                SurfaceRole.Modal,
+                SurfaceRole.Selection,
+                SurfaceRole.Button,
+            ),
             SurfaceRole.entries,
         )
     }

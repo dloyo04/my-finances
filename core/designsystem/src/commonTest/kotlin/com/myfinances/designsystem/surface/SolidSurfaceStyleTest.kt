@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
 /**
  * `solidProfile`'s decision layer, mirroring [SurfaceProfileTest]'s coverage
  * of `translucentProfile`: which role gets which neutral fill with no tint,
- * and how a caller-supplied tint overrides that neutral and flattens the
- * border/shadow into a plain tinted chip.
+ * and how a caller-supplied tint overrides that neutral. Non-Button roles
+ * flatten their border and shadow into a plain tinted chip.
  */
 class SolidSurfaceStyleTest {
     @Test
@@ -40,16 +40,42 @@ class SolidSurfaceStyleTest {
     }
 
     @Test
+    fun `Button uses opaque primary and outline while staying flat in both themes`() {
+        for (colors in listOf(lightBiyuyoColors, darkBiyuyoColors)) {
+            val card = solidProfile(SurfaceRole.Card, colors, tint = null)
+            val button = solidProfile(SurfaceRole.Button, colors, tint = colors.primary)
+
+            assertEquals(colors.primary, button.background)
+            assertEquals(1f, button.background.alpha)
+            assertEquals(colors.outline, button.borderColor)
+            assertEquals(card.borderWidth, button.borderWidth)
+            assertNull(button.highlight)
+            assertEquals(0.dp, button.shadowElevation)
+            assertEquals(Color.Transparent, button.shadowColor)
+        }
+    }
+
+    @Test
+    fun `untinted Button uses surface and outline while staying flat in both themes`() {
+        for (colors in listOf(lightBiyuyoColors, darkBiyuyoColors)) {
+            val button = solidProfile(SurfaceRole.Button, colors, tint = null)
+
+            assertEquals(colors.surface, button.background)
+            assertEquals(colors.outline, button.borderColor)
+            assertNull(button.highlight)
+            assertEquals(0.dp, button.shadowElevation)
+            assertEquals(Color.Transparent, button.shadowColor)
+        }
+    }
+
+    @Test
     fun `a non-null tint replaces the neutral background for every role`() {
         val tint = Color(0xFFDCEEE4)
 
-        val card = solidProfile(SurfaceRole.Card, lightBiyuyoColors, tint = tint)
-        val dock = solidProfile(SurfaceRole.Dock, lightBiyuyoColors, tint = tint)
-        val modal = solidProfile(SurfaceRole.Modal, lightBiyuyoColors, tint = tint)
-
-        assertEquals(tint, card.background)
-        assertEquals(tint, dock.background)
-        assertEquals(tint, modal.background)
+        for (role in SurfaceRole.entries) {
+            val profile = solidProfile(role, lightBiyuyoColors, tint = tint)
+            assertEquals(tint, profile.background)
+        }
     }
 
     @Test
@@ -76,13 +102,9 @@ class SolidSurfaceStyleTest {
 
     @Test
     fun `no role carries a highlight — that is a translucent-only affordance`() {
-        val card = solidProfile(SurfaceRole.Card, lightBiyuyoColors, tint = null)
-        val dock = solidProfile(SurfaceRole.Dock, lightBiyuyoColors, tint = null)
-        val modal = solidProfile(SurfaceRole.Modal, lightBiyuyoColors, tint = null)
-
-        assertNull(card.highlight)
-        assertNull(dock.highlight)
-        assertNull(modal.highlight)
+        for (role in SurfaceRole.entries) {
+            assertNull(solidProfile(role, lightBiyuyoColors, tint = null).highlight)
+        }
     }
 
     @Test
