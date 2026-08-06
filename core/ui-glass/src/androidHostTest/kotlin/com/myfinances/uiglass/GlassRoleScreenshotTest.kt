@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Every [SurfaceRole] on the glass tier, in one frame per theme.
+ * The four historical [SurfaceRole] values on the glass tier, in one frame per theme.
  *
  * [GlassBasicSurfaceStyleTest] covers `Card` alone, which left three of the four
  * roles with no pixel evidence at all — and the roles are precisely where this
@@ -35,17 +35,14 @@ import org.robolectric.annotation.GraphicsMode
  * invisible to every behaviour test in the module: they assert that SOME surface
  * modifier was requested, not what it drew.
  *
- * The tinted row guards this tier's own `tintOverlayAlpha`, deliberately 0.35
- * where the full [GlassSurfaceStyle] tier uses 0.90–0.95. The gap is not an
- * oversight: the full tier composites over a live refracted backdrop, this one
- * over an already-blurred layer, so the same alpha reads as paint here and as a
- * tint there. A calibration that low looks like a mistake to anyone who meets it
- * without the reasoning, which is exactly the kind of number that gets "tidied"
- * — and a pixel capture is what makes the tidying visible.
+ * This golden explicitly stays limited to the four historical roles. Button is
+ * excluded so adding it cannot silently resize or invalidate every existing
+ * screenshot in this suite. Button shares the same 0.90-0.92 primary wash as
+ * Card/Dock/Modal (no dedicated, weaker CTA alpha) and is covered by pure
+ * profile tests instead.
  *
- * Captured per theme because `profile.fill` underneath the composite is
- * theme-dependent even though the alpha is not, so the same tint lands
- * differently in each.
+ * The tinted row preserves the basic tier's previously reviewed 0.35 wash for
+ * the four historical roles.
  *
  * The full tier is deliberately absent: it needs shader features Robolectric
  * cannot render, which is why [GlassBasicSurfaceStyleTest] notes it has only a
@@ -80,7 +77,13 @@ class GlassRoleScreenshotTest {
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val style = remember(backdrop) { GlassBasicSurfaceStyle(backdrop) }
-                SurfaceRole.entries.forEach { role ->
+                val historicalRoles = listOf(
+                    SurfaceRole.Card,
+                    SurfaceRole.Dock,
+                    SurfaceRole.Modal,
+                    SurfaceRole.Selection,
+                )
+                historicalRoles.forEach { role ->
                     Box(
                         modifier = Modifier
                             .size(56.dp)
@@ -113,9 +116,7 @@ class GlassRoleScreenshotTest {
 
     @Test
     fun `a tinted surface flattens toward the tint in light theme`() {
-        // `glassTintAlpha`'s light-theme values. Paired with the dark capture
-        // below so the asymmetry between them is a visible, reviewable fact
-        // rather than two numbers in a `when`.
+        // Historical roles intentionally keep the basic tier's reviewed wash.
         composeTestRule.setContent {
             RoleRow(darkTheme = false, tint = Color(0xFF1E6F4C))
         }

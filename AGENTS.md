@@ -18,14 +18,14 @@ Personal finance tracker. Android-first, offline, single-user. Built with Kotlin
 :shared:reporting      — Dashboard, P&L, cash-flow, export, net worth. `NetWorthService` and `ProfitAndLossService` accept a `DebtFilter` (default `EXCLUDE_DEBT`) to include/exclude debt-marked ledger entries; `DashboardService` always passes an explicit `DebtFilter.ALL` so dashboard totals never silently change when an entry is tagged as debt. Depends: :shared:ledger, :shared:categorization, :shared:sources, :shared:exchange (net worth consolidates account balances into base currency; exchange quotes are supplied as pure inputs, reporting never queries exchange's persistence layer)
 :shared:budgets        — Budget, AvailableToBudgetService (YNAB rollover). Depends: :shared:money, :shared:ledger (account balances), :shared:categorization, :shared:reporting (category spend via ProfitAndLossService; split entries flow through automatically)
 :shared:security       — NOT IMPLEMENTED. Empty placeholder module: build script only, no source, no dependencies, not re-exported by :shared. Intended to become a PIN/biometric gate. The app has no PIN or biometric protection today — see shared/security/README.md
-:shared:onboarding     — First-run wizard. `api` on :shared:money, `implementation` on :shared:ledger, :shared:categorization, :shared:sources (a sanctioned first-run coordinator — composes the ledger/categorization/sources/money public use-cases and ports to seed categories, create the first account, persist the base currency, and optionally create a first income source; owns its own Room-backed state store, never imports back). Public use cases: `SetupUseCase` (runs the fixed-order setup sequence), `HasCompletedSetupUseCase` (first-run-complete read), `HydrateBaseCurrencyUseCase` (applies the persisted base currency to `BaseCurrencyConfig` — `SetupUseCase` persists that choice but never applies it, so hydration is the only thing that closes the gap). Wired via `OnboardingModule`/`OnboardingAndroidModule` (Koin), registered in `MyFinancesApplication`; the last two are CALLED by `androidApp`'s `StartupViewModel`, which is the first-run gate.
+:shared:onboarding     — First-run wizard. `api` on :shared:money, `implementation` on :shared:ledger, :shared:categorization, :shared:sources — and it stays `implementation` because onboarding owns its own `FirstAccountType` rather than re-exporting the ledger's, translating at the single point where the two meet (a sanctioned first-run coordinator — composes the ledger/categorization/sources/money public use-cases and ports to seed categories, create the first account, persist the base currency, and optionally create a first income source; owns its own Room-backed state store, never imports back). Public use cases: `SetupUseCase` (runs the fixed-order setup sequence), `HasCompletedSetupUseCase` (first-run-complete read), `HydrateBaseCurrencyUseCase` (applies the persisted base currency to `BaseCurrencyConfig` — `SetupUseCase` persists that choice but never applies it, so hydration is the only thing that closes the gap). Wired via `OnboardingModule`/`OnboardingAndroidModule` (Koin), registered in `MyFinancesApplication`; the last two are CALLED by `androidApp`'s `StartupViewModel`, which is the first-run gate.
 :shared:goals          — SavingsGoal, GoalContribution, GoalAnalyticsService. Depends: :shared:money, :shared:ledger (linked-goal balance)
 :shared:backup         — Backup export/restore DTOs and pure services (full-replace, no encryption in v1). Depends: :shared:money, :shared:ledger, :shared:categorization, :shared:sources, :shared:recurring, :shared:budgets, :shared:goals (a deliberate broad exception — composing one portable bundle needs every in-scope capability's domain types; see shared/AGENTS.md for the carve-out)
 :shared               — Aggregator: re-exports all modules via api(project(...)). No domain logic.
 :core:designsystem     — Design tokens, BiyuyoTheme, vendored fonts, the SurfaceStyle contract, mesh gradient. NO components. The first Compose Multiplatform module in the repo (org.jetbrains.compose + the kotlin.plugin.compose compiler); takes compose.ui/foundation/runtime/components.resources and deliberately NOT compose.material3. Depends: nothing — no :shared:* of any kind. Declares iosArm64/iosSimulatorArm64 per PRD D1.
 :core:ui               — The dumb component kit. Every component resolves its fill from the AMBIENT SurfaceStyle by default, so a screen declares its tier once. Depends: :core:designsystem — never :core:ui-glass, never any :shared:*.
 :core:ui-glass         — The real liquid-glass SurfaceStyle and its degradation ladder. Only the app selects it. Depends: :core:designsystem + backdrop.
-:feature:onboarding    — The first-run wizard: `OnboardingScreen` (dumb), `OnboardingViewModel` (state), `OnboardingRoute` (the container that resolves the ViewModel), and `onboardingFeatureModule` (its own Koin bindings). Depends: :core:designsystem, :core:ui, :shared:onboarding, :shared:money, :shared:ledger. A feature module depends on its SPECIFIC capability, not on the :shared aggregator — that is what stops it reaching into another capability.
+:feature:onboarding    — The first-run wizard: `OnboardingScreen` (dumb), `OnboardingViewModel` (state), `OnboardingRoute` (the container that resolves the ViewModel), and `onboardingFeatureModule` (its own Koin bindings). Depends: :core:designsystem, :core:ui (implementation) + :shared:onboarding, :shared:money (api — both appear in this module's public signatures, so a consumer that only got them as `implementation` would fail to resolve types it is handed). NOT :shared:ledger: onboarding owns its own `FirstAccountType` and translates at the boundary, so the ledger's vocabulary never reaches a feature. A feature module depends on its SPECIFIC capability, not on the :shared aggregator — that is what stops it reaching into another capability.
 :androidApp            — Composition root: Koin startup, surface tier, and the first-run gate that decides between :feature:onboarding and the shell. Depends: :shared (aggregator only, never a specific :shared:* submodule) plus core/* and each feature it hosts. The dev component catalog still lives under the last dock tab as the palette/tier workbench.
 ```
 
@@ -46,14 +46,38 @@ Golden rule for the UI layer: **`core/ui` must never depend on `core/ui-glass`.*
 9. **Conventional commits, no AI attribution** — `feat(ledger): ...`, no `Co-Authored-By`.
 10. **Never bypass the GGA commit guardian** — bypassing the `gga` pre-commit audit (e.g. `git commit --no-verify`, disabling/removing the hook, or editing `.gga` to dodge a review) is EXPLICITLY PROHIBITED without prior authorization from the repo owner. If the guardian blocks a commit, fix the finding or ask — do not route around it.
 11. **Every visual value comes from a token, or says why not** — see Design Tokens below.
+12. **Read the reference screen before building or restyling one** — see Design Reference below. Skipping it once already shipped an onboarding wizard that matched none of its own design.
+13. **Reuse the existing `core/ui`/`core/ui-glass` component before hand-rolling one** — a button, toggle, card or badge built from scratch when one already exists in the kit is a defect, same class as a hardcoded color. See `biyuyo-component-reuse`.
+
+## Design Reference
+
+The 29 reference screens live in the Claude Design project `MyFinances`
+(`3cb60293-b719-486e-8960-aac4dbac21cb`), read with the `DesignSync` tool — NOT in
+this repo. Before building or restyling any screen, open its reference file
+(`<Screen>.dc.html`) and build from it: copy, layout, flow, and what state each
+step needs — not necessarily its literal color hex values, which stay tokens
+(see Design Tokens below).
+
+**The screen wins over the token sheet when they disagree** (PRD D6).
+
+Brand: `BiyuyoEmotes.dc.html` — Biyuyito's reactions.
+
+This rule exists because it was skipped once: the first onboarding wizard was
+built from the PRD's prose alone and shipped looking nothing like
+`Onboarding.dc.html` — a six-step flow with a mascot, a currency shortlist, and
+a dedicated error step collapsed into one plain form. The fix cost a full
+redesign; reading the reference first costs one tool call.
 
 ## Design Tokens
 
 Applies to every Compose file in `core/*`, `feature/*` and `androidApp`.
 
-1. **If a token exists for the value, USE IT.** A hardcoded `Color`, `dp` or `sp` that duplicates a `BiyuyoTheme.{colors, semanticColors, spacing, radii, shapes, typography}` entry is a defect, not a shortcut.
+1. **If a token exists for the value, USE IT.** A hardcoded `Color`, `dp` or `sp` that duplicates a `BiyuyoTheme.{colors, semanticColors, spacing, radii, shapes, typography, motion}` entry is a defect, not a shortcut.
 2. **A value with no token may be a private, named, file-level constant** carrying a KDoc that says why it is a calibration rather than a token. Sanctioned examples in the kit today: `iconTileSize`, `pressGrowth`, `badgeLetterSpacing`, `progressBarHeight`.
 3. **The moment a SECOND call site wants the same value, promote it to a token.** Two copies of one number is a token nobody has named yet. This clause has already fired twice — the icon-tile radius and `typography.caption` were each four private constants before they became one token.
+4. **Spacing is picked by role, not by feel** — screen edge padding, item gaps and icon/label gaps are different roles. See `biyuyo-design-tokens` §5 for the role table; nothing on record said which token belongs to which role before this rule existed.
+5. **A surface's own internal padding is not forced onto the 6-step scale** — measure it from the reference screen. If it lands off-scale, it is a calibrated constant with a KDoc, same precedent as `BiyuyoRadii.card` (26, not the token sheet's 20–26 range). Dashboard's hero balance card pads at `20px` — neither `lg` nor `xl` — and stays `20` when built, not rounded.
+6. **A user-triggered state change animates, it does not snap.** Press, toggle, expand/collapse, step and error transitions route through `BiyuyoTheme.motion`, never a raw `tween`/spring value invented at the call site. See `biyuyo-motion`.
 
 Never import `material3`. Never hardcode a color literal in a component: clause 2 does not apply to color, because a color that is not in the palette cannot be theme-correct in both modes.
 
@@ -138,6 +162,8 @@ chore(build): pin kotlinx-datetime to 0.6.1 in version catalog
 | `myfinances-coroutines`   | Suspend/Flow, dispatcher injection, ViewModel state, KMP async          |
 | `myfinances-comments`     | Inline-comment rules (why-not-what, no task IDs) + collaboration tone   |
 | `biyuyo-design-tokens`    | BiyuyoTheme tokens: colors, spacing, radii, shapes, typography          |
+| `biyuyo-component-reuse`  | Reuse `core/ui`/`core/ui-glass` components before hand-rolling UI; glass `SurfaceRole` rules |
+| `biyuyo-motion`           | Animate user-triggered state changes via `BiyuyoTheme.motion`; duration/easing/spring rules |
 
 ### Auto-invoke Skills
 
@@ -147,7 +173,8 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | -------------------------------------------------------------- | -------------------------------------------- |
 | Adding a currency field to a domain entity                     | `myfinances-money`                           |
 | Adding a database migration                                    | `myfinances-persistence`                     |
-| Adding a component to core/ui                                  | `biyuyo-design-tokens`                       |
+| Adding a component to core/ui                                  | `biyuyo-design-tokens` + `biyuyo-component-reuse` |
+| Adding interactive UI feedback                                 | `biyuyo-motion`                              |
 | Adding a dependency between modules                            | `myfinances-architecture`                    |
 | Adding test coverage for a domain entity                       | `myfinances-testing`                         |
 | After creating/modifying a skill                               | `skill-sync`                                 |
@@ -156,7 +183,10 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | Injecting or choosing a CoroutineDispatcher                    | `myfinances-coroutines`                      |
 | Writing a suspend function or Flow                             | `myfinances-coroutines`                      |
 | Architecture or layer decision                                 | `myfinances-architecture`                    |
+| Building or restyling a screen                                 | `biyuyo-component-reuse` + `biyuyo-motion`   |
 | Choosing a color, spacing, radius, or text style               | `biyuyo-design-tokens`                       |
+| Choosing whether to apply a glass surface                      | `biyuyo-component-reuse`                     |
+| Choosing a duration, easing, or spring                         | `biyuyo-motion`                              |
 | Committing code                                                | `myfinances-commits`                         |
 | Creating a pull request                                        | `myfinances-prs`                             |
 | Creating new skills                                            | `skill-creator`                              |
@@ -179,7 +209,7 @@ When performing these actions, ALWAYS invoke the corresponding skill FIRST:
 | Writing an inline code comment or KDoc                         | `myfinances-comments`                        |
 | Writing an issue title or description                          | `myfinances-comments`                        |
 | Replying in a review or thread                                 | `myfinances-comments`                        |
-| Writing a Compose composable                                   | `biyuyo-design-tokens`                       |
+| Writing a Compose composable                                   | `biyuyo-design-tokens` + `biyuyo-component-reuse` + `biyuyo-motion` |
 | Writing a commit message                                       | `myfinances-commits` + `myfinances-comments` |
 | Writing a PR title or description                              | `myfinances-prs` + `myfinances-comments`     |
 | Writing a test                                                 | `myfinances-testing`                         |
@@ -209,3 +239,109 @@ On Windows PowerShell: `./skills/setup.ps1` (same flags).
 - Implementation progress: engram `sdd/finance-tracker-v1/apply-progress`
 - Android UI layer rules: `androidApp/AGENTS.md`
 - Shared KMP domain rules: `shared/AGENTS.md`
+
+### Auto-invoke Skills
+
+When performing these actions, ALWAYS invoke the corresponding skill FIRST:
+
+| Action | Skill |
+|--------|-------|
+| Adding a component to core/ui | `biyuyo-component-reuse` |
+| Adding a component to core/ui | `biyuyo-design-tokens` |
+| Adding a currency field to a domain entity | `myfinances-money` |
+| Adding a database migration | `myfinances-persistence` |
+| Adding a dependency between modules | `myfinances-architecture` |
+| Adding test coverage for a domain entity | `myfinances-testing` |
+| After creating/modifying a skill | `skill-sync` |
+| Architecture or layer decision | `myfinances-architecture` |
+| Building or restyling a screen | `biyuyo-component-reuse` |
+| Choosing a color, spacing, radius, or text style | `biyuyo-design-tokens` |
+| Choosing whether to apply a glass surface | `biyuyo-component-reuse` |
+| Committing code | `myfinances-commits` |
+| Creating a pull request | `myfinances-prs` |
+| Creating new skills | `skill-creator` |
+| Creating or moving a module | `myfinances-architecture` |
+| Deciding a slice boundary | `myfinances-prs` |
+| Exposing async data from a repository | `myfinances-coroutines` |
+| Formatting money for display | `myfinances-money` |
+| Implementing a repository | `myfinances-persistence` |
+| Implementing a Room entity or DAO | `myfinances-persistence` |
+| Implementing a ViewModel | `myfinances-coroutines` |
+| Implementing FX conversion or exchange rate logic | `myfinances-money` |
+| Injecting or choosing a CoroutineDispatcher | `myfinances-coroutines` |
+| Naming a test function | `myfinances-testing` |
+| Persisting a domain entity with Room | `myfinances-persistence` |
+| Placing a new class in a package | `myfinances-architecture` |
+| Regenerate AGENTS.md Auto-invoke tables | `skill-sync` |
+| Replying in a review or thread | `myfinances-comments` |
+| Reviewing UI code for hardcoded values | `biyuyo-design-tokens` |
+| Splitting a change into work-unit commits | `myfinances-commits` |
+| Stacking branches for dependent slices | `myfinances-prs` |
+| TDD red-green-refactor cycle | `myfinances-testing` |
+| Troubleshoot why a skill is missing from AGENTS.md auto-invoke | `skill-sync` |
+| Writing a commit message | `myfinances-comments` |
+| Writing a commit message | `myfinances-commits` |
+| Writing a Compose composable | `biyuyo-component-reuse` |
+| Writing a Compose composable | `biyuyo-design-tokens` |
+| Writing a PR title or description | `myfinances-comments` |
+| Writing a PR title or description | `myfinances-prs` |
+| Writing a suspend function or Flow | `myfinances-coroutines` |
+| Writing a test | `myfinances-testing` |
+| Writing an inline code comment or KDoc | `myfinances-comments` |
+| Writing an issue title or description | `myfinances-comments` |
+| Writing or reading a monetary amount | `myfinances-money` |
+
+### Auto-invoke Skills
+
+When performing these actions, ALWAYS invoke the corresponding skill FIRST:
+
+| Action | Skill |
+|--------|-------|
+| Adding a component to core/ui | `biyuyo-component-reuse` |
+| Adding a component to core/ui | `biyuyo-design-tokens` |
+| Adding a currency field to a domain entity | `myfinances-money` |
+| Adding a database migration | `myfinances-persistence` |
+| Adding a dependency between modules | `myfinances-architecture` |
+| Adding interactive UI feedback | `biyuyo-motion` |
+| Adding test coverage for a domain entity | `myfinances-testing` |
+| After creating/modifying a skill | `skill-sync` |
+| Architecture or layer decision | `myfinances-architecture` |
+| Building or restyling a screen | `biyuyo-component-reuse` |
+| Building or restyling a screen | `biyuyo-motion` |
+| Choosing a color, spacing, radius, or text style | `biyuyo-design-tokens` |
+| Choosing a duration, easing, or spring | `biyuyo-motion` |
+| Choosing whether to apply a glass surface | `biyuyo-component-reuse` |
+| Committing code | `myfinances-commits` |
+| Creating a pull request | `myfinances-prs` |
+| Creating new skills | `skill-creator` |
+| Creating or moving a module | `myfinances-architecture` |
+| Deciding a slice boundary | `myfinances-prs` |
+| Exposing async data from a repository | `myfinances-coroutines` |
+| Formatting money for display | `myfinances-money` |
+| Implementing a repository | `myfinances-persistence` |
+| Implementing a Room entity or DAO | `myfinances-persistence` |
+| Implementing a ViewModel | `myfinances-coroutines` |
+| Implementing FX conversion or exchange rate logic | `myfinances-money` |
+| Injecting or choosing a CoroutineDispatcher | `myfinances-coroutines` |
+| Naming a test function | `myfinances-testing` |
+| Persisting a domain entity with Room | `myfinances-persistence` |
+| Placing a new class in a package | `myfinances-architecture` |
+| Regenerate AGENTS.md Auto-invoke tables | `skill-sync` |
+| Replying in a review or thread | `myfinances-comments` |
+| Reviewing UI code for hardcoded values | `biyuyo-design-tokens` |
+| Splitting a change into work-unit commits | `myfinances-commits` |
+| Stacking branches for dependent slices | `myfinances-prs` |
+| TDD red-green-refactor cycle | `myfinances-testing` |
+| Troubleshoot why a skill is missing from AGENTS.md auto-invoke | `skill-sync` |
+| Writing a commit message | `myfinances-comments` |
+| Writing a commit message | `myfinances-commits` |
+| Writing a Compose composable | `biyuyo-component-reuse` |
+| Writing a Compose composable | `biyuyo-design-tokens` |
+| Writing a Compose composable | `biyuyo-motion` |
+| Writing a PR title or description | `myfinances-comments` |
+| Writing a PR title or description | `myfinances-prs` |
+| Writing a suspend function or Flow | `myfinances-coroutines` |
+| Writing a test | `myfinances-testing` |
+| Writing an inline code comment or KDoc | `myfinances-comments` |
+| Writing an issue title or description | `myfinances-comments` |
+| Writing or reading a monetary amount | `myfinances-money` |

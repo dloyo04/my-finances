@@ -55,38 +55,44 @@ internal fun glassSurfaceProfile(role: SurfaceRole, glass: BiyuyoGlassColors): G
             fill = glass.glass,
             borderColor = glass.glassBorder,
         )
+
+        SurfaceRole.Button -> GlassSurfaceProfile(
+            fill = glass.glass,
+            borderColor = glass.glassBorder,
+        )
     }
 
 /**
  * How strongly a role's tint washes over the glass. [SurfaceRole.Selection]
- * pushes past the others: a selected chip or active segment must beat its
- * unselected siblings at a glance, while a passive container (a status badge)
- * only labels something and can let more of the backdrop through.
+ * pushes past the other roles: a selected chip or active segment must beat
+ * its unselected siblings at a glance, while a passive container can let more
+ * of the backdrop through.
  *
- * Glass compositing is DIRECTIONAL: whatever the wash does not cover is filled
- * in by the backdrop, so the alpha has to scale with how far the glass base
- * sits from the tint being applied. That gap is not symmetric between themes:
+ * Glass compositing is directional: whatever the wash does not cover is filled
+ * by the backdrop, so alpha scales with how far the glass base sits from the
+ * tint. That gap is not symmetric between themes:
  *
  * ```
  * light   base L=0.875  vs tint #2E4540 L=0.052  ->  gap 0.823
  * dark    base L=0.027  vs tint #4C7B71 L=0.169  ->  gap 0.142
  * ```
  *
- * The light gap is roughly SIX TIMES the dark one, so light needs the higher
- * alpha, not the lower one. At the original 0.75 a light-theme brand fill
- * landed 78.7 away from its own token and, worse, 53.5 away from the same
- * token rendered under [SurfaceRole.Selection] — a button and a chip asking
- * for one color and painting two. The dark pair differed by only 4.3.
+ * The light gap is roughly six times the dark one, so light needs the higher
+ * alpha. Their 0.90-0.95 calibration keeps every tinted role close to the
+ * requested token while retaining theme-correct glass beneath it. Untinted
+ * surfaces skip compositing entirely.
  *
- * These values close that: every role now lands within ~25 of its token, and
- * button-vs-chip drift drops from 53.5 to under 10.
- *
- * Only surfaces that actually pass a tint are affected — [GlassSurfaceStyle]
- * skips this path entirely for `tint == null`, so untinted glass cards keep
- * their full translucency in both themes.
+ * [SurfaceRole.Button] shares [Card]/[Dock]/[Modal]'s 0.90-0.92 exactly —
+ * it does NOT get a dedicated, weaker CTA alpha. Two earlier attempts both
+ * left the primary CTA visibly paler than [FilledButton][com.myfinances.ui.button.FilledButton]
+ * (Card role) sitting right next to it in the component catalog: a clear
+ * 0.18 wash, then a flat 0.75 "tutorial-matching" wash that was still below
+ * Card's 0.90-0.92 floor. A CTA is a hero action; it must never read as
+ * LESS saturated than an ordinary filled button on the same screen.
  */
 internal fun glassTintAlpha(role: SurfaceRole, isDark: Boolean): Float =
     when (role) {
         SurfaceRole.Selection -> if (isDark) 0.94f else 0.95f
-        SurfaceRole.Card, SurfaceRole.Dock, SurfaceRole.Modal -> if (isDark) 0.90f else 0.92f
+        SurfaceRole.Card, SurfaceRole.Dock, SurfaceRole.Modal, SurfaceRole.Button ->
+            if (isDark) 0.90f else 0.92f
     }

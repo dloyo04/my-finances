@@ -12,6 +12,7 @@ class FakeOnboardingStateRepository(
     initialBaseCurrency: CurrencyCode? = null,
     initialSetupComplete: Boolean = false,
     private val throwOnPersistBaseCurrency: Throwable? = null,
+    private val throwOnMarkComplete: Throwable? = null,
 ) : OnboardingStateRepository {
 
     private var baseCurrency: CurrencyCode? = initialBaseCurrency
@@ -27,6 +28,7 @@ class FakeOnboardingStateRepository(
     override suspend fun isSetupComplete(): Boolean = setupComplete
 
     override suspend fun markSetupComplete() {
+        throwOnMarkComplete?.let { throw it }
         setupComplete = true
     }
 }

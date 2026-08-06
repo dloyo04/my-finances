@@ -39,9 +39,6 @@ private val cardShadowElevation = 10.dp
  */
 private val dockShadowElevation = 14.dp
 
-/** All three roles share the same hairline border width. */
-private val surfaceBorderWidth = 1.dp
-
 /**
  * One [SurfaceRole]'s resolved visual profile: background, border, optional
  * inset highlight, and optional drop shadow. Pure and internal — every
@@ -60,9 +57,9 @@ internal data class SurfaceProfile(
 
 /**
  * Maps a [SurfaceRole] to its [SurfaceProfile] for the translucent (API 26+)
- * tier. The `when` is exhaustive: a future role addition is a compile error
- * here rather than a silent fallthrough in every implementation that reads
- * this mapping.
+ * tier. [SurfaceRole.Button] uses the normal glass base and border while
+ * staying flat. Other roles retain their established structural profiles. The
+ * `when` is exhaustive so a future role addition fails at compile time.
  */
 internal fun translucentProfile(role: SurfaceRole, glass: BiyuyoGlassColors): SurfaceProfile =
     when (role) {
@@ -104,14 +101,21 @@ internal fun translucentProfile(role: SurfaceRole, glass: BiyuyoGlassColors): Su
             shadowElevation = 0.dp,
             shadowColor = Color.Transparent,
         )
+
+        SurfaceRole.Button -> SurfaceProfile(
+            background = glass.glass,
+            borderColor = glass.glassBorder,
+            borderWidth = surfaceBorderWidth,
+            highlight = null,
+            shadowElevation = 0.dp,
+            shadowColor = Color.Transparent,
+        )
     }
 
 /**
- * The neutral (no-tint) opaque background per role for the solid tier: Card
- * and Modal both settle on the base [BiyuyoColors.surface], Dock steps up to
- * [BiyuyoColors.surfaceVariant] — the same role split the translucent tier
- * draws from `glass`/`glassModal`, just against opaque tokens instead of
- * glass ones.
+ * The neutral (no-tint) opaque background per role for the solid tier: Card,
+ * Modal, and Button settle on the base [BiyuyoColors.surface], while Dock and
+ * Selection step up to [BiyuyoColors.surfaceVariant].
  */
 private fun neutralBackground(role: SurfaceRole, colors: BiyuyoColors): Color =
     when (role) {
@@ -119,35 +123,46 @@ private fun neutralBackground(role: SurfaceRole, colors: BiyuyoColors): Color =
         SurfaceRole.Dock -> colors.surfaceVariant
         SurfaceRole.Modal -> colors.surface
         SurfaceRole.Selection -> colors.surfaceVariant
+        SurfaceRole.Button -> colors.surface
     }
 
 /**
  * Each role's neutral shadow elevation for the solid tier, reusing the same
- * calibration constants as [translucentProfile] — the solid tier's Card and
- * Dock cast the same shadow the glass tier does; only the fill differs.
+ * calibration constants as [translucentProfile]. Button remains flat; its
+ * dedicated profile branch also removes the shadow color.
  */
 private fun neutralShadowElevation(role: SurfaceRole): Dp =
     when (role) {
         SurfaceRole.Card -> cardShadowElevation
         SurfaceRole.Dock -> dockShadowElevation
-        SurfaceRole.Modal -> 0.dp
-        SurfaceRole.Selection -> 0.dp
+        SurfaceRole.Modal, SurfaceRole.Selection, SurfaceRole.Button -> 0.dp
     }
 
 /**
  * Maps a [SurfaceRole] to its [SurfaceProfile] for the solid (opaque) tier.
- * With no [tint], a role gets its neutral fill, a hairline neutral
+ * With no [tint], a historical role gets its neutral fill, a hairline neutral
  * [BiyuyoColors.outline] border and its usual shadow. A non-null [tint]
- * overrides the fill outright (Decision 2: the exact token the caller
- * passes, no alpha derivation) and flattens the surface into a plain tinted
- * chip — no border (it would compete visually with the fill) and no shadow
- * (a tinted chip sits flush with its container, not elevated above it). No
- * role ever carries an inset highlight here: that top-edge highlight is a
- * translucency affordance the opaque tier has no reason to imitate.
+ * overrides the fill outright and flattens the surface into a plain tinted
+ * chip with no border or shadow.
+ *
+ * [SurfaceRole.Button] always stays flat with a [BiyuyoColors.outline] border,
+ * using the caller's tint when present and [BiyuyoColors.surface] otherwise. No
+ * solid role carries an inset highlight because that top-edge treatment is a
+ * translucency affordance.
  */
 internal fun solidProfile(role: SurfaceRole, colors: BiyuyoColors, tint: Color?): SurfaceProfile {
-    val isTinted = tint != null
+    if (role == SurfaceRole.Button) {
+        return SurfaceProfile(
+            background = tint ?: colors.surface,
+            borderColor = colors.outline,
+            borderWidth = surfaceBorderWidth,
+            highlight = null,
+            shadowElevation = 0.dp,
+            shadowColor = Color.Transparent,
+        )
+    }
 
+    val isTinted = tint != null
     return SurfaceProfile(
         background = tint ?: neutralBackground(role, colors),
         borderColor = if (isTinted) Color.Transparent else colors.outline,

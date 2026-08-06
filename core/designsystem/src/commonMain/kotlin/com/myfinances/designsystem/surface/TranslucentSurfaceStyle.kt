@@ -56,59 +56,50 @@ fun Modifier.topEdgeHighlight(shape: Shape, color: Color, thickness: Dp): Modifi
 private val topEdgeHighlightThickness = Dp(1f)
 
 /**
- * A non-null [tint]'s composite alpha over the glass background. A
- * calibration constant, not a design token: it keeps the tint readable as a
- * subtle wash rather than replacing the glass tier's own translucency the
- * way [SolidSurfaceStyle] replaces its fill outright. Expect this to move
- * once compared side-by-side with a tinted glass reference screen — only the
- * null path (no composite at all) is frozen by test.
+ * Resolves the translucent background without drawing. An untinted role keeps
+ * its profile background; every tinted role composites [historicalTintOverlayAlpha].
+ * No longer takes a [SurfaceRole]: Button used to get its own weaker wash
+ * (0.18, then 0.75) so the primary CTA would still read as "glass" — but both
+ * left it visibly paler than `FilledButton` (Card role) sitting right next to
+ * it in the component catalog, on the very same backdrop. A CTA is a hero
+ * action; it must never look LESS saturated than an ordinary filled button,
+ * so every role now shares one alpha and there is nothing left for a role to
+ * branch on.
  */
-private const val tintOverlayAlpha = 0.35f
+internal fun translucentBackground(profile: SurfaceProfile, tint: Color?): Color {
+    if (tint == null) return profile.background
+
+    return tint.copy(alpha = historicalTintOverlayAlpha).compositeOver(profile.background)
+}
 
 /**
  * The translucent (API 26+) surface tier — the base [SurfaceStyle] every
  * screen renders with until the blurred glass tiers are wired in.
- * Complete and standalone for all three [SurfaceRole]s: no `Build.VERSION`
+ * Complete and standalone for every [SurfaceRole]: no `Build.VERSION`
  * branch, no missing layer when it is the active default.
  *
- * Draws background + border + shadow + (Card only) inset highlight. It does
- * NOT blur or saturate — `backdrop-filter: blur(20px) saturate(170%)`
- * belongs to the glass implementations. Stated explicitly because
- * "translucent" and "glass" are easy to conflate when comparing against the
- * CSS reference.
+ * Draws background + border + shadow + optional inset highlight. It does NOT
+ * blur or saturate; those effects belong to the glass implementations.
  *
  * Modifier order is load-bearing, matching the CSS's own layering:
  * `shadow` (clip = false, explicitly — see below) → `background` →
- * `topEdgeHighlight` (Card only) → `border`.
+ * `topEdgeHighlight` (when present) → `border`.
  *
  * `clip` is passed `false` explicitly rather than left at its default.
  * `Modifier.shadow`'s `clip` parameter defaults to `elevation > 0.dp`, which
- * would silently clip Card and Dock's content to [shape] while leaving
- * Modal (elevation 0) unclipped — a role-dependent behavior nobody asked
- * for. `surfaceModifier` decorates; it does not constrain content.
+ * would silently clip elevated content while leaving flat roles unclipped.
+ * `surfaceModifier` decorates; it does not constrain content.
  *
- * `internal`: this module's only public surface for consumers is the
- * [SurfaceStyle] interface and [LocalSurfaceStyle] — nothing outside the
- * module needs to name this tier directly.
- *
- * Visual-only: no `kotlin.test` reaches a rendered Modifier chain. What IS
- * under test is which role gets which profile field — see
- * [translucentProfile] and its tests. Compositing a non-null [tint] is
- * likewise visual-only and unreachable from `kotlin.test`: it happens here,
- * inline in the modifier chain, rather than in [translucentProfile] — whose
- * signature and tests stay untouched — because it is a rendering detail of
- * this tier, not a decision about which role gets which profile field.
+ * The pure [translucentProfile] and [translucentBackground] resolvers keep role
+ * and tint decisions host-testable; only the rendered Modifier chain remains
+ * visual-only.
  */
 internal object TranslucentSurfaceStyle : SurfaceStyle {
     @Composable
     override fun surfaceModifier(shape: Shape, role: SurfaceRole, tint: Color?): Modifier {
         val glass = LocalBiyuyoGlassColors.current
         val profile = translucentProfile(role, glass)
-        val background = if (tint != null) {
-            tint.copy(alpha = tintOverlayAlpha).compositeOver(profile.background)
-        } else {
-            profile.background
-        }
+        val background = translucentBackground(profile, tint)
 
         var modifier: Modifier = Modifier
             .shadow(

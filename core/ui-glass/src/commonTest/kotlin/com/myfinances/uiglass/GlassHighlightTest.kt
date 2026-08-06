@@ -37,6 +37,13 @@ class GlassHighlightTest {
     }
 
     @Test
+    fun `a transparent border disables the highlight`() {
+        // A transparent border disables the full-glass highlight without
+        // changing highlights produced by visible border tokens.
+        assertEquals(0f, highlightFor(Color.Transparent)().alpha)
+    }
+
+    @Test
     fun `a light theme border stays strong and a dark one drops to a whisper`() {
         // The shipped tokens: 0.72 light, 0.16 dark. The ratio is the whole
         // point of the fix, so it is pinned rather than the raw numbers alone.

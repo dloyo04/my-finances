@@ -57,11 +57,48 @@ class GlassSurfaceProfileTest {
     }
 
     @Test
-    fun `every role resolves a visible fill and border`() {
+    fun `button uses normal glass and border and matches Card's tint exactly`() {
+        val button = glassSurfaceProfile(SurfaceRole.Button, glass)
+
+        assertEquals(glass.glass, button.fill)
+        assertEquals(glass.glassBorder, button.borderColor)
+        // No dedicated, weaker CTA alpha: Button must not read paler than the
+        // Card-role FilledButton sitting beside it in the component catalog.
+        assertEquals(
+            glassTintAlpha(SurfaceRole.Card, isDark = false),
+            glassTintAlpha(SurfaceRole.Button, isDark = false),
+        )
+        assertEquals(
+            glassTintAlpha(SurfaceRole.Card, isDark = true),
+            glassTintAlpha(SurfaceRole.Button, isDark = true),
+        )
+    }
+
+    @Test
+    fun `selection tint alpha remains unchanged`() {
+        assertEquals(0.95f, glassTintAlpha(SurfaceRole.Selection, isDark = false))
+        assertEquals(0.94f, glassTintAlpha(SurfaceRole.Selection, isDark = true))
+    }
+
+    @Test
+    fun `every role resolves a visible fill`() {
         for (role in SurfaceRole.entries) {
             val profile = glassSurfaceProfile(role, glass)
             assertTrue(profile.fill.alpha > 0f)
-            assertTrue(profile.borderColor.alpha > 0f)
+        }
+    }
+
+    @Test
+    fun `historical glass roles retain visible borders`() {
+        val roles = listOf(
+            SurfaceRole.Card,
+            SurfaceRole.Dock,
+            SurfaceRole.Modal,
+            SurfaceRole.Selection,
+        )
+
+        for (role in roles) {
+            assertTrue(glassSurfaceProfile(role, glass).borderColor.alpha > 0f)
         }
     }
 
@@ -90,8 +127,15 @@ class GlassSurfaceProfileTest {
         // What IS invariant is the floor: below roughly three quarters the
         // backdrop contributes more than the brand color does, and the surface
         // stops reading as the color the caller asked for.
+        val colorAccuracyRoles = listOf(
+            SurfaceRole.Card,
+            SurfaceRole.Dock,
+            SurfaceRole.Modal,
+            SurfaceRole.Selection,
+            SurfaceRole.Button,
+        )
         for (isDark in listOf(false, true)) {
-            for (role in SurfaceRole.entries) {
+            for (role in colorAccuracyRoles) {
                 assertTrue(
                     glassTintAlpha(role, isDark) >= 0.75f,
                     "$role (isDark=$isDark) washes too weakly to carry a brand fill",

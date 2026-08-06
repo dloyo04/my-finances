@@ -50,9 +50,17 @@ kotlin {
             // capability's domain. (The root AGENTS.md aggregator-only rule is
             // written for `androidApp`, the composition root, which still
             // imports `:shared` and nothing else.)
-            implementation(project(":shared:onboarding"))
-            implementation(project(":shared:money"))
-            implementation(project(":shared:ledger"))
+            // `api`, not `implementation`: BOTH appear in this module's public
+            // surface — `OnboardingUiState.failedStep` is a `SetupResult.Step`,
+            // `OnboardingForm.baseCurrency` is a `CurrencyCode`, and `RunSetup` is a
+            // typealias over `SetupInput`/`SetupResult`. Declaring them
+            // `implementation` promised consumers they would not need these modules
+            // while the signatures demanded them; it compiled only because the one
+            // consumer also pulls the `:shared` aggregator, which re-exports
+            // everything. That is the same boundary defect `FirstAccountType` was
+            // introduced to fix, one floor up.
+            api(project(":shared:onboarding"))
+            api(project(":shared:money"))
 
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)
