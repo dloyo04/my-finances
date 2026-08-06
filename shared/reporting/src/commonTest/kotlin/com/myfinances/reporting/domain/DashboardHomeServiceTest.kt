@@ -60,6 +60,14 @@ class DashboardHomeServiceTest {
         recordedAt = Instant.parse(occurredAt),
     )
 
+    private fun transferEntry(id: String, occurredAt: String, postings: List<Posting>) = LedgerEntry(
+        id = id,
+        entryType = EntryType.TRANSFER,
+        postings = postings,
+        occurredAt = Instant.parse(occurredAt),
+        recordedAt = Instant.parse(occurredAt),
+    )
+
     @Test
     fun `4 distinct categories are all returned by name with no Otros entry`() {
         val breakdown = listOf(
@@ -150,5 +158,21 @@ class DashboardHomeServiceTest {
         val home = service.build(summary("300", "700"), profitAndLoss(emptyList()), emptyList())
 
         assertEquals(0, home.incomeShare!!.compareTo(BigDecimal.parseString("0.3")))
+    }
+
+    @Test
+    fun `recent entry for a transfer shows the debit leg regardless of posting order`() {
+        val creditListedFirst = transferEntry(
+            "t1",
+            "2026-01-10T00:00:00Z",
+            postings = listOf(
+                Posting(id = "t1-credit", ledgerEntryId = "t1", accountId = "savings", amount = BigDecimal.parseString("100"), currency = usd),
+                Posting(id = "t1-debit", ledgerEntryId = "t1", accountId = "checking", amount = BigDecimal.parseString("-100"), currency = usd),
+            ),
+        )
+
+        val home = service.build(summary("0", "0"), profitAndLoss(emptyList()), listOf(creditListedFirst))
+
+        assertEquals(0, home.recentEntries.single().amount.amount.compareTo(BigDecimal.parseString("-100")))
     }
 }

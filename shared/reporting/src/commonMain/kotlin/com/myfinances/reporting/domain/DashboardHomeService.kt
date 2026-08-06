@@ -63,7 +63,10 @@ class DashboardHomeService {
             .sortedByDescending { it.occurredAt }
             .take(MAX_RECENT_ENTRIES)
             .map { entry ->
-                val posting = entry.postings.first()
+                // the debit leg: for a single-posting entry this is its only posting; for a
+                // transfer's two postings, sign — not list/row order, which Room never
+                // guarantees — is what actually identifies which leg is the debit
+                val posting = entry.postings.minBy { it.amount }
                 RecentEntry(
                     id = entry.id,
                     entryType = entry.entryType,
