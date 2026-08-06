@@ -122,6 +122,7 @@ dependencies {
     // The composition root is the one place allowed to know every feature — that
     // is what a composition root IS. Features never see each other.
     implementation(project(":feature:onboarding"))
+    implementation(project(":feature:ledger"))
 
     implementation(compose.runtime)
     implementation(compose.foundation)
