@@ -10,6 +10,7 @@ import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.ledger.usecase.CreateTransactionUseCase
 import com.myfinances.onboarding.usecase.SetupUseCase
 import com.myfinances.reporting.domain.DashboardService
+import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.android.ext.koin.androidContext
@@ -51,6 +52,7 @@ class SharedGraphTest {
         assertNotNull(app.koin.get<LedgerEntryRepository>(), "ledger")
         assertNotNull(app.koin.get<CreateTransactionUseCase>(), "ledger use case")
         assertNotNull(app.koin.get<DashboardService>(), "reporting")
+        assertNotNull(app.koin.get<GetDashboardHomeUseCase>(), "reporting dashboard-home query")
         assertNotNull(app.koin.get<SetupUseCase>(), "onboarding")
         assertNotNull(app.koin.get<CreateBackupUseCase>(), "backup")
         assertNotNull(app.koin.get<RestoreBackupUseCase>(), "backup restore")

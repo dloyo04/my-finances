@@ -5,6 +5,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import com.myfinances.di.sharedAndroidModules
 import com.myfinances.di.sharedModules
+import com.myfinances.feature.ledger.DashboardViewModel
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.android.startup.StartupViewModel
 import com.myfinances.ledger.db.AppDatabase
@@ -57,10 +58,11 @@ class AppGraphTest {
             modules(sharedModules + sharedAndroidModules + appModules + hostSqliteDriver)
         }
 
-        // The gate, and the screen it opens. Between them they reach through the
-        // whole hexagon: view model -> use case -> port -> Room.
+        // The gate, and the screens it opens. Between them they reach through
+        // the whole hexagon: view model -> use case -> port -> Room.
         assertNotNull(app.koin.get<StartupViewModel>())
         assertNotNull(app.koin.get<OnboardingViewModel>())
+        assertNotNull(app.koin.get<DashboardViewModel>())
 
         app.close()
     }

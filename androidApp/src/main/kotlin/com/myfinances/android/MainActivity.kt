@@ -32,6 +32,7 @@ import com.myfinances.designsystem.LocalBiyuyoColors
 import com.myfinances.designsystem.LocalBiyuyoSemanticColors
 import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
+import com.myfinances.feature.ledger.DashboardRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.ui.button.FilledButton
@@ -135,35 +136,54 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        // The placeholders live HERE, in the composition root, not
-                        // inside the shell. The shell takes its tabs as slots
-                        // precisely so that the temporary screens are visible in the
-                        // file that is itself temporary — when `feature.ledger`
-                        // arrives it replaces a lambda here, and there is no
-                        // stub inside the shell to hunt down.
-                        StartupState.Ready -> BiyuyoShell(
-                            dashboard = { ShellPlaceholder("Dashboard — próximamente") },
-                            movements = { ShellPlaceholder("Movimientos — próximamente") },
-                            // The component catalog keeps its home under the last
-                            // tab: it is the palette/tier workbench, and it stays
-                            // reachable until the shell has real screens to compare
-                            // against.
-                            settings = {
-                                ComponentCatalog(
-                                    backdrop = backdrop,
-                                    glassOn = glassOn,
-                                    onToggleGlass = { glassOn = it },
-                                    darkTheme = darkTheme,
-                                    onToggleTheme = { darkTheme = it },
-                                    meshColors = palette.meshFor(darkTheme),
-                                    accent = palette.accent(darkTheme),
-                                    paletteIndex = paletteIndex,
-                                    onSelectPalette = { paletteIndex = it },
-                                    backgroundStyle = backgroundStyle,
-                                    onSelectBackground = { backgroundStyle = it },
-                                )
-                            },
-                        )
+                        // The placeholder for "Movimientos" still lives HERE, in the
+                        // composition root, not inside the shell — same reasoning as
+                        // the `FirstRun` branch's own comment: the shell takes its
+                        // tabs as slots precisely so a temporary screen is visible in
+                        // the file that is itself temporary. `feature.ledger` has now
+                        // taken the `dashboard` slot; `movements` is next.
+                        //
+                        // Wrapped in the SAME sibling `biyuyoGlassSource`+mesh `Box`
+                        // the `FirstRun` branch above already uses — additive only,
+                        // nothing about `FirstRun`'s own wrapper changes. Before this,
+                        // `Ready` rendered `BiyuyoShell` directly with no glass-backdrop
+                        // wrapper at all, so every glass surface inside it (the dock,
+                        // the dashboard's own cards) was sampling a backdrop nobody
+                        // had ever painted into — reading as flat/solid regardless of
+                        // `glassOn`, exactly the defect `FirstRun`'s own comment
+                        // documents for the wizard.
+                        StartupState.Ready -> Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .biyuyoGlassSource(backdrop)
+                                    .background(BiyuyoTheme.colors.background)
+                                    .biyuyoMeshBackground(darkTheme),
+                            )
+                            BiyuyoShell(
+                                dashboard = { DashboardRoute() },
+                                movements = { ShellPlaceholder("Movimientos — próximamente") },
+                                // The component catalog keeps its home under the last
+                                // tab: it is the palette/tier workbench, and it stays
+                                // reachable until the shell has real screens to compare
+                                // against.
+                                settings = {
+                                    ComponentCatalog(
+                                        backdrop = backdrop,
+                                        glassOn = glassOn,
+                                        onToggleGlass = { glassOn = it },
+                                        darkTheme = darkTheme,
+                                        onToggleTheme = { darkTheme = it },
+                                        meshColors = palette.meshFor(darkTheme),
+                                        accent = palette.accent(darkTheme),
+                                        paletteIndex = paletteIndex,
+                                        onSelectPalette = { paletteIndex = it },
+                                        backgroundStyle = backgroundStyle,
+                                        onSelectBackground = { backgroundStyle = it },
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }

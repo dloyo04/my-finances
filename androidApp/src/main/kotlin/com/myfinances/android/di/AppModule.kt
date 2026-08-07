@@ -1,6 +1,7 @@
 package com.myfinances.android.di
 
 import com.myfinances.android.startup.StartupViewModel
+import com.myfinances.feature.ledger.di.ledgerFeatureModule
 import com.myfinances.feature.onboarding.di.onboardingFeatureModule
 import com.myfinances.onboarding.usecase.HasCompletedSetupUseCase
 import com.myfinances.onboarding.usecase.HydrateBaseCurrencyUseCase
@@ -37,4 +38,5 @@ val appModule = module {
 val appModules: List<Module> = listOf(
     appModule,
     onboardingFeatureModule,
+    ledgerFeatureModule,
 )
