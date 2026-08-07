@@ -1,12 +1,15 @@
 package com.myfinances.ui.entry
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.ui.ScreenshotFrame
+import com.myfinances.ui.badge.StatusBadge
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +81,54 @@ class EntryRowScreenshotTest {
                         amountColor = BiyuyoTheme.semanticColors.income.fg,
                     )
                 }
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `a row with badges renders them below the subtitle in light theme`() {
+        composeTestRule.setContent {
+            ScreenshotFrame {
+                EntryRow(
+                    icon = { BasicText(text = "↑") },
+                    iconContainerColor = BiyuyoTheme.semanticColors.expense.bg,
+                    title = "Groceries",
+                    subtitle = "Cash · Today",
+                    amount = "−Bs. 640",
+                    amountColor = BiyuyoTheme.semanticColors.expense.fg,
+                    badges = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.sm)) {
+                            StatusBadge(text = "2 tags", colors = BiyuyoTheme.semanticColors.transfer)
+                            StatusBadge(text = "Conciliado", colors = BiyuyoTheme.semanticColors.income)
+                        }
+                    },
+                )
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `a row with badges renders them below the subtitle in dark theme`() {
+        composeTestRule.setContent {
+            ScreenshotFrame(darkTheme = true) {
+                EntryRow(
+                    icon = { BasicText(text = "↑") },
+                    iconContainerColor = BiyuyoTheme.semanticColors.expense.bg,
+                    title = "Groceries",
+                    subtitle = "Cash · Today",
+                    amount = "−Bs. 640",
+                    amountColor = BiyuyoTheme.semanticColors.expense.fg,
+                    badges = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.sm)) {
+                            StatusBadge(text = "2 tags", colors = BiyuyoTheme.semanticColors.transfer)
+                            StatusBadge(text = "Conciliado", colors = BiyuyoTheme.semanticColors.income)
+                        }
+                    },
+                )
             }
         }
 

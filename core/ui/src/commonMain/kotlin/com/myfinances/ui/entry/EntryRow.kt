@@ -81,6 +81,13 @@ private val rowPrimarySize = 13.sp
  *
  * [onClick] `null` renders a non-interactive row (e.g. a read-only summary);
  * non-null makes the whole row tappable.
+ *
+ * [badges] is an optional trailing slot rendered after [subtitle], on its own
+ * line inside the same title [Column] — so it inherits that column's leading
+ * alignment for free, the same reasoning [icon] and [amount] already document
+ * for their own slots. `null` (the default) adds nothing: no extra node, no
+ * extra spacing, so every pre-existing caller that never passes it renders
+ * byte-identically to before this parameter existed.
  */
 @Composable
 fun EntryRow(
@@ -90,6 +97,7 @@ fun EntryRow(
     amount: String,
     amountColor: Color,
     subtitle: String? = null,
+    badges: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -124,6 +132,9 @@ fun EntryRow(
             BasicText(text = title, style = titleStyle)
             if (subtitle != null) {
                 BasicText(text = subtitle, style = subtitleStyle)
+            }
+            if (badges != null) {
+                badges()
             }
         }
 
