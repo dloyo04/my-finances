@@ -2,6 +2,7 @@ package com.myfinances.ui.entry
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onParent
@@ -39,8 +40,8 @@ class EntryRowBehaviorTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Groceries").assertExists()
-        composeTestRule.onNodeWithText("−Bs. 640").assertExists()
+        composeTestRule.onNodeWithText("Groceries").assertIsDisplayed()
+        composeTestRule.onNodeWithText("−Bs. 640").assertIsDisplayed()
     }
 
     @Test
@@ -58,7 +59,7 @@ class EntryRowBehaviorTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Groceries").assertExists()
+        composeTestRule.onNodeWithText("Groceries").assertIsDisplayed()
     }
 
     @Test
@@ -76,7 +77,7 @@ class EntryRowBehaviorTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Cash · Today").assertExists()
+        composeTestRule.onNodeWithText("Cash · Today").assertIsDisplayed()
     }
 
     @Test
@@ -116,5 +117,43 @@ class EntryRowBehaviorTest {
         composeTestRule.onNodeWithText("Groceries").onParent().performClick()
 
         assertTrue(clicked)
+    }
+
+    @Test
+    fun `a null badges slot renders no badge content`() {
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                EntryRow(
+                    icon = { BasicText(text = "i") },
+                    iconContainerColor = null,
+                    title = "Groceries",
+                    amount = "−Bs. 640",
+                    amountColor = BiyuyoTheme.semanticColors.expense.fg,
+                    badges = null,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Groceries").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2 etiquetas").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a non-null badges slot renders its content below the subtitle`() {
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                EntryRow(
+                    icon = { BasicText(text = "i") },
+                    iconContainerColor = null,
+                    title = "Groceries",
+                    subtitle = "Cash · Today",
+                    amount = "−Bs. 640",
+                    amountColor = BiyuyoTheme.semanticColors.expense.fg,
+                    badges = { BasicText(text = "2 etiquetas") },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("2 etiquetas").assertIsDisplayed()
     }
 }
