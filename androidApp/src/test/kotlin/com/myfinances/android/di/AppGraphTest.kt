@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.myfinances.di.sharedAndroidModules
 import com.myfinances.di.sharedModules
 import com.myfinances.feature.ledger.DashboardViewModel
+import com.myfinances.feature.ledger.TransactionsListViewModel
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.android.startup.StartupViewModel
 import com.myfinances.ledger.db.AppDatabase
@@ -63,6 +64,7 @@ class AppGraphTest {
         assertNotNull(app.koin.get<StartupViewModel>())
         assertNotNull(app.koin.get<OnboardingViewModel>())
         assertNotNull(app.koin.get<DashboardViewModel>())
+        assertNotNull(app.koin.get<TransactionsListViewModel>())
 
         app.close()
     }

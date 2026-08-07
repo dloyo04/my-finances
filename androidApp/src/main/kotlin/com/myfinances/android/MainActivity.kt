@@ -33,6 +33,7 @@ import com.myfinances.designsystem.LocalBiyuyoSemanticColors
 import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.feature.ledger.DashboardRoute
+import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.ui.button.FilledButton
@@ -136,13 +137,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        // The placeholder for "Movimientos" still lives HERE, in the
-                        // composition root, not inside the shell — same reasoning as
-                        // the `FirstRun` branch's own comment: the shell takes its
-                        // tabs as slots precisely so a temporary screen is visible in
-                        // the file that is itself temporary. `feature.ledger` has now
-                        // taken the `dashboard` slot; `movements` is next.
-                        //
                         // Wrapped in the SAME sibling `biyuyoGlassSource`+mesh `Box`
                         // the `FirstRun` branch above already uses — additive only,
                         // nothing about `FirstRun`'s own wrapper changes. Before this,
@@ -162,7 +156,7 @@ class MainActivity : ComponentActivity() {
                             )
                             BiyuyoShell(
                                 dashboard = { DashboardRoute() },
-                                movements = { ShellPlaceholder("Movimientos — próximamente") },
+                                movements = { TransactionsListRoute() },
                                 // The component catalog keeps its home under the last
                                 // tab: it is the palette/tier workbench, and it stays
                                 // reachable until the shell has real screens to compare
@@ -217,16 +211,3 @@ private fun StartupFailure(onRetry: () -> Unit) {
     }
 }
 
-/**
- * A named empty tab, so an unfinished destination reads as unfinished instead of
- * as a rendering bug. Deleted one at a time as the feature modules land.
- */
-@Composable
-private fun ShellPlaceholder(label: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        BasicText(
-            text = label,
-            style = BiyuyoTheme.typography.title.copy(color = BiyuyoTheme.colors.onSurfaceVariant),
-        )
-    }
-}
