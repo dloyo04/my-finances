@@ -4,9 +4,11 @@ import com.myfinances.reporting.domain.CashFlowService
 import com.myfinances.reporting.domain.DashboardHomeService
 import com.myfinances.reporting.domain.DashboardService
 import com.myfinances.reporting.domain.ProfitAndLossService
+import com.myfinances.reporting.domain.TransactionDetailService
 import com.myfinances.reporting.domain.TransactionsListService
 import com.myfinances.reporting.export.ReportExportService
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
+import com.myfinances.reporting.usecase.GetTransactionDetailUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
 import org.koin.dsl.module
 
@@ -48,6 +50,15 @@ val reportingModule = module {
             ledgerEntryRepository = get(),
             categoryRepository = get(),
             transactionsListService = get(),
+        )
+    }
+    single { TransactionDetailService() }
+    single {
+        GetTransactionDetailUseCase(
+            ledgerEntryRepository = get(),
+            accountRepository = get(),
+            categoryRepository = get(),
+            transactionDetailService = get(),
         )
     }
 }

@@ -11,6 +11,7 @@ import com.myfinances.ledger.usecase.CreateTransactionUseCase
 import com.myfinances.onboarding.usecase.SetupUseCase
 import com.myfinances.reporting.domain.DashboardService
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
+import com.myfinances.reporting.usecase.GetTransactionDetailUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +56,7 @@ class SharedGraphTest {
         assertNotNull(app.koin.get<DashboardService>(), "reporting")
         assertNotNull(app.koin.get<GetDashboardHomeUseCase>(), "reporting dashboard-home query")
         assertNotNull(app.koin.get<GetTransactionsListUseCase>(), "reporting transactions-list query")
+        assertNotNull(app.koin.get<GetTransactionDetailUseCase>(), "reporting transaction-detail query")
         assertNotNull(app.koin.get<SetupUseCase>(), "onboarding")
         assertNotNull(app.koin.get<CreateBackupUseCase>(), "backup")
         assertNotNull(app.koin.get<RestoreBackupUseCase>(), "backup restore")
