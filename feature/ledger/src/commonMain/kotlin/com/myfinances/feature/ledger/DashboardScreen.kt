@@ -58,6 +58,7 @@ fun DashboardScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onAddEntry: () -> Unit = {},
+    onEntryClick: (String) -> Unit = {},
 ) {
     when (state) {
         // Not a spinner, matching `androidApp`'s own `StartupState.Loading`
@@ -66,7 +67,12 @@ fun DashboardScreen(
         // empty themed surface that becomes the screen.
         DashboardUiState.Loading -> Box(modifier = modifier.fillMaxSize())
         DashboardUiState.Empty -> DashboardEmptyState(onAddEntry = onAddEntry, modifier = modifier)
-        is DashboardUiState.Populated -> DashboardPopulatedState(home = state.home, onAddEntry = onAddEntry, modifier = modifier)
+        is DashboardUiState.Populated -> DashboardPopulatedState(
+            home = state.home,
+            onAddEntry = onAddEntry,
+            onEntryClick = onEntryClick,
+            modifier = modifier,
+        )
         DashboardUiState.Failed -> DashboardFailedState(onRetry = onRetry, modifier = modifier)
     }
 }
@@ -128,7 +134,12 @@ private fun DashboardFailedState(onRetry: () -> Unit, modifier: Modifier = Modif
 }
 
 @Composable
-private fun DashboardPopulatedState(home: DashboardHome, onAddEntry: () -> Unit, modifier: Modifier = Modifier) {
+private fun DashboardPopulatedState(
+    home: DashboardHome,
+    onAddEntry: () -> Unit,
+    onEntryClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val spacing = BiyuyoTheme.spacing
     val colors = BiyuyoTheme.colors
     val semanticColors = BiyuyoTheme.semanticColors
@@ -202,7 +213,7 @@ private fun DashboardPopulatedState(home: DashboardHome, onAddEntry: () -> Unit,
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 home.recentEntries.forEach { entry ->
-                    DashboardEntryRow(entry = entry, semanticColors = semanticColors)
+                    DashboardEntryRow(entry = entry, semanticColors = semanticColors, onEntryClick = onEntryClick)
                 }
             }
         }
@@ -212,7 +223,12 @@ private fun DashboardPopulatedState(home: DashboardHome, onAddEntry: () -> Unit,
 }
 
 @Composable
-private fun DashboardEntryRow(entry: RecentEntry, semanticColors: BiyuyoSemanticColors, modifier: Modifier = Modifier) {
+private fun DashboardEntryRow(
+    entry: RecentEntry,
+    semanticColors: BiyuyoSemanticColors,
+    onEntryClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val visuals = entryVisuals(entry.entryType, semanticColors)
     val formatted = MoneyDisplayFormatter.format(entry.amount)
 
@@ -223,6 +239,7 @@ private fun DashboardEntryRow(entry: RecentEntry, semanticColors: BiyuyoSemantic
         subtitle = DashboardLabels.entryTypeLabel(entry.entryType),
         amount = "${formatted.sign.glyph}${formatted.symbol} ${formatted.amount}",
         amountColor = visuals.tint,
+        onClick = { onEntryClick(entry.id) },
         modifier = modifier.testTag(dashboardEntryRowTestTag),
     )
 }

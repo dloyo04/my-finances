@@ -19,10 +19,15 @@ import org.koin.compose.viewmodel.koinViewModel
  * would open does not exist yet (`androidApp`'s shell still shows its own
  * placeholder there), and a feature module never reaches into another
  * feature's screen directly.
+ *
+ * [onEntryClick] defaults to a no-op the same way, and stays a narrow `(String) -> Unit` rather
+ * than a `NavHostController` — this module gains no navigation dependency, per design D4; the
+ * navigate call itself lives in `androidApp`'s shell.
  */
 @Composable
 fun DashboardRoute(
     onAddEntry: () -> Unit = {},
+    onEntryClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = koinViewModel(),
 ) {
@@ -32,6 +37,7 @@ fun DashboardRoute(
         state = state,
         onRetry = viewModel::retry,
         onAddEntry = onAddEntry,
+        onEntryClick = onEntryClick,
         modifier = modifier,
     )
 }
