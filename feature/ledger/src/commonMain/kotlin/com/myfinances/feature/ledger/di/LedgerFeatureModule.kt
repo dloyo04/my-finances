@@ -1,14 +1,17 @@
 package com.myfinances.feature.ledger.di
 
 import com.myfinances.feature.ledger.DashboardViewModel
+import com.myfinances.feature.ledger.TransactionDetailViewModel
 import com.myfinances.feature.ledger.TransactionsListViewModel
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
+import com.myfinances.reporting.usecase.GetTransactionDetailUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /**
- * Koin module for the ledger feature (the Dashboard home and TransactionsList screens).
+ * Koin module for the ledger feature (the Dashboard home, TransactionsList and Transaction Detail
+ * screens).
  *
  * It lives here rather than in the composition root for the same reason every
  * `:shared:*` capability and `feature/onboarding` own their own `di/`: a
@@ -20,6 +23,11 @@ import org.koin.dsl.module
  * `onboardingFeatureModule` uses for `SetupUseCase`/`RunSetup`, which is why
  * the ViewModel's own tests need no Koin container. [GetTransactionsListUseCase]
  * is adapted to [TransactionsListViewModel]'s `LoadTransactionsList` the same way.
+ *
+ * [TransactionDetailViewModel]'s binding is the module's one PARAMETERIZED definition: the
+ * `entryId` a caller passes to `koinViewModel { parametersOf(entryId) }` arrives here as the
+ * `factory` definition's own `ParametersHolder`, destructured positionally — Koin's own idiom for
+ * a constructor argument no `get()` call can resolve.
  */
 val ledgerFeatureModule = module {
     viewModel {
@@ -29,5 +37,9 @@ val ledgerFeatureModule = module {
     viewModel {
         val getTransactionsList: GetTransactionsListUseCase = get()
         TransactionsListViewModel(loadTransactionsList = { getTransactionsList() })
+    }
+    viewModel { (entryId: String) ->
+        val getTransactionDetail: GetTransactionDetailUseCase = get()
+        TransactionDetailViewModel(entryId = entryId, loadTransactionDetail = { getTransactionDetail(it) })
     }
 }
