@@ -32,9 +32,10 @@ class CategoryVisualsTest {
     }
 
     @Test
-    fun `a recognized icon name resolves a distinct glyph from the allowlist`() {
+    fun `a recognized icon name resolves a distinct glyph and the neutral adjustment tint`() {
         val visuals = categoryVisuals(icon = "cart", fallback = expenseFallback, semanticColors = semanticColors)
 
         assertNotEquals(expenseFallback.icon, visuals.icon)
+        assertEquals(semanticColors.adjustment.fg, visuals.tint)
     }
 }
