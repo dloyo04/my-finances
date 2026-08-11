@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -24,9 +23,7 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
-import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
-import com.myfinances.ledger.domain.EntryType
 import com.myfinances.money.MoneyDisplayFormatter
 import com.myfinances.reporting.domain.CategoryShare
 import com.myfinances.reporting.domain.DashboardHome
@@ -226,56 +223,10 @@ private fun DashboardEntryRow(entry: RecentEntry, semanticColors: BiyuyoSemantic
         icon = { BiyuyoIcon(icon = visuals.icon, contentDescription = null, tint = visuals.tint) },
         iconContainerColor = visuals.containerColor,
         title = entry.payee?.trim()?.takeIf { it.isNotBlank() } ?: DashboardLabels.MOVEMENT_FALLBACK_TITLE,
-        subtitle = visuals.subtitle,
+        subtitle = DashboardLabels.entryTypeLabel(entry.entryType),
         amount = "${formatted.sign.glyph}${formatted.symbol} ${formatted.amount}",
         amountColor = visuals.tint,
         modifier = modifier.testTag(dashboardEntryRowTestTag),
-    )
-}
-
-/**
- * [EntryRow]'s icon/color/subtitle triplet for one [EntryType] — see [entryVisuals].
- * [tint] and [containerColor] are always resolved FROM [BiyuyoSemanticColors]
- * at the call site, never a literal — this type only carries the already-
- * token-sourced value one call deeper, the same "caller resolves the token,
- * component only carries/paints it" split [EntryRow.iconContainerColor]
- * itself documents.
- */
-private data class EntryVisuals(
-    val icon: ImageVector,
-    val tint: Color,
-    val containerColor: Color?,
-    val subtitle: String,
-)
-
-/**
- * Resolves the icon, semantic color and subtitle tag for [entryType] — pure,
- * so the mapping is testable (and triangulable) without a Compose host.
- */
-private fun entryVisuals(entryType: EntryType, semanticColors: BiyuyoSemanticColors): EntryVisuals = when (entryType) {
-    EntryType.INCOME -> EntryVisuals(
-        icon = BiyuyoSemanticIcons.income,
-        tint = semanticColors.income.fg,
-        containerColor = semanticColors.income.bg,
-        subtitle = DashboardLabels.ENTRY_TYPE_INCOME,
-    )
-    EntryType.EXPENSE -> EntryVisuals(
-        icon = BiyuyoSemanticIcons.expense,
-        tint = semanticColors.expense.fg,
-        containerColor = semanticColors.expense.bg,
-        subtitle = DashboardLabels.ENTRY_TYPE_EXPENSE,
-    )
-    EntryType.TRANSFER -> EntryVisuals(
-        icon = BiyuyoSemanticIcons.transfer,
-        tint = semanticColors.transfer.fg,
-        containerColor = semanticColors.transfer.bg,
-        subtitle = DashboardLabels.ENTRY_TYPE_TRANSFER,
-    )
-    EntryType.ADJUSTMENT -> EntryVisuals(
-        icon = BiyuyoSemanticIcons.adjustment,
-        tint = semanticColors.adjustment.fg,
-        containerColor = semanticColors.adjustment.bg,
-        subtitle = DashboardLabels.ENTRY_TYPE_ADJUSTMENT,
     )
 }
 
