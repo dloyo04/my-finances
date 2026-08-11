@@ -33,6 +33,7 @@ import com.myfinances.designsystem.LocalBiyuyoSemanticColors
 import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.feature.ledger.DashboardRoute
+import com.myfinances.feature.ledger.TransactionDetailRoute
 import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
@@ -176,14 +177,8 @@ class MainActivity : ComponentActivity() {
                                         onSelectBackground = { backgroundStyle = it },
                                     )
                                 },
-                                // Temporary: the real screen is Slice 5 PR4. A
-                                // placeholder here — rather than leaving the
-                                // route unreachable — is what lets THIS PR ship
-                                // a working tap on its own, verified end to end,
-                                // with the swap to the real screen a self-
-                                // contained follow-up.
                                 transactionDetail = { entryId, onBack ->
-                                    TransactionDetailPlaceholder(entryId = entryId, onBack = onBack)
+                                    TransactionDetailRoute(entryId = entryId, onBack = onBack)
                                 },
                             )
                         }
@@ -191,28 +186,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-}
-
-/**
- * Stands in for the real Transaction Detail screen (Slice 5 PR4) so the
- * navigation route landed by this PR has somewhere real to go — a route with
- * no destination is not verifiably reachable. [onBack] wires the top bar's
- * back action to [BiyuyoShell]'s `popBackStack()`, same shape [StartupFailure]
- * gives its retry action.
- */
-@Composable
-private fun TransactionDetailPlaceholder(entryId: String, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(BiyuyoTheme.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.md, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        BasicText(
-            text = "Detalle: $entryId",
-            style = BiyuyoTheme.typography.title.copy(color = BiyuyoTheme.colors.onSurface),
-        )
-        FilledButton(label = "Volver", onClick = onBack)
     }
 }
 
