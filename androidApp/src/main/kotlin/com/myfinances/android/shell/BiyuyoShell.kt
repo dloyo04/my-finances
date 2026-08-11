@@ -15,6 +15,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowsLeftRight
@@ -38,6 +39,15 @@ data object MovementsRoute
 
 @Serializable
 data object SettingsRoute
+
+/**
+ * The read-only transaction detail screen, pushed on top of whichever tab an
+ * entry was tapped from. Deliberately NOT in [shellDestinations] — it is not
+ * a tab, it is a screen pushed deeper within one, so the dock's highlight
+ * list and index stay in sync by construction (design's navigation contract).
+ */
+@Serializable
+data class TransactionDetailRoute(val entryId: String)
 
 /**
  * One dock destination paired with the route it opens.
@@ -88,12 +98,22 @@ fun NavHostController.currentShellDestination(): ShellDestination? {
  * The dock is drawn INSIDE the same [Box] as the content, not in a Scaffold
  * slot, because it is glass: it has to sit over the content it refracts. A
  * bottom bar that reserves layout space would leave nothing behind it to bend.
+ *
+ * [dashboard] and [movements] each receive an `onEntryClick: (String) -> Unit`
+ * callback rather than the caller supplying one — the shell owns navigate
+ * (design D4): it is the only thing that knows [navController], so it
+ * constructs the callback that pushes [TransactionDetailRoute] and hands it
+ * down, keeping the tabs' own feature modules free of any navigation
+ * dependency. [transactionDetail] does not get this treatment because it is
+ * the destination, not a source, of that navigation — it only needs the
+ * `entryId` it was pushed with and a way back.
  */
 @Composable
 fun BiyuyoShell(
-    dashboard: @Composable () -> Unit,
-    movements: @Composable () -> Unit,
+    dashboard: @Composable (onEntryClick: (String) -> Unit) -> Unit,
+    movements: @Composable (onEntryClick: (String) -> Unit) -> Unit,
     settings: @Composable () -> Unit,
+    transactionDetail: @Composable (entryId: String, onBack: () -> Unit) -> Unit,
     navController: NavHostController = rememberNavController(),
     modifier: Modifier = Modifier,
 ) {
@@ -102,6 +122,12 @@ fun BiyuyoShell(
     val currentIndex = shellDestinations.indexOfFirst { destination ->
         backStackEntry?.destination?.hasRoute(destination.route::class) == true
     }
+    // A double tap must not stack two copies of the same detail entry —
+    // `launchSingleTop` is what stops that, same reasoning `openTab` already
+    // documents for tab switches below.
+    val onEntryClick: (String) -> Unit = { entryId ->
+        navController.navigate(TransactionDetailRoute(entryId)) { launchSingleTop = true }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         NavHost(
@@ -109,11 +135,20 @@ fun BiyuyoShell(
             startDestination = DashboardRoute,
             modifier = Modifier.fillMaxSize(),
         ) {
-            composable<DashboardRoute> { dashboard() }
-            composable<MovementsRoute> { movements() }
+            composable<DashboardRoute> { dashboard(onEntryClick) }
+            composable<MovementsRoute> { movements(onEntryClick) }
             composable<SettingsRoute> { settings() }
+            composable<TransactionDetailRoute> { detailBackStackEntry ->
+                val route = detailBackStackEntry.toRoute<TransactionDetailRoute>()
+                transactionDetail(route.entryId) { navController.popBackStack() }
+            }
         }
 
+        // Renders unconditionally on every route, including
+        // TransactionDetailRoute (D7, reversed from the provisional guess):
+        // detail is a screen pushed deeper within a tab, not a modal creation
+        // flow, and follows the list screen's precedent of keeping the dock
+        // visible rather than AddEntry's precedent of hiding it.
         BiyuyoDock(
             items = shellDestinations.map { DockItem(label = it.label, icon = it.icon) },
             // -1 while the graph settles, which the dock renders as "nothing

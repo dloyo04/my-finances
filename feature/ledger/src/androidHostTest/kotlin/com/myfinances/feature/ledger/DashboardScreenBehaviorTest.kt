@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.designsystem.BiyuyoTheme
@@ -83,10 +84,10 @@ class DashboardScreenBehaviorTest {
         hasNoEntries = false,
     )
 
-    private fun setContent(state: DashboardUiState) {
+    private fun setContent(state: DashboardUiState, onEntryClick: (String) -> Unit = {}) {
         composeTestRule.setContent {
             BiyuyoTheme {
-                DashboardScreen(state = state, onRetry = {}, onAddEntry = {})
+                DashboardScreen(state = state, onRetry = {}, onAddEntry = {}, onEntryClick = onEntryClick)
             }
         }
     }
@@ -131,5 +132,21 @@ class DashboardScreenBehaviorTest {
         setContent(DashboardUiState.Failed)
 
         composeTestRule.onNodeWithText(DashboardLabels.RETRY).assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping a recent entry reports that specific entry's id rather than the first entry's`() {
+        // Five distinct rows, tap the third: a stub always reporting the
+        // first/placeholder id would make this test fail exactly the way a
+        // real regression would.
+        var lastClickedId: String? = null
+        setContent(
+            state = DashboardUiState.Populated(populatedHome()),
+            onEntryClick = { lastClickedId = it },
+        )
+
+        composeTestRule.onAllNodesWithTag(dashboardEntryRowTestTag)[2].performScrollTo().performClick()
+
+        kotlin.test.assertEquals("e3", lastClickedId)
     }
 }

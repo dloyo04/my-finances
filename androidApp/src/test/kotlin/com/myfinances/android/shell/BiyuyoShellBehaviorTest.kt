@@ -1,7 +1,9 @@
 package com.myfinances.android.shell
 
 import android.app.Application
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -39,15 +41,37 @@ class BiyuyoShellBehaviorTest {
     /** Set during composition so assertions can inspect the real back stack. */
     private var nav: NavHostController? = null
 
+    /**
+     * The `onEntryClick` callback [BiyuyoShell] hands the movements slot, captured so a test
+     * can invoke it directly (e.g. to drive a double-tap without depending on a UI node that
+     * disappears the moment the first tap navigates away from it).
+     */
+    private var capturedMovementsOnEntryClick: ((String) -> Unit)? = null
+
+    private val dashboardFakeEntryId = "dash-entry-1"
+    private val movementsFakeEntryId = "mov-entry-1"
+
     private fun shell() {
         composeTestRule.setContent {
             BiyuyoTheme {
                 val controller = rememberNavController().also { nav = it }
                 BiyuyoShell(
                     navController = controller,
-                    dashboard = { BasicText("panel de inicio") },
-                    movements = { BasicText("lista de movimientos") },
+                    dashboard = { onEntryClick ->
+                        BasicText(
+                            "panel de inicio",
+                            modifier = Modifier.clickable { onEntryClick(dashboardFakeEntryId) },
+                        )
+                    },
+                    movements = { onEntryClick ->
+                        capturedMovementsOnEntryClick = onEntryClick
+                        BasicText(
+                            "lista de movimientos",
+                            modifier = Modifier.clickable { onEntryClick(movementsFakeEntryId) },
+                        )
+                    },
                     settings = { BasicText("ajustes") },
+                    transactionDetail = { entryId, _ -> BasicText("detalle $entryId") },
                 )
             }
         }
@@ -58,6 +82,10 @@ class BiyuyoShellBehaviorTest {
         composeTestRule.onNodeWithText(destination.label).performClick()
         composeTestRule.waitForIdle()
     }
+
+    /** Same shape as the existing "switching tabs never grows the back stack" test's own count. */
+    private fun backStackDepth(): Int =
+        nav!!.currentBackStack.value.mapNotNull { it.destination.route }.size
 
     @Test
     fun `opens on the dashboard`() {
@@ -128,5 +156,78 @@ class BiyuyoShellBehaviorTest {
 
         assertEquals(shellDestinations[0], nav!!.currentShellDestination())
         composeTestRule.onNodeWithText("panel de inicio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping an entry from movements reaches the transaction detail route`() {
+        shell()
+        tap(shellDestinations[1])
+
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping an entry from dashboard reaches the transaction detail route`() {
+        shell()
+
+        composeTestRule.onNodeWithText("panel de inicio").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("detalle $dashboardFakeEntryId").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the dock stays visible while the detail screen is on top`() {
+        // D7: reversed from the provisional guess — the dock renders
+        // unconditionally on every pushed screen in this app's reference set,
+        // unlike the AddEntry modal flow that hides it.
+        shell()
+        tap(shellDestinations[1])
+
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+
+        for (destination in shellDestinations) {
+            composeTestRule.onNodeWithText(destination.label).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `tapping an entry pushes the detail route onto the back stack`() {
+        shell()
+        tap(shellDestinations[1])
+        val depthBeforeDetail = backStackDepth()
+
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthBeforeDetail + 1, backStackDepth(), "detail did not push onto the stack")
+    }
+
+    @Test
+    fun `tapping the same entry twice leaves the back stack no deeper than a single tap`() {
+        // A double-tap must not stack two copies of the same detail entry.
+        // Invoked directly through the captured callback rather than a second
+        // UI performClick: the UI trigger itself disappears the instant the
+        // first tap navigates away from the movements screen, so a literal
+        // second tap on it proves nothing — this still exercises the real
+        // navigate wiring, only the gesture is skipped.
+        shell()
+        tap(shellDestinations[1])
+        val depthBeforeDetail = backStackDepth()
+        val onEntryClick = capturedMovementsOnEntryClick!!
+
+        onEntryClick(movementsFakeEntryId)
+        onEntryClick(movementsFakeEntryId)
+        composeTestRule.waitForIdle()
+
+        assertEquals(
+            depthBeforeDetail + 1,
+            backStackDepth(),
+            "back stack grew from a repeated tap: expected a single push",
+        )
     }
 }

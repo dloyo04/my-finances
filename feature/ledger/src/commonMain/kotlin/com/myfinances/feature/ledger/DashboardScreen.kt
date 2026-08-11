@@ -17,12 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
+import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.money.MoneyDisplayFormatter
 import com.myfinances.reporting.domain.CategoryShare
@@ -46,9 +46,6 @@ import com.myfinances.ui.progress.ProgressBar
  */
 internal const val dashboardEntryRowTestTag = "DashboardRecentEntryRow"
 
-/** The empty-state placeholder glyph's size. A calibration, not a token — see [DonutChart]'s own `donutSize` for the same reasoning. */
-private val emptyStateIconSize = 48.dp
-
 /**
  * The Dashboard home screen. Dumb — a pure function of [state] and the two
  * callbacks, with no ViewModel or Koin lookup inside it (the container half is
@@ -61,6 +58,7 @@ fun DashboardScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onAddEntry: () -> Unit = {},
+    onEntryClick: (String) -> Unit = {},
 ) {
     when (state) {
         // Not a spinner, matching `androidApp`'s own `StartupState.Loading`
@@ -69,7 +67,12 @@ fun DashboardScreen(
         // empty themed surface that becomes the screen.
         DashboardUiState.Loading -> Box(modifier = modifier.fillMaxSize())
         DashboardUiState.Empty -> DashboardEmptyState(onAddEntry = onAddEntry, modifier = modifier)
-        is DashboardUiState.Populated -> DashboardPopulatedState(home = state.home, onAddEntry = onAddEntry, modifier = modifier)
+        is DashboardUiState.Populated -> DashboardPopulatedState(
+            home = state.home,
+            onAddEntry = onAddEntry,
+            onEntryClick = onEntryClick,
+            modifier = modifier,
+        )
         DashboardUiState.Failed -> DashboardFailedState(onRetry = onRetry, modifier = modifier)
     }
 }
@@ -131,7 +134,12 @@ private fun DashboardFailedState(onRetry: () -> Unit, modifier: Modifier = Modif
 }
 
 @Composable
-private fun DashboardPopulatedState(home: DashboardHome, onAddEntry: () -> Unit, modifier: Modifier = Modifier) {
+private fun DashboardPopulatedState(
+    home: DashboardHome,
+    onAddEntry: () -> Unit,
+    onEntryClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val spacing = BiyuyoTheme.spacing
     val colors = BiyuyoTheme.colors
     val semanticColors = BiyuyoTheme.semanticColors
@@ -205,7 +213,7 @@ private fun DashboardPopulatedState(home: DashboardHome, onAddEntry: () -> Unit,
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 home.recentEntries.forEach { entry ->
-                    DashboardEntryRow(entry = entry, semanticColors = semanticColors)
+                    DashboardEntryRow(entry = entry, semanticColors = semanticColors, onEntryClick = onEntryClick)
                 }
             }
         }
@@ -215,7 +223,12 @@ private fun DashboardPopulatedState(home: DashboardHome, onAddEntry: () -> Unit,
 }
 
 @Composable
-private fun DashboardEntryRow(entry: RecentEntry, semanticColors: BiyuyoSemanticColors, modifier: Modifier = Modifier) {
+private fun DashboardEntryRow(
+    entry: RecentEntry,
+    semanticColors: BiyuyoSemanticColors,
+    onEntryClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val visuals = entryVisuals(entry.entryType, semanticColors)
     val formatted = MoneyDisplayFormatter.format(entry.amount)
 
@@ -226,6 +239,7 @@ private fun DashboardEntryRow(entry: RecentEntry, semanticColors: BiyuyoSemantic
         subtitle = DashboardLabels.entryTypeLabel(entry.entryType),
         amount = "${formatted.sign.glyph}${formatted.symbol} ${formatted.amount}",
         amountColor = visuals.tint,
+        onClick = { onEntryClick(entry.id) },
         modifier = modifier.testTag(dashboardEntryRowTestTag),
     )
 }

@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.FunnelX
@@ -28,6 +27,7 @@ import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
 import com.myfinances.designsystem.color.SemanticColors
+import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.ledger.domain.DebtDirection
 import com.myfinances.ledger.domain.DebtStatus
 import com.myfinances.ledger.domain.ReconciliationStatus
@@ -45,9 +45,6 @@ import com.myfinances.ui.icon.BiyuyoIcon
  */
 internal const val transactionsListEntryRowTestTag = "TransactionsListEntryRow"
 
-/** The empty-state placeholder glyph's size — matches [DashboardScreen]'s own `emptyStateIconSize`. */
-private val transactionsEmptyStateIconSize = 48.dp
-
 /**
  * The TransactionsList screen. Dumb — a pure function of [state] and its callbacks, with no
  * ViewModel or Koin lookup inside it (the container half is [TransactionsListRoute]), mirroring
@@ -63,6 +60,7 @@ fun TransactionsListScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onAddEntry: () -> Unit = {},
+    onEntryClick: (String) -> Unit = {},
 ) {
     when (state) {
         // Not a spinner, same reasoning as `DashboardScreen.Loading`: the query
@@ -75,12 +73,14 @@ fun TransactionsListScreen(
             state = state,
             query = state.query,
             onQueryChange = onQueryChange,
+            onEntryClick = onEntryClick,
             modifier = modifier,
         )
         is TransactionsListUiState.EmptySearch -> TransactionsListSearchableState(
             state = state,
             query = state.query,
             onQueryChange = onQueryChange,
+            onEntryClick = onEntryClick,
             modifier = modifier,
         )
     }
@@ -100,6 +100,7 @@ private fun TransactionsListSearchableState(
     state: TransactionsListUiState,
     query: String,
     onQueryChange: (String) -> Unit,
+    onEntryClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = BiyuyoTheme.spacing
@@ -135,7 +136,10 @@ private fun TransactionsListSearchableState(
             },
         ) { animatedState ->
             when (animatedState) {
-                is TransactionsListUiState.Populated -> TransactionsListSections(sections = animatedState.sections)
+                is TransactionsListUiState.Populated -> TransactionsListSections(
+                    sections = animatedState.sections,
+                    onEntryClick = onEntryClick,
+                )
                 is TransactionsListUiState.EmptySearch -> TransactionsListEmptySearchState(
                     onClearFilters = { onQueryChange("") },
                 )
@@ -160,7 +164,7 @@ private fun TransactionsListEmptyNoDataState(onAddEntry: () -> Unit, modifier: M
             icon = PhosphorIcons.Regular.Wallet,
             contentDescription = null,
             tint = colors.primary,
-            size = transactionsEmptyStateIconSize,
+            size = emptyStateIconSize,
         )
         BasicText(
             text = TransactionsListLabels.EMPTY_NO_DATA_TITLE,
@@ -185,7 +189,7 @@ private fun TransactionsListEmptySearchState(onClearFilters: () -> Unit, modifie
             icon = PhosphorIcons.Regular.FunnelX,
             contentDescription = null,
             tint = colors.onSurfaceVariant,
-            size = transactionsEmptyStateIconSize,
+            size = emptyStateIconSize,
         )
         BasicText(
             text = TransactionsListLabels.EMPTY_SEARCH_TITLE,
@@ -224,7 +228,11 @@ private fun TransactionsListFailedState(onRetry: () -> Unit, modifier: Modifier 
  * bound, so eagerly composing every row would not scale the way Dashboard's capped recent list does.
  */
 @Composable
-private fun TransactionsListSections(sections: List<TransactionSection>, modifier: Modifier = Modifier) {
+private fun TransactionsListSections(
+    sections: List<TransactionSection>,
+    onEntryClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val semanticColors = BiyuyoTheme.semanticColors
 
     LazyColumn(modifier = modifier.fillMaxWidth()) {
@@ -233,7 +241,7 @@ private fun TransactionsListSections(sections: List<TransactionSection>, modifie
                 DateSectionHeader(label = section.label)
             }
             items(section.items, key = { it.id }) { item ->
-                TransactionsListEntryRow(item = item, semanticColors = semanticColors)
+                TransactionsListEntryRow(item = item, semanticColors = semanticColors, onEntryClick = onEntryClick)
             }
         }
     }
@@ -260,6 +268,7 @@ private fun DateSectionHeader(label: String, modifier: Modifier = Modifier) {
 private fun TransactionsListEntryRow(
     item: TransactionListItem,
     semanticColors: BiyuyoSemanticColors,
+    onEntryClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val visuals = entryVisuals(item.entryType, semanticColors)
@@ -280,6 +289,7 @@ private fun TransactionsListEntryRow(
         } else {
             null
         },
+        onClick = { onEntryClick(item.id) },
         modifier = modifier.testTag(transactionsListEntryRowTestTag),
     )
 }

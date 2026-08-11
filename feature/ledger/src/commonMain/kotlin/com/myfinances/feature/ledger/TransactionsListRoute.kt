@@ -17,10 +17,15 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * [onAddEntry] defaults to a no-op: the "Movimientos" add-entry destination does not exist yet
  * (spec R7), mirroring [DashboardRoute.onAddEntry]'s own inert default.
+ *
+ * [onEntryClick] defaults to a no-op the same way, and stays a narrow `(String) -> Unit` rather
+ * than a `NavHostController` — this module gains no navigation dependency, per design D4; the
+ * navigate call itself lives in `androidApp`'s shell.
  */
 @Composable
 fun TransactionsListRoute(
     onAddEntry: () -> Unit = {},
+    onEntryClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TransactionsListViewModel = koinViewModel(),
 ) {
@@ -31,6 +36,7 @@ fun TransactionsListRoute(
         onQueryChange = viewModel::onQueryChange,
         onRetry = viewModel::retry,
         onAddEntry = onAddEntry,
+        onEntryClick = onEntryClick,
         modifier = modifier,
     )
 }
