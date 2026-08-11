@@ -43,3 +43,11 @@ val infoRowIconSize: Dp = 19.dp
  * same value (AGENTS.md Design Tokens clause 3).
  */
 val selectionGridIconSize: Dp = 20.dp
+
+/**
+ * A screen-level empty-state placeholder glyph — shared by every ledger list
+ * screen (Dashboard's "no entries yet" state, Movimientos' "no entries yet"
+ * state). Promoted after a second caller wanted the same value (AGENTS.md
+ * Design Tokens clause 3).
+ */
+val emptyStateIconSize: Dp = 48.dp

@@ -66,6 +66,7 @@ class TransactionsListScreenBehaviorTest {
         onQueryChange: (String) -> Unit = {},
         onRetry: () -> Unit = {},
         onAddEntry: () -> Unit = {},
+        onEntryClick: (String) -> Unit = {},
     ) {
         composeTestRule.setContent {
             BiyuyoTheme {
@@ -74,6 +75,7 @@ class TransactionsListScreenBehaviorTest {
                     onQueryChange = onQueryChange,
                     onRetry = onRetry,
                     onAddEntry = onAddEntry,
+                    onEntryClick = onEntryClick,
                 )
             }
         }
@@ -189,6 +191,25 @@ class TransactionsListScreenBehaviorTest {
         composeTestRule.onNodeWithText(TransactionsListLabels.EMPTY_SEARCH_CTA).performClick()
 
         kotlin.test.assertEquals("", lastQuery)
+    }
+
+    @Test
+    fun `tapping a row reports that specific row's id rather than the first row's`() {
+        // Three distinct rows, tap the third: a stub always reporting the
+        // first/placeholder id would make this test fail exactly the way a
+        // real regression would.
+        val sections = listOf(
+            TransactionSection(label = "Hoy", items = (1..3).map { item("e$it") }),
+        )
+        var lastClickedId: String? = null
+        setContent(
+            state = TransactionsListUiState.Populated(sections = sections, query = ""),
+            onEntryClick = { lastClickedId = it },
+        )
+
+        composeTestRule.onAllNodesWithTag(transactionsListEntryRowTestTag)[2].performScrollTo().performClick()
+
+        kotlin.test.assertEquals("e3", lastClickedId)
     }
 
     @Test

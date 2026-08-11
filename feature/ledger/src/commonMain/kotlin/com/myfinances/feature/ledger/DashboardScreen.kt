@@ -17,12 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
+import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.money.MoneyDisplayFormatter
 import com.myfinances.reporting.domain.CategoryShare
@@ -45,9 +45,6 @@ import com.myfinances.ui.progress.ProgressBar
  * same way `core/ui`'s `donutLegendRowTestTag` is from `:core:ui`'s.
  */
 internal const val dashboardEntryRowTestTag = "DashboardRecentEntryRow"
-
-/** The empty-state placeholder glyph's size. A calibration, not a token — see [DonutChart]'s own `donutSize` for the same reasoning. */
-private val emptyStateIconSize = 48.dp
 
 /**
  * The Dashboard home screen. Dumb — a pure function of [state] and the two
