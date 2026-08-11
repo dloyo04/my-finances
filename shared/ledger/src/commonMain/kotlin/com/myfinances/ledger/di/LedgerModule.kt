@@ -14,6 +14,7 @@ import com.myfinances.ledger.usecase.CreateTransferUseCase
 import com.myfinances.ledger.usecase.DeleteTransactionUseCase
 import com.myfinances.ledger.usecase.DeleteTransferUseCase
 import com.myfinances.ledger.usecase.EditTransactionUseCase
+import com.myfinances.ledger.usecase.EditTransferUseCase
 import org.koin.dsl.module
 
 /**
@@ -42,6 +43,7 @@ val ledgerModule = module {
     factory { ArchiveAccountUseCase(get()) }
     factory { CreateTransactionUseCase(get()) }
     factory { EditTransactionUseCase(get()) }
+    factory { EditTransferUseCase(get()) }
     factory { DeleteTransactionUseCase(get()) }
     factory { CreateTransferUseCase(get()) }
     factory { DeleteTransferUseCase(get()) }
