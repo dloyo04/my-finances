@@ -33,6 +33,7 @@ import com.myfinances.designsystem.LocalBiyuyoSemanticColors
 import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.feature.ledger.DashboardRoute
+import com.myfinances.feature.ledger.EditTransactionRoute
 import com.myfinances.feature.ledger.TransactionDetailRoute
 import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
@@ -177,8 +178,11 @@ class MainActivity : ComponentActivity() {
                                         onSelectBackground = { backgroundStyle = it },
                                     )
                                 },
-                                transactionDetail = { entryId, onBack ->
-                                    TransactionDetailRoute(entryId = entryId, onBack = onBack)
+                                transactionDetail = { entryId, onBack, onEdit ->
+                                    TransactionDetailRoute(entryId = entryId, onBack = onBack, onEdit = onEdit)
+                                },
+                                editTransaction = { entryId, onBack, onSaved ->
+                                    EditTransactionRoute(entryId = entryId, onBack = onBack, onSaved = onSaved)
                                 },
                             )
                         }

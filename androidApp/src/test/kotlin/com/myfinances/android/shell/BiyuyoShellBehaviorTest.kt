@@ -71,7 +71,18 @@ class BiyuyoShellBehaviorTest {
                         )
                     },
                     settings = { BasicText("ajustes") },
-                    transactionDetail = { entryId, _ -> BasicText("detalle $entryId") },
+                    transactionDetail = { entryId, _, onEdit ->
+                        BasicText(
+                            "detalle $entryId",
+                            modifier = Modifier.clickable { onEdit(entryId) },
+                        )
+                    },
+                    editTransaction = { entryId, _, onSaved ->
+                        BasicText(
+                            "editar $entryId",
+                            modifier = Modifier.clickable(onClick = onSaved),
+                        )
+                    },
                 )
             }
         }
@@ -229,5 +240,92 @@ class BiyuyoShellBehaviorTest {
             backStackDepth(),
             "back stack grew from a repeated tap: expected a single push",
         )
+    }
+
+    @Test
+    fun `tapping edit from the detail screen reaches the edit form`() {
+        shell()
+        tap(shellDestinations[1])
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("editar $movementsFakeEntryId").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the edit form is pushed on top of the detail screen`() {
+        shell()
+        tap(shellDestinations[1])
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+        val depthAtDetail = backStackDepth()
+
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtDetail + 1, backStackDepth(), "edit form did not push onto the stack")
+    }
+
+    @Test
+    fun `saving from the edit form returns to the detail screen and not further back`() {
+        // D9's own nav-level half: the outcome asserted is the DEPTH the stack lands at, not
+        // `popBackStack` having been named somewhere — the same reasoning
+        // `switching tabs never grows the back stack` already documents for this file.
+        shell()
+        tap(shellDestinations[1])
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+        val depthAtDetail = backStackDepth()
+
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("editar $movementsFakeEntryId").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtDetail, backStackDepth(), "save did not land back on the detail screen")
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the dock hides while the edit form is on top`() {
+        // D8: reversed from D7 for this ONE destination — the edit form is a
+        // dirty-form flow like AddEntry, not a read-only screen like detail.
+        shell()
+        tap(shellDestinations[1])
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").performClick()
+        composeTestRule.waitForIdle()
+
+        for (destination in shellDestinations) {
+            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `the dock still shows on the detail screen unaffected by the edit route hiding it`() {
+        // Regression guard for D7: D8 only reverses the dock's visibility on
+        // EditTransactionRoute — the detail screen underneath must keep showing it.
+        shell()
+        tap(shellDestinations[1])
+        composeTestRule.onNodeWithText("lista de movimientos").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("editar $movementsFakeEntryId").performClick()
+        composeTestRule.waitForIdle()
+
+        // Saving pops back to the detail screen — confirmed explicitly before checking
+        // the dock, so the assertions below cannot be satisfied while the edit route
+        // (which hides the dock) is still the one on top.
+        composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").assertIsDisplayed()
+        for (destination in shellDestinations) {
+            composeTestRule.onNodeWithText(destination.label).assertIsDisplayed()
+        }
     }
 }

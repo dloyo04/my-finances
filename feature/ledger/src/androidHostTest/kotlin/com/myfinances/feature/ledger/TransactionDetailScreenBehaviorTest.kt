@@ -2,6 +2,7 @@ package com.myfinances.feature.ledger
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -73,10 +74,15 @@ class TransactionDetailScreenBehaviorTest {
         reconciliationStatus = ReconciliationStatus.UNRECONCILED,
     )
 
-    private fun setContent(state: TransactionDetailUiState, onRetry: () -> Unit = {}, onBack: () -> Unit = {}) {
+    private fun setContent(
+        state: TransactionDetailUiState,
+        onRetry: () -> Unit = {},
+        onBack: () -> Unit = {},
+        onEdit: () -> Unit = {},
+    ) {
         composeTestRule.setContent {
             BiyuyoTheme {
-                TransactionDetailScreen(state = state, onRetry = onRetry, onBack = onBack)
+                TransactionDetailScreen(state = state, onRetry = onRetry, onBack = onBack, onEdit = onEdit)
             }
         }
     }
@@ -152,5 +158,43 @@ class TransactionDetailScreenBehaviorTest {
         composeTestRule.onNodeWithText(DashboardLabels.RETRY).performClick()
 
         assertEquals(true, retried)
+    }
+
+    @Test
+    fun `an active non-adjustment entry shows the edit affordance`() {
+        setContent(TransactionDetailUiState.Populated(detail(archivedAt = null, entryType = EntryType.EXPENSE)))
+
+        composeTestRule.onNodeWithContentDescription(TransactionDetailLabels.EDIT_CONTENT_DESCRIPTION).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an archived entry shows no edit affordance`() {
+        setContent(
+            TransactionDetailUiState.Populated(
+                detail(archivedAt = Instant.parse("2026-03-06T00:00:00Z"), entryType = EntryType.EXPENSE),
+            ),
+        )
+
+        composeTestRule.onNodeWithContentDescription(TransactionDetailLabels.EDIT_CONTENT_DESCRIPTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a reconciliation adjustment entry shows no edit affordance`() {
+        setContent(TransactionDetailUiState.Populated(detail(archivedAt = null, entryType = EntryType.ADJUSTMENT)))
+
+        composeTestRule.onNodeWithContentDescription(TransactionDetailLabels.EDIT_CONTENT_DESCRIPTION).assertDoesNotExist()
+    }
+
+    @Test
+    fun `tapping the edit affordance invokes the callback`() {
+        var edited = false
+        setContent(
+            TransactionDetailUiState.Populated(detail(archivedAt = null, entryType = EntryType.EXPENSE)),
+            onEdit = { edited = true },
+        )
+
+        composeTestRule.onNodeWithContentDescription(TransactionDetailLabels.EDIT_CONTENT_DESCRIPTION).performClick()
+
+        assertEquals(true, edited)
     }
 }

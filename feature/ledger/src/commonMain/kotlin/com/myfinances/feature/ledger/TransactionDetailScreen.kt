@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowLeft
+import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.Tag
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
@@ -55,12 +56,18 @@ fun TransactionDetailScreen(
     state: TransactionDetailUiState,
     onRetry: () -> Unit,
     onBack: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val detail = (state as? TransactionDetailUiState.Populated)?.detail
     Column(modifier = modifier.fillMaxSize()) {
         TransactionDetailTopBar(
             onBack = onBack,
-            isArchived = (state as? TransactionDetailUiState.Populated)?.detail?.archivedAt != null,
+            onEdit = onEdit,
+            isArchived = detail?.archivedAt != null,
+            // Mirrors the guard `EditTransactionUseCase` enforces server-side (design D3) — an
+            // archived or reconciliation-adjustment entry has nothing this affordance could open.
+            isEditable = detail != null && detail.archivedAt == null && detail.entryType != EntryType.ADJUSTMENT,
         )
         when (state) {
             // Not a spinner, same reasoning `DashboardScreen.Loading`/`TransactionsListScreen.Loading`
@@ -80,7 +87,13 @@ fun TransactionDetailScreen(
 }
 
 @Composable
-private fun TransactionDetailTopBar(onBack: () -> Unit, isArchived: Boolean, modifier: Modifier = Modifier) {
+private fun TransactionDetailTopBar(
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    isArchived: Boolean,
+    isEditable: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val spacing = BiyuyoTheme.spacing
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
@@ -105,6 +118,14 @@ private fun TransactionDetailTopBar(onBack: () -> Unit, isArchived: Boolean, mod
             StatusBadge(
                 text = TransactionDetailLabels.ARCHIVED_BADGE,
                 colors = SemanticColors(fg = colors.onSurfaceVariant, bg = colors.surfaceVariant),
+            )
+        }
+        if (isEditable) {
+            BiyuyoIcon(
+                icon = PhosphorIcons.Regular.PencilSimple,
+                contentDescription = TransactionDetailLabels.EDIT_CONTENT_DESCRIPTION,
+                tint = colors.onSurface,
+                modifier = Modifier.clickable(onClick = onEdit),
             )
         }
     }

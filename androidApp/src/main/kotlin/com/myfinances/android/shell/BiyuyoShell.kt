@@ -50,6 +50,14 @@ data object SettingsRoute
 data class TransactionDetailRoute(val entryId: String)
 
 /**
+ * The Edit Transaction form, pushed on top of [TransactionDetailRoute] when its pencil
+ * affordance is tapped. Deliberately NOT in [shellDestinations] for the same reason
+ * [TransactionDetailRoute] is not — it is a form pushed deeper within a tab, not a tab of its own.
+ */
+@Serializable
+data class EditTransactionRoute(val entryId: String)
+
+/**
  * One dock destination paired with the route it opens.
  *
  * [route] is `Any` because that is the navigation library's own signature for a
@@ -104,16 +112,20 @@ fun NavHostController.currentShellDestination(): ShellDestination? {
  * (design D4): it is the only thing that knows [navController], so it
  * constructs the callback that pushes [TransactionDetailRoute] and hands it
  * down, keeping the tabs' own feature modules free of any navigation
- * dependency. [transactionDetail] does not get this treatment because it is
- * the destination, not a source, of that navigation — it only needs the
- * `entryId` it was pushed with and a way back.
+ * dependency. [transactionDetail] does not get this treatment for [onBack] —
+ * that direction only ever pops — but it DOES get an `onEdit: (String) -> Unit`
+ * for the same reason [onEntryClick] exists: only the shell knows how to push
+ * [EditTransactionRoute]. [editTransaction] mirrors [transactionDetail]'s own
+ * shape: it is a destination, not a source, of navigation, so it only needs
+ * the `entryId` it was pushed with and ways back for both a discard and a save.
  */
 @Composable
 fun BiyuyoShell(
     dashboard: @Composable (onEntryClick: (String) -> Unit) -> Unit,
     movements: @Composable (onEntryClick: (String) -> Unit) -> Unit,
     settings: @Composable () -> Unit,
-    transactionDetail: @Composable (entryId: String, onBack: () -> Unit) -> Unit,
+    transactionDetail: @Composable (entryId: String, onBack: () -> Unit, onEdit: (String) -> Unit) -> Unit,
+    editTransaction: @Composable (entryId: String, onBack: () -> Unit, onSaved: () -> Unit) -> Unit,
     navController: NavHostController = rememberNavController(),
     modifier: Modifier = Modifier,
 ) {
@@ -128,6 +140,12 @@ fun BiyuyoShell(
     val onEntryClick: (String) -> Unit = { entryId ->
         navController.navigate(TransactionDetailRoute(entryId)) { launchSingleTop = true }
     }
+    val onEditEntry: (String) -> Unit = { entryId ->
+        navController.navigate(EditTransactionRoute(entryId)) { launchSingleTop = true }
+    }
+    // D8: hidden ONLY on the edit form, not on the detail screen above it — the
+    // dock branch below stays reversed from this specifically, everywhere else.
+    val isEditRoute = backStackEntry?.destination?.hasRoute(EditTransactionRoute::class) == true
 
     Box(modifier = modifier.fillMaxSize()) {
         NavHost(
@@ -140,25 +158,32 @@ fun BiyuyoShell(
             composable<SettingsRoute> { settings() }
             composable<TransactionDetailRoute> { detailBackStackEntry ->
                 val route = detailBackStackEntry.toRoute<TransactionDetailRoute>()
-                transactionDetail(route.entryId) { navController.popBackStack() }
+                transactionDetail(route.entryId, { navController.popBackStack() }, onEditEntry)
+            }
+            composable<EditTransactionRoute> { editBackStackEntry ->
+                val route = editBackStackEntry.toRoute<EditTransactionRoute>()
+                editTransaction(route.entryId, { navController.popBackStack() }, { navController.popBackStack() })
             }
         }
 
-        // Renders unconditionally on every route, including
-        // TransactionDetailRoute (D7, reversed from the provisional guess):
-        // detail is a screen pushed deeper within a tab, not a modal creation
-        // flow, and follows the list screen's precedent of keeping the dock
-        // visible rather than AddEntry's precedent of hiding it.
-        BiyuyoDock(
-            items = shellDestinations.map { DockItem(label = it.label, icon = it.icon) },
-            // -1 while the graph settles, which the dock renders as "nothing
-            // selected" rather than throwing — see its own contract.
-            selectedIndex = currentIndex,
-            onSelect = { index -> navController.openTab(shellDestinations[index].route) },
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        )
+        // Renders on every route EXCEPT EditTransactionRoute (D8, reversed from
+        // Slice 5's own D7 for this one destination): detail stays a screen
+        // pushed deeper within a tab, following the list screen's precedent of
+        // keeping the dock visible — but the edit form is a modal creation-shaped
+        // flow, same as AddEntry, and a visible tab bar over a dirty form is a
+        // one-tap silent-data-loss path the discard-confirm dialog cannot catch.
+        if (!isEditRoute) {
+            BiyuyoDock(
+                items = shellDestinations.map { DockItem(label = it.label, icon = it.icon) },
+                // -1 while the graph settles, which the dock renders as "nothing
+                // selected" rather than throwing — see its own contract.
+                selectedIndex = currentIndex,
+                onSelect = { index -> navController.openTab(shellDestinations[index].route) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = spacing.md, vertical = spacing.md),
+            )
+        }
     }
 }
 
