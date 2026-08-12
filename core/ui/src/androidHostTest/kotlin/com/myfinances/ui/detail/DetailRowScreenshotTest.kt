@@ -89,4 +89,56 @@ class DetailRowScreenshotTest {
 
         composeTestRule.onRoot().captureRoboImage()
     }
+
+    /**
+     * A clickable row (the account/category/date picker shape) renders a
+     * trailing caret alongside its leading icon — proving the caret arm
+     * visually, distinct from the read-only two-row group above (Test
+     * Integrity rule 6).
+     */
+    @Test
+    fun `a clickable row renders a trailing caret in light theme`() {
+        composeTestRule.setContent {
+            ScreenshotFrame {
+                DetailRow(
+                    label = "Cuenta",
+                    value = "Banco Principal",
+                    leading = {
+                        BiyuyoIcon(
+                            icon = BiyuyoSemanticIcons.transfer,
+                            contentDescription = null,
+                            tint = BiyuyoTheme.semanticColors.transfer.fg,
+                        )
+                    },
+                    showDivider = false,
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `a clickable row renders a trailing caret in dark theme`() {
+        composeTestRule.setContent {
+            ScreenshotFrame(darkTheme = true) {
+                DetailRow(
+                    label = "Cuenta",
+                    value = "Banco Principal",
+                    leading = {
+                        BiyuyoIcon(
+                            icon = BiyuyoSemanticIcons.transfer,
+                            contentDescription = null,
+                            tint = BiyuyoTheme.semanticColors.transfer.fg,
+                        )
+                    },
+                    showDivider = false,
+                    onClick = {},
+                )
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
 }
