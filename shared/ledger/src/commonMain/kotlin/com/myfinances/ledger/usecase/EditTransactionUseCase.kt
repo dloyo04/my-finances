@@ -2,10 +2,12 @@ package com.myfinances.ledger.usecase
 
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.ledger.domain.LedgerEntry
+import com.myfinances.ledger.domain.ReconciliationStatus
 import com.myfinances.ledger.repository.LedgerEntryRepository
 
 /**
- * Updates an existing ledger entry, blocking edits to reconciliation adjustment entries.
+ * Updates an existing ledger entry, blocking edits to reconciliation adjustment entries,
+ * archived entries, and edits that would change an entry's [EntryType].
  *
  * Adjustment entries are created by [com.myfinances.ledger.domain.ReconciliationService]
  * to correct drift between the derived and real balance; editing one directly would
@@ -24,6 +26,12 @@ class EditTransactionUseCase(
 
         /** No entry with the given id exists. */
         data object NotFound : Result()
+
+        /** The edit would change [LedgerEntry.entryType], which is structurally immutable. */
+        data object CannotChangeEntryType : Result()
+
+        /** The stored entry is archived (soft-deleted) and cannot be edited. */
+        data object CannotEditArchivedEntry : Result()
     }
 
     suspend operator fun invoke(entry: LedgerEntry): Result {
@@ -31,7 +39,17 @@ class EditTransactionUseCase(
         if (existing.entryType == EntryType.ADJUSTMENT) {
             return Result.CannotEditReconciliationAdjustment
         }
-        ledgerEntryRepository.update(entry)
+        // Reads the STORED entry's archivedAt, never the incoming one — otherwise a caller
+        // could unarchive a soft-deleted entry simply by submitting archivedAt = null.
+        if (existing.archivedAt != null) {
+            return Result.CannotEditArchivedEntry
+        }
+        if (entry.entryType != existing.entryType) {
+            return Result.CannotChangeEntryType
+        }
+        // Unconditional and idempotent: any edit invalidates a prior reconciliation.
+        // Forward-looking — no v1 writer sets RECONCILED yet, but v2 bank-sync will.
+        ledgerEntryRepository.update(entry.copy(reconciliationStatus = ReconciliationStatus.UNRECONCILED))
         return Result.Updated
     }
 }
