@@ -27,6 +27,7 @@ object TransactionDetailLabels {
     const val TITLE = "Detalle"
     const val ARCHIVED_BADGE = "Archivado"
     const val BACK_CONTENT_DESCRIPTION = "Volver"
+    const val EDIT_CONTENT_DESCRIPTION = "Editar"
 
     const val ACCOUNT_SINGLE_LABEL = "Cuenta"
     const val ACCOUNT_FROM_LABEL = "Desde"

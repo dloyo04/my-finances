@@ -110,6 +110,7 @@ class TransactionDetailScreenshotTest {
                     state = TransactionDetailUiState.Populated(populatedDetail()),
                     onRetry = {},
                     onBack = {},
+                    onEdit = {},
                 )
             }
         }
@@ -126,6 +127,7 @@ class TransactionDetailScreenshotTest {
                     state = TransactionDetailUiState.Populated(populatedDetail()),
                     onRetry = {},
                     onBack = {},
+                    onEdit = {},
                 )
             }
         }
