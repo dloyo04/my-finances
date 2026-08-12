@@ -1,15 +1,20 @@
 package com.myfinances.ui.detail
 
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.myfinances.designsystem.BiyuyoTheme
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.Test
+import kotlin.test.assertTrue
 
 /**
  * Content/behavior only — no pixels. The icon-tile size, text sizes and
@@ -86,5 +91,56 @@ class DetailRowBehaviorTest {
         }
 
         composeTestRule.onNodeWithText("50%").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a null onClick renders a non-clickable row with no caret`() {
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                DetailRow(label = "Cuenta", value = "Banco Principal", onClick = null)
+            }
+        }
+
+        composeTestRule.onNodeWithText("Cuenta").assertHasNoClickAction()
+        composeTestRule.onNodeWithTag(detailRowCaretTestTag).assertDoesNotExist()
+    }
+
+    // No `.onParent()` here: `clickable()` merges the row's descendant
+    // semantics (both label and value text) into the clickable node's own
+    // config, so `onNodeWithText` already resolves directly to the row
+    // itself once `onClick` is non-null — the same merged-node shape
+    // `EntryRowBehaviorTest`'s equivalent tests rely on. The caret's own
+    // test tag is a non-mergeable property, so it disappears from the
+    // default merged tree once the row absorbs it — `useUnmergedTree` reads
+    // the caret's own node directly instead, the documented escape hatch
+    // for exactly this shape.
+    @Test
+    fun `a non-null onClick renders a clickable row with a caret`() {
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                DetailRow(label = "Cuenta", value = "Banco Principal", onClick = {})
+            }
+        }
+
+        composeTestRule.onNodeWithText("Cuenta").assertHasClickAction()
+        composeTestRule.onNodeWithTag(detailRowCaretTestTag, useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping a clickable row invokes onClick`() {
+        var clicked = false
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                DetailRow(
+                    label = "Cuenta",
+                    value = "Banco Principal",
+                    onClick = { clicked = true },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Cuenta").performClick()
+
+        assertTrue(clicked)
     }
 }

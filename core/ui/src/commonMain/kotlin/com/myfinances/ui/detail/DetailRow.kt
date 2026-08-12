@@ -1,6 +1,7 @@
 package com.myfinances.ui.detail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,9 +14,13 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.CaretRight
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
 import com.myfinances.ui.icon.BiyuyoIcon
@@ -45,9 +50,17 @@ private val detailRowLeadingTileSize = 36.dp
 private val detailRowDividerThickness = 1.dp
 
 /**
- * A read-only label/value row for a detail screen's fields card (D6, Slice 5
- * design): an optional 36x36dp [leading] tile, a label/value column, and an
- * optional [trailing] hint — divided from the next row in its group by an
+ * Testing-only hook for [DetailRow]'s trailing caret — never read by
+ * accessibility services, since the caret itself is decorative (see the
+ * `contentDescription = null` note at its call site below) and carries no
+ * user-facing string, so it needs no localization entry either.
+ */
+internal const val detailRowCaretTestTag = "DetailRowCaret"
+
+/**
+ * A label/value row for a detail screen's fields card (D6, Slice 5 design):
+ * an optional 36x36dp [leading] tile, a label/value column, and an optional
+ * [trailing] hint — divided from the next row in its group by an
  * `outline-soft` bottom border unless [showDivider] is `false` (the group's
  * last row).
  *
@@ -59,8 +72,14 @@ private val detailRowDividerThickness = 1.dp
  * job, because those choices depend on row semantics (category tint,
  * transfer tint, split-percentage hint) this component has no knowledge of.
  *
- * Never a navigation target — this renders a fact, not an affordance, so it
- * takes no `onClick`.
+ * [onClick] `null` (the default) renders a read-only row that states a fact,
+ * matching every caller that shipped before this parameter existed —
+ * byte-identical output, same precedent as `EntryRow`/`AccountCard`'s own
+ * defaulted `onClick`. Non-null makes the whole row tappable (press feedback
+ * via the platform's default clickable indication, mirroring
+ * `EntryRow`/`AccountCard`) and appends a trailing caret glyph after
+ * [trailing], signalling "opens a picker" the way this app's own edit-mode
+ * reference screen shows account/category/date rows.
  */
 @Composable
 fun DetailRow(
@@ -69,6 +88,7 @@ fun DetailRow(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     showDivider: Boolean = true,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
@@ -77,9 +97,15 @@ fun DetailRow(
     val labelStyle = typography.caption.copy(fontSize = detailRowLabelSize, fontWeight = FontWeight.SemiBold, color = colors.onSurface3)
     val valueStyle = typography.body.copy(fontSize = detailRowValueSize, fontWeight = FontWeight.SemiBold)
 
+    var rowModifier: Modifier = Modifier
+    if (onClick != null) {
+        rowModifier = rowModifier.clickable(onClick = onClick)
+    }
+    rowModifier = rowModifier.padding(vertical = spacing.sm)
+
     Column(modifier = modifier) {
         Row(
-            modifier = Modifier.padding(vertical = spacing.sm),
+            modifier = rowModifier,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
@@ -99,6 +125,23 @@ fun DetailRow(
 
             if (trailing != null) {
                 trailing()
+            }
+
+            if (onClick != null) {
+                // Decorative: the row's own clickable semantics already
+                // announce "tappable" to a screen reader, so a description
+                // here would repeat that fact rather than add one — same
+                // rule BiyuyoIcon documents for EntryRow's icon slot. Not a
+                // BiyuyoSemanticIcons entry: that object names FINANCIAL
+                // meaning (income/expense/transfer/...), and a "this row
+                // opens a picker" glyph is a structural affordance, not a
+                // domain one.
+                BiyuyoIcon(
+                    icon = PhosphorIcons.Regular.CaretRight,
+                    contentDescription = null,
+                    tint = colors.onSurface3,
+                    modifier = Modifier.testTag(detailRowCaretTestTag),
+                )
             }
         }
 
@@ -165,6 +208,46 @@ private fun DetailRowWithLeadingAndTrailingDarkPreview() {
             },
             trailing = { BasicText(text = "50%", style = BiyuyoTheme.typography.caption) },
             showDivider = false,
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun DetailRowClickableLightPreview() {
+    BiyuyoTheme(darkTheme = false) {
+        DetailRow(
+            label = "Cuenta",
+            value = "Banco Principal",
+            leading = {
+                BiyuyoIcon(
+                    icon = BiyuyoSemanticIcons.transfer,
+                    contentDescription = null,
+                    tint = BiyuyoTheme.semanticColors.transfer.fg,
+                )
+            },
+            showDivider = false,
+            onClick = {},
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun DetailRowClickableDarkPreview() {
+    BiyuyoTheme(darkTheme = true) {
+        DetailRow(
+            label = "Cuenta",
+            value = "Banco Principal",
+            leading = {
+                BiyuyoIcon(
+                    icon = BiyuyoSemanticIcons.transfer,
+                    contentDescription = null,
+                    tint = BiyuyoTheme.semanticColors.transfer.fg,
+                )
+            },
+            showDivider = false,
+            onClick = {},
         )
     }
 }
