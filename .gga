@@ -11,25 +11,24 @@
 # right way to try another one, since Golden Rule 10 treats an edit here as
 # tampering with the review itself.
 #
-# DO NOT set this to `kiro` until the gga integration is fixed. Tried, and it
-# blocks every commit that touches production Kotlin — measured on the real
-# pre-commit path, not inferred:
-#
-#   Provider: kiro / Files to review: OnboardingRoute.kt / Sending to kiro...
-#   > "there's no stdin content in your message"
-#   STRICT MODE: Failing due to ambiguous response        (commit rejected)
-#
-# gga feeds the review prompt on stdin (lib/gga/providers.sh:454 and :1314) and
-# Kiro CLI does not read stdin. Asked directly it says so itself: "The Kiro CLI
-# chat doesn't pipe stdin content into the conversation." So the guardian reviews
-# an EMPTY diff, STRICT_MODE correctly refuses the verdict-less reply, and the
-# only ways past it are disabling STRICT_MODE or --no-verify — both forbidden by
-# Golden Rule 10.
-#
-# The fix belongs in providers.sh, not here: Kiro CLI CAN read a file, and gga
-# already writes the prompt to one, so passing that path in the instruction
-# instead of piping it would work.
-PROVIDER="claude"
+# kiro is functional as of 2026-08-07, fixed locally in providers.sh/bin/gga
+# ahead of upstream (gentleman-guardian-angel#120, status:approved pending):
+#   1. kiro discarded stdin whenever the old positional instruction arg was
+#      present (upstream gentleman-guardian-angel#118, merged).
+#   2. Kiro is agentic: it streams its own tool-call transcript onto the same
+#      stdout as its final answer, pushing STATUS past the parser's window.
+#      Fixed by isolating the final assistant message (kiro's own turn-start
+#      ANSI marker) before parsing — see kiro_isolate_final_message in
+#      lib/gga/providers.sh.
+#   3. parse_review_status's ANSI stripping only covered CSI sequences ending
+#      in m/K; kiro's cursor show/hide (\x1b[?25l) and position codes
+#      (\x1b[1G) end in other letters and have `?` in the params, so they
+#      survived stripping and could corrupt the STATUS line when adjacent to
+#      it. Widened the regex in bin/gga to the full CSI range.
+# Validated with 3 consecutive real `gga run --no-cache` calls, STRICT_MODE
+# on: PASSED, PASSED, FAILED — all three a real parsed verdict, zero
+# "Could not determine review status".
+PROVIDER="kiro"
 
 # File patterns to include in review (comma-separated)
 # Kotlin Multiplatform project: review production Kotlin source only.
