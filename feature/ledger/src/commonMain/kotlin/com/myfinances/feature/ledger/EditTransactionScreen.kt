@@ -36,8 +36,10 @@ import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.X
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
+import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.ledger.domain.EntryType
+import com.myfinances.money.CurrencyCode
 import com.myfinances.reporting.domain.AccountOption
 import com.myfinances.reporting.domain.CategoryOption
 import com.myfinances.ui.button.FilledButton
@@ -65,9 +67,12 @@ private val pickerDividerThickness = 1.dp
  * .Editing.isDirty] against the live ViewModel. [state]'s own `showDiscardConfirm` is what actually
  * renders [DiscardConfirmDialog].
  *
- * Split-allocation editing (design WU6b) is deliberately not built here: an entry already split
- * across categories renders a non-clickable placeholder row instead of a picker, so this PR never
- * silently discards or corrupts allocations it cannot yet edit (see [CategoryPickerRow]).
+ * The split-allocation editor (design WU6b) renders whenever [TransactionEditFormState.allocations]
+ * is non-empty: [SplitAllocationEditor]. An entry with a single category never populates
+ * [TransactionEditFormState.allocations] at all — [CategoryPickerRow] handles that case, and its
+ * own "add a category" affordance is what turns a single-category entry into a split (there is no
+ * separate mode toggle, since the two states are already distinguished by whether the list is
+ * empty; see [EditTransactionFieldsCard]'s own KDoc for the full reasoning).
  */
 @Composable
 fun EditTransactionScreen(
@@ -75,6 +80,7 @@ fun EditTransactionScreen(
     onAmountChange: (String) -> Unit,
     onAccountSelect: (String) -> Unit,
     onCategorySelect: (String?) -> Unit,
+    onAllocationsChange: (List<AllocationDraft>) -> Unit,
     onPayeeChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
     onDateSelect: (Instant) -> Unit,
@@ -103,6 +109,7 @@ fun EditTransactionScreen(
                 onAmountChange = onAmountChange,
                 onAccountSelect = onAccountSelect,
                 onCategorySelect = onCategorySelect,
+                onAllocationsChange = onAllocationsChange,
                 onPayeeChange = onPayeeChange,
                 onNoteChange = onNoteChange,
                 onDateSelect = onDateSelect,
@@ -198,6 +205,7 @@ private fun EditTransactionForm(
     onAmountChange: (String) -> Unit,
     onAccountSelect: (String) -> Unit,
     onCategorySelect: (String?) -> Unit,
+    onAllocationsChange: (List<AllocationDraft>) -> Unit,
     onPayeeChange: (String) -> Unit,
     onNoteChange: (String) -> Unit,
     onDateSelect: (Instant) -> Unit,
@@ -231,8 +239,10 @@ private fun EditTransactionForm(
 
         EditTransactionFieldsCard(
             state = state,
+            currency = currency,
             onAccountSelect = onAccountSelect,
             onCategorySelect = onCategorySelect,
+            onAllocationsChange = onAllocationsChange,
             onOpenDatePicker = openDatePicker,
         )
 
@@ -269,12 +279,24 @@ private fun EditTransactionForm(
  * Account, category (non-transfer only) and date rows — the same [DetailRow] shape
  * [TransactionDetailFieldsCard] uses for its read-only rows, now with [DetailRow.onClick] wired
  * per design D7/D12.
+ *
+ * The category section has exactly two renderings, chosen by [TransactionEditFormState.allocations]
+ * alone — no separate mode flag: [form.allocations] empty renders [CategoryPickerRow] (a single
+ * category, or "Sin categorizar"); non-empty renders [SplitAllocationEditor] (one row per
+ * allocation). This mirrors design's own collapse rule, which already only cares about
+ * `allocations.size` (0 / 1 / 2+) at assembly time — carrying that same three-way read into the UI
+ * needs no additional state, since a form that is mid-split has a non-empty list by construction.
+ * [CategoryPickerRow.onStartSplit] is the only way to cross from empty to non-empty (seeding a
+ * two-row split from the current single category); [SplitAllocationEditor]'s own remove affordance
+ * is the only way back (emptying the list, which design's `isEmpty()` rule reads as uncategorized).
  */
 @Composable
 private fun EditTransactionFieldsCard(
     state: EditTransactionUiState.Editing,
+    currency: CurrencyCode?,
     onAccountSelect: (String) -> Unit,
     onCategorySelect: (String?) -> Unit,
+    onAllocationsChange: (List<AllocationDraft>) -> Unit,
     onOpenDatePicker: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -292,15 +314,34 @@ private fun EditTransactionFieldsCard(
     ) {
         AccountPickerRow(accounts = state.accounts, selectedId = form.accountId, clickable = !isTransfer, onSelect = onAccountSelect)
 
-        // Transfers never carry a category (LedgerEntry.init forbids it) — no row at all, same
-        // omission TransactionEditValidation.of already applies to allocation validation.
+        // Transfers never carry a category (LedgerEntry.init forbids it) — no row, and no split
+        // editor either, same omission TransactionEditValidation.of already applies to allocation
+        // validation.
         if (!isTransfer) {
-            CategoryPickerRow(
-                categories = state.categories,
-                selectedId = form.categoryId,
-                allocationCount = form.allocations.size,
-                onSelect = onCategorySelect,
-            )
+            if (form.allocations.isEmpty()) {
+                CategoryPickerRow(
+                    categories = state.categories,
+                    selectedId = form.categoryId,
+                    onSelect = onCategorySelect,
+                    onStartSplit = {
+                        onAllocationsChange(
+                            listOf(
+                                AllocationDraft(categoryId = form.categoryId, amountText = form.amountText),
+                                AllocationDraft(categoryId = null, amountText = ""),
+                            ),
+                        )
+                    },
+                )
+            } else {
+                SplitAllocationEditor(
+                    allocations = form.allocations,
+                    categories = state.categories,
+                    amountText = form.amountText,
+                    currency = currency,
+                    allocationProblem = state.validation.allocationProblem,
+                    onAllocationsChange = onAllocationsChange,
+                )
+            }
         }
 
         DetailRow(
@@ -341,28 +382,19 @@ private fun AccountPickerRow(
 }
 
 /**
- * A category picker for the single-category path only. An entry with two or more
- * [AllocationDraft]s (a split already in progress) renders [EditTransactionLabels.splitPlaceholder]
- * as a non-clickable row instead — split editing is design WU6b's scope, not this one's.
+ * A category picker for the single-category path — [selectedId] is `null` for "Sin categorizar",
+ * or one of [categories]. [onStartSplit] is the only entry point into the split editor
+ * ([SplitAllocationEditor]): it seeds a two-row split from the current selection and full amount,
+ * so starting a split never discards the category the user already chose.
  */
 @Composable
 private fun CategoryPickerRow(
     categories: List<CategoryOption>,
     selectedId: String?,
-    allocationCount: Int,
     onSelect: (String?) -> Unit,
+    onStartSplit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (allocationCount > 0) {
-        DetailRow(
-            label = TransactionDetailLabels.CATEGORY_LABEL,
-            value = EditTransactionLabels.splitPlaceholder(allocationCount),
-            onClick = null,
-            modifier = modifier,
-        )
-        return
-    }
-
     var expanded by remember { mutableStateOf(false) }
     val selected = categories.firstOrNull { it.id == selectedId }
 
@@ -371,7 +403,7 @@ private fun CategoryPickerRow(
             label = TransactionDetailLabels.CATEGORY_LABEL,
             value = selected?.let { TransactionDetailLabels.archivableValue(it.name, it.isArchived) } ?: EditTransactionLabels.UNCATEGORIZED_VALUE,
             onClick = { expanded = !expanded },
-            showDivider = !expanded,
+            showDivider = false,
         )
         ExpandablePickerPanel(expanded = expanded) {
             val options = buildList {
@@ -380,6 +412,145 @@ private fun CategoryPickerRow(
             }
             PickerOptionsList(options = options, selectedId = selectedId, onSelect = { id -> onSelect(id); expanded = false })
         }
+        TextButton(label = EditTransactionLabels.ADD_ALLOCATION_LABEL, onClick = onStartSplit)
+        Box(modifier = Modifier.fillMaxWidth().height(pickerDividerThickness).background(BiyuyoTheme.colors.outlineSoft))
+    }
+}
+
+/**
+ * The real split-allocation editor (design WU6b, "Split-allocation editing"): one [AllocationRow]
+ * per [AllocationDraft] — a category picker (the same expand-in-place shape [CategoryPickerRow]
+ * uses, minus the "uncategorized" option, since every allocation needs a real category per
+ * [AllocationProblem.NoCategory]) plus a decimal amount field and a remove affordance — a
+ * "+ Categoría" affordance to append another empty row, a live "Restante" line
+ * ([TransactionEditValidation.remainingAllocation]) so the user sees `|amount| - Σ allocations`
+ * update as they type rather than only finding out it does not balance on save, and the currently
+ * active [allocationProblem] message, if any.
+ *
+ * List mutation (add/remove/edit-one-row) is plain, non-financial list bookkeeping done here in
+ * the presentational layer — the same class of local orchestration [AccountPickerRow]/
+ * [CategoryPickerRow] already do with their own `expanded` flag — and always funnelled through the
+ * single [onAllocationsChange] callback, so [EditTransactionViewModel] never needs a per-row seam.
+ */
+@Composable
+private fun SplitAllocationEditor(
+    allocations: List<AllocationDraft>,
+    categories: List<CategoryOption>,
+    amountText: String,
+    currency: CurrencyCode?,
+    allocationProblem: AllocationProblem?,
+    onAllocationsChange: (List<AllocationDraft>) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = BiyuyoTheme.spacing
+    val colors = BiyuyoTheme.colors
+    val typography = BiyuyoTheme.typography
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        allocations.forEachIndexed { index, draft ->
+            AllocationRow(
+                draft = draft,
+                index = index,
+                categories = categories,
+                onCategorySelect = { categoryId ->
+                    onAllocationsChange(allocations.replacingAt(index, draft.copy(categoryId = categoryId)))
+                },
+                onAmountChange = { text ->
+                    onAllocationsChange(allocations.replacingAt(index, draft.copy(amountText = text)))
+                },
+                onRemove = { onAllocationsChange(allocations.filterIndexed { i, _ -> i != index }) },
+            )
+        }
+
+        TextButton(
+            label = EditTransactionLabels.ADD_ALLOCATION_LABEL,
+            onClick = { onAllocationsChange(allocations + AllocationDraft(categoryId = null, amountText = "")) },
+            modifier = Modifier.padding(top = spacing.xs),
+        )
+
+        val remaining = currency?.let { TransactionEditValidation.remainingAllocation(amountText, allocations, it) }
+        if (remaining != null) {
+            BasicText(
+                text = EditTransactionLabels.remainingLine(remaining),
+                modifier = Modifier.padding(top = spacing.xs),
+                style = typography.caption.copy(color = colors.onSurfaceVariant),
+            )
+        }
+
+        allocationProblem?.let { problem ->
+            BasicText(
+                text = EditTransactionLabels.allocationProblemMessage(problem),
+                modifier = Modifier.padding(top = spacing.xs),
+                style = typography.caption.copy(color = BiyuyoTheme.semanticColors.destructive.fg),
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = spacing.sm)
+                .height(pickerDividerThickness)
+                .background(colors.outlineSoft),
+        )
+    }
+}
+
+/** Returns a copy of this list with the element at [index] replaced by [value] — local list
+ * bookkeeping for [SplitAllocationEditor], not a general-purpose utility (hence `private`/`file`
+ * scope rather than a shared extension). */
+private fun List<AllocationDraft>.replacingAt(index: Int, value: AllocationDraft): List<AllocationDraft> =
+    toMutableList().apply { this[index] = value }
+
+/**
+ * One [AllocationDraft]'s row: a category picker ([DetailRow] + expand-in-place list, no
+ * "uncategorized" option) and a decimal amount field, both distinguished per [index] for
+ * accessibility/testing ([EditTransactionLabels.allocationAmountLabel]/
+ * [EditTransactionLabels.removeAllocationContentDescription]), plus a remove affordance.
+ */
+@Composable
+private fun AllocationRow(
+    draft: AllocationDraft,
+    index: Int,
+    categories: List<CategoryOption>,
+    onCategorySelect: (String?) -> Unit,
+    onAmountChange: (String) -> Unit,
+    onRemove: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val spacing = BiyuyoTheme.spacing
+    val selected = categories.firstOrNull { it.id == draft.categoryId }
+
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = spacing.sm)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            DetailRow(
+                label = TransactionDetailLabels.CATEGORY_LABEL,
+                value = selected?.let { TransactionDetailLabels.archivableValue(it.name, it.isArchived) }
+                    ?: EditTransactionLabels.ALLOCATION_CATEGORY_PLACEHOLDER,
+                onClick = { expanded = !expanded },
+                showDivider = false,
+                modifier = Modifier.weight(1f),
+            )
+            BiyuyoIcon(
+                icon = BiyuyoSemanticIcons.destructive,
+                contentDescription = EditTransactionLabels.removeAllocationContentDescription(index),
+                tint = BiyuyoTheme.semanticColors.destructive.fg,
+                modifier = Modifier.clickable(onClick = onRemove),
+            )
+        }
+        ExpandablePickerPanel(expanded = expanded) {
+            PickerOptionsList(
+                options = categories.map { it.id to TransactionDetailLabels.archivableValue(it.name, it.isArchived) },
+                selectedId = draft.categoryId,
+                onSelect = { id -> onCategorySelect(id); expanded = false },
+            )
+        }
+        BiyuyoTextField(
+            value = draft.amountText,
+            onValueChange = onAmountChange,
+            label = EditTransactionLabels.allocationAmountLabel(index),
+            keyboardType = KeyboardType.Decimal,
+        )
     }
 }
 

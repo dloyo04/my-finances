@@ -165,4 +165,45 @@ class TransactionEditValidationTest {
 
         assertNull(validation.allocationProblem)
     }
+
+    @Test
+    fun `the remaining allocation is the full amount when there are no allocations yet`() {
+        val remaining = TransactionEditValidation.remainingAllocation("10.00", emptyList(), usd)
+
+        assertEquals(0, remaining?.amount?.compareTo(BigDecimal.parseString("10.00")))
+    }
+
+    @Test
+    fun `the remaining allocation is zero once the allocations balance the total`() {
+        val allocations = listOf(
+            AllocationDraft(categoryId = "c1", amountText = "4.00"),
+            AllocationDraft(categoryId = "c2", amountText = "6.00"),
+        )
+        val remaining = TransactionEditValidation.remainingAllocation("10.00", allocations, usd)
+
+        assertEquals(0, remaining?.amount?.compareTo(BigDecimal.ZERO))
+    }
+
+    @Test
+    fun `the remaining allocation reports the outstanding difference while under-filled`() {
+        val allocations = listOf(AllocationDraft(categoryId = "c1", amountText = "3.00"))
+        val remaining = TransactionEditValidation.remainingAllocation("10.00", allocations, usd)
+
+        assertEquals(0, remaining?.amount?.compareTo(BigDecimal.parseString("7.00")))
+    }
+
+    @Test
+    fun `the remaining allocation is null while the total amount cannot be parsed yet`() {
+        val remaining = TransactionEditValidation.remainingAllocation("abc", emptyList(), usd)
+
+        assertNull(remaining)
+    }
+
+    @Test
+    fun `the remaining allocation is null while an allocation amount cannot be parsed yet`() {
+        val allocations = listOf(AllocationDraft(categoryId = "c1", amountText = "abc"))
+        val remaining = TransactionEditValidation.remainingAllocation("10.00", allocations, usd)
+
+        assertNull(remaining)
+    }
 }

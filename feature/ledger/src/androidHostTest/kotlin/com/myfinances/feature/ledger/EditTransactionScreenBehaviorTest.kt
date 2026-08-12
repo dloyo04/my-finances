@@ -9,9 +9,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.money.CurrencyCode
+import com.myfinances.money.Money
 import com.myfinances.reporting.domain.AccountOption
 import com.myfinances.reporting.domain.CategoryOption
 import org.junit.Rule
@@ -29,9 +31,8 @@ import kotlin.time.Instant
  * [EditTransactionScreen] proper — no Koin, no ViewModel; [EditTransactionViewModel]'s own
  * `commonTest` covers the state machine and validation, this only proves a given
  * [EditTransactionUiState] renders and reacts correctly, mirroring
- * [TransactionDetailScreenBehaviorTest]. Split-allocation editing (design WU6b) is out of scope —
- * the multi-allocation case is covered only enough to prove it degrades to a safe, non-clickable
- * placeholder rather than crashing or silently discarding data.
+ * [TransactionDetailScreenBehaviorTest]. Includes the split-allocation editor (design WU6b): row
+ * count, add/remove, per-row edits, the live remaining line and every [AllocationProblem] message.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -48,6 +49,7 @@ class EditTransactionScreenBehaviorTest {
     )
     private val categories = listOf(
         CategoryOption(id = "cat-1", name = "Comida", icon = null, isArchived = false),
+        CategoryOption(id = "cat-2", name = "Transporte", icon = null, isArchived = false),
     )
 
     private fun formState(
@@ -90,6 +92,7 @@ class EditTransactionScreenBehaviorTest {
         onAmountChange: (String) -> Unit = {},
         onAccountSelect: (String) -> Unit = {},
         onCategorySelect: (String?) -> Unit = {},
+        onAllocationsChange: (List<AllocationDraft>) -> Unit = {},
         onPayeeChange: (String) -> Unit = {},
         onNoteChange: (String) -> Unit = {},
         onDateSelect: (Instant) -> Unit = {},
@@ -106,6 +109,7 @@ class EditTransactionScreenBehaviorTest {
                     onAmountChange = onAmountChange,
                     onAccountSelect = onAccountSelect,
                     onCategorySelect = onCategorySelect,
+                    onAllocationsChange = onAllocationsChange,
                     onPayeeChange = onPayeeChange,
                     onNoteChange = onNoteChange,
                     onDateSelect = onDateSelect,
@@ -218,7 +222,7 @@ class EditTransactionScreenBehaviorTest {
     }
 
     @Test
-    fun `an entry with multiple split allocations shows a non-clickable placeholder category row`() {
+    fun `a split state with two allocations renders two allocation amount fields`() {
         val split = formState(
             categoryId = null,
             allocations = listOf(
@@ -228,7 +232,207 @@ class EditTransactionScreenBehaviorTest {
         )
         setContent(editingState(form = split))
 
-        composeTestRule.onNodeWithText(EditTransactionLabels.splitPlaceholder(2)).assertHasNoClickAction()
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.allocationAmountLabel(0)).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.allocationAmountLabel(1)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a split state with one allocation renders exactly one allocation amount field`() {
+        val split = formState(
+            categoryId = null,
+            allocations = listOf(AllocationDraft(categoryId = "cat-1", amountText = "40.00")),
+        )
+        setContent(editingState(form = split))
+
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.allocationAmountLabel(0)).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.allocationAmountLabel(1)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `starting a split from a single category seeds a two row split preserving the current category and amount`() {
+        var received: List<AllocationDraft>? = null
+        setContent(editingState(), onAllocationsChange = { received = it })
+
+        composeTestRule.onNodeWithText(EditTransactionLabels.ADD_ALLOCATION_LABEL).performScrollTo().performClick()
+
+        assertEquals(
+            listOf(AllocationDraft(categoryId = "cat-1", amountText = "40.00"), AllocationDraft(categoryId = null, amountText = "")),
+            received,
+        )
+    }
+
+    @Test
+    fun `adding an allocation within a split appends an empty draft`() {
+        var received: List<AllocationDraft>? = null
+        val split = formState(
+            categoryId = null,
+            allocations = listOf(
+                AllocationDraft(categoryId = "cat-1", amountText = "20.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+            ),
+        )
+        setContent(editingState(form = split), onAllocationsChange = { received = it })
+
+        composeTestRule.onNodeWithText(EditTransactionLabels.ADD_ALLOCATION_LABEL).performScrollTo().performClick()
+
+        assertEquals(
+            listOf(
+                AllocationDraft(categoryId = "cat-1", amountText = "20.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+                AllocationDraft(categoryId = null, amountText = ""),
+            ),
+            received,
+        )
+    }
+
+    @Test
+    fun `removing an allocation row invokes the callback without that row`() {
+        var received: List<AllocationDraft>? = null
+        val split = formState(
+            categoryId = null,
+            allocations = listOf(
+                AllocationDraft(categoryId = "cat-1", amountText = "20.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+            ),
+        )
+        setContent(editingState(form = split), onAllocationsChange = { received = it })
+
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.removeAllocationContentDescription(0))
+            .performScrollTo()
+            .performClick()
+
+        assertEquals(listOf(AllocationDraft(categoryId = "cat-2", amountText = "20.00")), received)
+    }
+
+    @Test
+    fun `removing the last remaining allocation invokes the callback with an empty list`() {
+        var received: List<AllocationDraft>? = null
+        val split = formState(categoryId = null, allocations = listOf(AllocationDraft(categoryId = "cat-1", amountText = "40.00")))
+        setContent(editingState(form = split), onAllocationsChange = { received = it })
+
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.removeAllocationContentDescription(0))
+            .performScrollTo()
+            .performClick()
+
+        assertEquals(emptyList(), received)
+    }
+
+    @Test
+    fun `editing an allocation amount invokes the callback with only that row updated`() {
+        var received: List<AllocationDraft>? = null
+        val split = formState(
+            categoryId = null,
+            allocations = listOf(
+                AllocationDraft(categoryId = "cat-1", amountText = "20.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+            ),
+        )
+        setContent(editingState(form = split), onAllocationsChange = { received = it })
+
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.allocationAmountLabel(0))
+            .performScrollTo()
+            .performTextReplacement("15.00")
+
+        assertEquals(
+            listOf(
+                AllocationDraft(categoryId = "cat-1", amountText = "15.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+            ),
+            received,
+        )
+    }
+
+    @Test
+    fun `selecting a category for an allocation row invokes the callback with only that row updated`() {
+        var received: List<AllocationDraft>? = null
+        val split = formState(
+            categoryId = null,
+            allocations = listOf(
+                AllocationDraft(categoryId = null, amountText = "20.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+            ),
+        )
+        setContent(editingState(form = split), onAllocationsChange = { received = it })
+
+        composeTestRule.onNodeWithText(EditTransactionLabels.ALLOCATION_CATEGORY_PLACEHOLDER).performScrollTo().performClick()
+        composeTestRule.onNodeWithText("Comida").performClick()
+
+        assertEquals(
+            listOf(
+                AllocationDraft(categoryId = "cat-1", amountText = "20.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+            ),
+            received,
+        )
+    }
+
+    @Test
+    fun `the remaining line reflects the outstanding difference between the amount and the allocations`() {
+        val split = formState(
+            amountText = "40.00",
+            categoryId = null,
+            allocations = listOf(AllocationDraft(categoryId = "cat-1", amountText = "30.00")),
+        )
+        setContent(editingState(form = split))
+
+        composeTestRule.onNodeWithText(EditTransactionLabels.remainingLine(Money(BigDecimal.parseString("10.00"), usd)))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `a sum mismatch allocation problem message is displayed and disables the save button`() {
+        var saved = false
+        val split = formState(
+            categoryId = null,
+            allocations = listOf(AllocationDraft(categoryId = "cat-1", amountText = "30.00")),
+        )
+        val validation = TransactionEditValidation(null, AllocationProblem.SumMismatch(Money(BigDecimal.parseString("10.00"), usd)), null)
+        setContent(editingState(form = split, validation = validation), onSave = { saved = true })
+
+        composeTestRule.onNodeWithText(EditTransactionLabels.allocationProblemMessage(validation.allocationProblem!!))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithText(EditTransactionLabels.SAVE_BUTTON_LABEL).performScrollTo().performClick()
+
+        assertFalse(saved)
+    }
+
+    @Test
+    fun `an empty slice allocation problem message is displayed`() {
+        val split = formState(categoryId = null, allocations = listOf(AllocationDraft(categoryId = "cat-1", amountText = "")))
+        val validation = TransactionEditValidation(null, AllocationProblem.EmptySlice, null)
+        setContent(editingState(form = split, validation = validation))
+
+        composeTestRule.onNodeWithText(EditTransactionLabels.allocationProblemMessage(AllocationProblem.EmptySlice))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `a no category allocation problem message is displayed`() {
+        val split = formState(categoryId = null, allocations = listOf(AllocationDraft(categoryId = null, amountText = "40.00")))
+        val validation = TransactionEditValidation(null, AllocationProblem.NoCategory, null)
+        setContent(editingState(form = split, validation = validation))
+
+        composeTestRule.onNodeWithText(EditTransactionLabels.allocationProblemMessage(AllocationProblem.NoCategory))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `a transfer entry never renders the allocation editor even with allocations present in state`() {
+        val split = formState(
+            categoryId = null,
+            allocations = listOf(
+                AllocationDraft(categoryId = "cat-1", amountText = "20.00"),
+                AllocationDraft(categoryId = "cat-2", amountText = "20.00"),
+            ),
+        )
+        setContent(editingState(form = split, entryType = EntryType.TRANSFER))
+
+        composeTestRule.onNodeWithContentDescription(EditTransactionLabels.allocationAmountLabel(0)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(EditTransactionLabels.ADD_ALLOCATION_LABEL).assertDoesNotExist()
     }
 
     @Test
