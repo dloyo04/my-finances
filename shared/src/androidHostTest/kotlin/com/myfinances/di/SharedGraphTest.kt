@@ -8,6 +8,7 @@ import com.myfinances.ledger.db.AppDatabase
 import com.myfinances.ledger.db.createAppDatabase
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.ledger.usecase.CreateTransactionUseCase
+import com.myfinances.ledger.usecase.EditTransferUseCase
 import com.myfinances.onboarding.usecase.SetupUseCase
 import com.myfinances.reporting.domain.DashboardService
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
@@ -53,6 +54,7 @@ class SharedGraphTest {
 
         assertNotNull(app.koin.get<LedgerEntryRepository>(), "ledger")
         assertNotNull(app.koin.get<CreateTransactionUseCase>(), "ledger use case")
+        assertNotNull(app.koin.get<EditTransferUseCase>(), "ledger transfer edit use case")
         assertNotNull(app.koin.get<DashboardService>(), "reporting")
         assertNotNull(app.koin.get<GetDashboardHomeUseCase>(), "reporting dashboard-home query")
         assertNotNull(app.koin.get<GetTransactionsListUseCase>(), "reporting transactions-list query")
