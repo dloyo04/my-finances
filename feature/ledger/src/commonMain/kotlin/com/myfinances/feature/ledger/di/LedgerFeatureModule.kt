@@ -1,10 +1,14 @@
 package com.myfinances.feature.ledger.di
 
 import com.myfinances.feature.ledger.DashboardViewModel
+import com.myfinances.feature.ledger.EditTransactionViewModel
 import com.myfinances.feature.ledger.TransactionDetailViewModel
 import com.myfinances.feature.ledger.TransactionsListViewModel
+import com.myfinances.ledger.usecase.EditTransactionUseCase
+import com.myfinances.ledger.usecase.EditTransferUseCase
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
 import com.myfinances.reporting.usecase.GetTransactionDetailUseCase
+import com.myfinances.reporting.usecase.GetTransactionEditFormUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -24,10 +28,14 @@ import org.koin.dsl.module
  * the ViewModel's own tests need no Koin container. [GetTransactionsListUseCase]
  * is adapted to [TransactionsListViewModel]'s `LoadTransactionsList` the same way.
  *
- * [TransactionDetailViewModel]'s binding is the module's one PARAMETERIZED definition: the
- * `entryId` a caller passes to `koinViewModel { parametersOf(entryId) }` arrives here as the
- * `factory` definition's own `ParametersHolder`, destructured positionally — Koin's own idiom for
- * a constructor argument no `get()` call can resolve.
+ * [TransactionDetailViewModel] and [EditTransactionViewModel]'s bindings are the module's
+ * PARAMETERIZED definitions: the `entryId` a caller passes to `koinViewModel { parametersOf(entryId) }`
+ * arrives here as the `factory` definition's own `ParametersHolder`, destructured positionally —
+ * Koin's own idiom for a constructor argument no `get()` call can resolve.
+ *
+ * [EditTransactionViewModel]'s two save seams are adapted from [EditTransactionUseCase] and
+ * [EditTransferUseCase] the same way [GetDashboardHomeUseCase] is adapted above — the ViewModel
+ * depends on two plain suspend function types, not on either use case's own constructor shape.
  */
 val ledgerFeatureModule = module {
     viewModel {
@@ -41,5 +49,16 @@ val ledgerFeatureModule = module {
     viewModel { (entryId: String) ->
         val getTransactionDetail: GetTransactionDetailUseCase = get()
         TransactionDetailViewModel(entryId = entryId, loadTransactionDetail = { getTransactionDetail(it) })
+    }
+    viewModel { (entryId: String) ->
+        val getTransactionEditForm: GetTransactionEditFormUseCase = get()
+        val editTransaction: EditTransactionUseCase = get()
+        val editTransfer: EditTransferUseCase = get()
+        EditTransactionViewModel(
+            entryId = entryId,
+            loadTransactionEditForm = { getTransactionEditForm(it) },
+            saveTransactionEdit = { editTransaction(it) },
+            saveTransferEdit = { editTransfer(it) },
+        )
     }
 }
