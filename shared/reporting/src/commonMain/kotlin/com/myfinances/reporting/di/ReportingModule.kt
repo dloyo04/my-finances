@@ -9,6 +9,7 @@ import com.myfinances.reporting.domain.TransactionsListService
 import com.myfinances.reporting.export.ReportExportService
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
 import com.myfinances.reporting.usecase.GetTransactionDetailUseCase
+import com.myfinances.reporting.usecase.GetTransactionEditFormUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
 import org.koin.dsl.module
 
@@ -59,6 +60,13 @@ val reportingModule = module {
             accountRepository = get(),
             categoryRepository = get(),
             transactionDetailService = get(),
+        )
+    }
+    single {
+        GetTransactionEditFormUseCase(
+            ledgerEntryRepository = get(),
+            accountRepository = get(),
+            categoryRepository = get(),
         )
     }
 }
