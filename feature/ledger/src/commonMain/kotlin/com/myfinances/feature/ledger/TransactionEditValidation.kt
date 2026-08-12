@@ -105,5 +105,25 @@ data class TransactionEditValidation(
             val remaining = total - sum
             return if (remaining.amount.compareTo(BigDecimal.ZERO) != 0) AllocationProblem.SumMismatch(remaining) else null
         }
+
+        /**
+         * The split-allocation editor's own live "remaining" line — `|amountText| - Σ
+         * allocations` — shown while the user types, independent of [AllocationProblem].
+         * Deliberately a separate, shorter pass rather than reused from [allocationProblem]:
+         * that function also gates on each slice being positive and non-blank (so it can report
+         * [AllocationProblem.EmptySlice]/[AllocationProblem.NoCategory]), while this is a plain
+         * display value with no gating of its own — it shows whatever the arithmetic is, even a
+         * negative "over-allocated" remaining. Returns `null` only when the total or an
+         * allocation's amount cannot be parsed yet, since there is nothing to subtract.
+         */
+        fun remainingAllocation(amountText: String, allocations: List<AllocationDraft>, currency: CurrencyCode): Money? {
+            val totalText = AmountInput.toDecimalOrNull(amountText.trim()) ?: return null
+            var sum = Money.zero(currency)
+            for (draft in allocations) {
+                val parsedText = AmountInput.toDecimalOrNull(draft.amountText.trim()) ?: return null
+                sum += Money(BigDecimal.parseString(parsedText), currency)
+            }
+            return Money(BigDecimal.parseString(totalText).abs(), currency) - sum
+        }
     }
 }

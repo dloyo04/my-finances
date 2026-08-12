@@ -44,6 +44,7 @@ fun EditTransactionRoute(
         onAmountChange = viewModel::updateAmountText,
         onAccountSelect = viewModel::updateAccountId,
         onCategorySelect = viewModel::updateCategoryId,
+        onAllocationsChange = viewModel::updateAllocations,
         onPayeeChange = viewModel::updatePayee,
         onNoteChange = viewModel::updateNote,
         onDateSelect = viewModel::updateDate,
