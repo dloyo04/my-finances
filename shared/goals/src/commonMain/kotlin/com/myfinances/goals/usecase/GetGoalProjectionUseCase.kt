@@ -29,7 +29,8 @@ class GetGoalProjectionUseCase(
         val progress = when (val progressResult = calculateGoalProgressUseCase(goalId)) {
             is CalculateGoalProgressUseCase.Result.Calculated -> progressResult.progress
             CalculateGoalProgressUseCase.Result.GoalNotFound,
-            CalculateGoalProgressUseCase.Result.LinkedAccountNotFound -> return Result.NotFound
+            CalculateGoalProgressUseCase.Result.LinkedAccountNotFound,
+            CalculateGoalProgressUseCase.Result.LinkedAccountCurrencyMismatch -> return Result.NotFound
         }
 
         val contributions = goalContributionRepository.getForGoal(goalId).first()

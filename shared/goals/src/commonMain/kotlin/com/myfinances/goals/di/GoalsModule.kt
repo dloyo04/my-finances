@@ -24,7 +24,9 @@ import org.koin.dsl.module
  * by androidMain's `goalsAndroidModule`), the pure [GoalAnalyticsService], and the use
  * cases. [CalculateGoalProgressUseCase] also depends on `:shared:ledger`'s
  * `AccountRepository`/`LedgerEntryRepository` (wired by `ledgerModule`, which must also be
- * loaded) for LINKED-mode live balance derivation.
+ * loaded) for LINKED-mode live balance derivation; [CreateSavingsGoalUseCase] and
+ * [EditSavingsGoalUseCase] depend on the same `AccountRepository` to guard a linked goal's
+ * target currency against its account's currency.
  */
 val goalsModule = module {
     single<SavingsGoalRepository> {
@@ -36,8 +38,8 @@ val goalsModule = module {
     single<GoalsBackupWriter> { RoomGoalsBackupWriter(get<GoalsDatabase>().goalsWriteDao()) }
     single { GoalAnalyticsService() }
 
-    factory { CreateSavingsGoalUseCase(get()) }
-    factory { EditSavingsGoalUseCase(get()) }
+    factory { CreateSavingsGoalUseCase(get(), get()) }
+    factory { EditSavingsGoalUseCase(get(), get()) }
     factory { ArchiveSavingsGoalUseCase(get()) }
     factory { RecordGoalContributionUseCase(get(), get()) }
     factory { CalculateGoalProgressUseCase(get(), get(), get(), get()) }

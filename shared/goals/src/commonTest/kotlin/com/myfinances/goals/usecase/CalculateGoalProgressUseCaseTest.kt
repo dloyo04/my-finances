@@ -104,4 +104,31 @@ class CalculateGoalProgressUseCaseTest {
 
         assertEquals(CalculateGoalProgressUseCase.Result.GoalNotFound, result)
     }
+
+    @Test
+    fun `returns LinkedAccountCurrencyMismatch when the linked account currency differs from the target`() = runTest {
+        val eur = CurrencyCode("EUR")
+        val goal = SavingsGoal(
+            id = "g3",
+            name = "Car",
+            targetAmount = Money(BigDecimal.parseString("5000"), usd),
+            currentAmount = Money.zero(usd),
+            accountId = "acc-1",
+        )
+        val goalRepository = FakeSavingsGoalRepository(listOf(goal))
+        val account = Account(
+            id = "acc-1",
+            name = "Savings",
+            accountType = AccountType.BANK,
+            currency = eur,
+            openingBalance = Money(BigDecimal.parseString("1000"), eur),
+            openingDate = LocalDate(2026, 1, 1),
+        )
+        val accountRepository = FakeAccountRepository(listOf(account))
+        val useCase = CalculateGoalProgressUseCase(goalRepository, FakeGoalContributionRepository(), accountRepository, FakeLedgerEntryRepository())
+
+        val result = useCase("g3")
+
+        assertEquals(CalculateGoalProgressUseCase.Result.LinkedAccountCurrencyMismatch, result)
+    }
 }
