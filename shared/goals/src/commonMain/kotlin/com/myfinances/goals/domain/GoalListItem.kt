@@ -14,7 +14,14 @@ data class GoalListItem(
     val name: String,
     val targetAmount: Money,
     val currentAmount: Money,
-    val percentComplete: BigDecimal,
+    /**
+     * Null when progress cannot be expressed as a percentage because [currentAmount] and
+     * [targetAmount] are in different currencies — a linked goal whose account's currency
+     * was changed after the link was made. The row still carries its name and both amounts
+     * so a screen can show it and say why it cannot be measured, rather than the whole list
+     * failing over one unreadable goal.
+     */
+    val percentComplete: BigDecimal?,
     val state: GoalState,
     val targetDate: LocalDate?,
     val isOverdue: Boolean,

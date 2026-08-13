@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -35,6 +36,45 @@ class GetGoalsUseCaseTest {
         accountRepository = FakeAccountRepository(accounts),
         ledgerEntryRepository = FakeLedgerEntryRepository(),
     )
+
+    @Test
+    fun `a linked goal whose account currency differs does not take down the rest of the list`() = runTest {
+        val ves = CurrencyCode("VES")
+        val driftedAccount = Account(
+            id = "acc-drifted",
+            name = "Bolivares",
+            accountType = AccountType.BANK,
+            currency = ves,
+            openingBalance = Money.zero(ves),
+            openingDate = LocalDate(2026, 1, 1),
+        )
+        // The goal still targets USD while the account it is linked to holds bolivares,
+        // which is what an account's currency being edited after the link would leave behind.
+        val drifted = SavingsGoal(
+            id = "g-drifted",
+            name = "Drifted",
+            targetAmount = Money(BigDecimal.parseString("1000"), usd),
+            currentAmount = Money.zero(usd),
+            accountId = "acc-drifted",
+        )
+        val healthy = SavingsGoal(
+            id = "g-healthy",
+            name = "Healthy",
+            targetAmount = Money(BigDecimal.parseString("200"), usd),
+            currentAmount = Money.zero(usd),
+        )
+
+        val result = useCase(goals = listOf(drifted, healthy), accounts = listOf(driftedAccount)).invoke(today)
+
+        assertEquals(2, result.size)
+        val driftedItem = result.single { it.goalId == "g-drifted" }
+        val healthyItem = result.single { it.goalId == "g-healthy" }
+        // The unreadable row reports no percentage rather than a fabricated one, and the
+        // readable row beside it is unaffected.
+        assertNull(driftedItem.percentComplete)
+        assertEquals(GoalState.Active, driftedItem.state)
+        assertNotNull(healthyItem.percentComplete)
+    }
 
     @Test
     fun `a goal past its target date and incomplete is overdue`() = runTest {
