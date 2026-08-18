@@ -2,7 +2,9 @@ package com.myfinances.ui.modal
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -16,6 +18,25 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A stand-in for what a real caller puts in the sheet. It carries a theme text
+ * style deliberately: an unstyled [BasicText] defaults to black, which on the
+ * dark tier renders the content invisible and leaves a golden that cannot show
+ * a regression in the thing its own name claims to capture — the same defect
+ * [ScreenshotFrame] was introduced to stop.
+ */
+@Composable
+private fun SheetContent() {
+    BasicText(
+        text = "Presupuestos",
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = BiyuyoTheme.spacing.lg)
+            .height(80.dp),
+        style = BiyuyoTheme.typography.title,
+    )
+}
 
 /** One golden per theme with the sheet open over its scrim. */
 @RunWith(RobolectricTestRunner::class)
@@ -31,7 +52,7 @@ class BiyuyoBottomSheetScreenshotTest {
         composeTestRule.setContent {
             ScreenshotFrame(darkTheme = false) {
                 BiyuyoBottomSheet(visible = true, onDismiss = {}) {
-                    BasicText(text = "Presupuestos", modifier = Modifier.fillMaxWidth().height(80.dp))
+                    SheetContent()
                 }
             }
         }
@@ -44,7 +65,7 @@ class BiyuyoBottomSheetScreenshotTest {
         composeTestRule.setContent {
             ScreenshotFrame(darkTheme = true) {
                 BiyuyoBottomSheet(visible = true, onDismiss = {}) {
-                    BasicText(text = "Presupuestos", modifier = Modifier.fillMaxWidth().height(80.dp))
+                    SheetContent()
                 }
             }
         }

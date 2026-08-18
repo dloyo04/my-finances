@@ -101,18 +101,22 @@ fun BiyuyoConfirmDialog(
                     style = typography.body,
                 )
 
+                // Centered, not top-aligned: [FilledButton] reserves a minimum
+                // height that the fill-less [TextButton] does not, so aligning
+                // the two by their top edges leaves the confirm action hanging
+                // below its neighbour. The gap is the row's to space, not the
+                // confirm button's to pad — a start padding on one child sizes
+                // that child, which is why the shadow it carries then reads as
+                // touching the cancel label.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = spacing.lg),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(label = cancelLabel, onClick = onDismiss)
-                    FilledButton(
-                        label = confirmLabel,
-                        onClick = onConfirm,
-                        modifier = Modifier.padding(start = spacing.sm),
-                    )
+                    FilledButton(label = confirmLabel, onClick = onConfirm)
                 }
             }
         }

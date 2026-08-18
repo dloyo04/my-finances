@@ -39,6 +39,28 @@ class BiyuyoConfirmDialogScreenshotTest {
         composeTestRule.onRoot().captureRoboImage()
     }
 
+    // Dark gets its own capture for the same reason every other component in
+    // this module does: the tier's fills and the page background move together,
+    // and only a dark frame can show the two collapsing into each other.
+    @Test
+    fun `a neutral confirm dialog renders its title and actions in dark theme`() {
+        composeTestRule.setContent {
+            ScreenshotFrame(darkTheme = true) {
+                BiyuyoConfirmDialog(
+                    visible = true,
+                    title = "Guardar cambios",
+                    message = "Se actualizará el presupuesto de este mes.",
+                    confirmLabel = "Guardar",
+                    cancelLabel = "Cancelar",
+                    onConfirm = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
     @Test
     fun `a destructive confirm dialog renders its warning glyph in light theme`() {
         composeTestRule.setContent {
