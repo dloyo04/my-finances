@@ -59,4 +59,14 @@ class BiyuyoColorsTest {
     fun `backdrop blue resolves to the mesh gradient blue and is not a surface role`() {
         assertEquals(Color(0xFF2F6FB0), backdropBlue)
     }
+
+    @Test
+    fun `light and dark scrim share the same translucent black`() {
+        // The scrim dims the backdrop behind a modal overlay, not a themed
+        // surface, so both themes deliberately resolve to the same value —
+        // see the field's own KDoc for why this is a marked READ-BEFORE-BUILD
+        // placeholder rather than a value transcribed from the reference.
+        assertEquals(Color(0x8A000000), lightBiyuyoColors.scrim)
+        assertEquals(Color(0x8A000000), darkBiyuyoColors.scrim)
+    }
 }

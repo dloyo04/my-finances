@@ -1,9 +1,11 @@
 package com.myfinances.designsystem.shape
 
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
 import com.kyant.shapes.RoundedRectangle
+import com.kyant.shapes.UnevenRoundedRectangle
 import com.myfinances.designsystem.dimension.BiyuyoRadii
 import com.myfinances.designsystem.dimension.biyuyoRadii
 
@@ -45,6 +47,23 @@ data class BiyuyoShapes(
 
     /** The small leading tile behind a row or card icon. */
     val iconTile: Shape,
+
+    /**
+     * A [com.myfinances.designsystem.surface.SurfaceRole.Modal] bottom sheet:
+     * [BiyuyoRadii.card] on the top two corners only, square on the bottom —
+     * the bottom edge sits off-screen against the sheet's own dismissal
+     * gesture, so only the top corners ever touch the glass tier's `lens()`
+     * refraction band.
+     *
+     * VERIFIED, not a fallback: `com.kyant.shapes.RoundedRectangle` (used by
+     * every other member of this class) takes one radius for all four
+     * corners, but the same library also ships `UnevenRoundedRectangle`,
+     * which accepts one radius per corner and keeps the identical
+     * `RoundedCornerStyle.Continuous` curvature — so this shape never falls
+     * back to Compose's own `RoundedCornerShape` (see this class's own KDoc
+     * for why a curvature discontinuity would matter here).
+     */
+    val sheet: Shape,
 )
 
 /** Builds the [BiyuyoShapes] set from a radius token set. */
@@ -57,4 +76,11 @@ fun biyuyoShapes(radii: BiyuyoRadii = biyuyoRadii): BiyuyoShapes = BiyuyoShapes(
     button = RoundedRectangle(radii.button, RoundedCornerStyle.Continuous),
     segment = RoundedRectangle(radii.segment, RoundedCornerStyle.Continuous),
     iconTile = RoundedRectangle(radii.iconTile, RoundedCornerStyle.Continuous),
+    sheet = UnevenRoundedRectangle(
+        topStart = radii.card,
+        topEnd = radii.card,
+        bottomEnd = 0.dp,
+        bottomStart = 0.dp,
+        style = RoundedCornerStyle.Continuous,
+    ),
 )
