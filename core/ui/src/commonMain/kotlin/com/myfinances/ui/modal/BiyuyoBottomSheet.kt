@@ -39,14 +39,17 @@ const val BiyuyoBottomSheetTestTag = "biyuyo_bottom_sheet"
 
 /**
  * How far down a drag must travel before it counts as "dismiss" rather than
- * an idle touch. `[READ-BEFORE-BUILD]`: no DesignSync access to
- * `MenuMas.dc.html` this batch, so this is a conventional threshold (roughly
- * a third of a small phone's thumb-reach), not a transcribed reference value.
+ * an idle touch. A calibration, not a transcription: `MenuMas.dc.html` draws
+ * the sheet at rest and specifies no gesture, so the reference cannot settle
+ * this one. Roughly a third of a small phone's thumb-reach.
  */
 private val dragDismissThreshold: Dp = 56.dp
 
-/** The drag handle bar's own footprint, matching the design's small pill affordance. */
-private val dragHandleSize = DpSize(width = 36.dp, height = 4.dp)
+/**
+ * The drag handle bar's own footprint, transcribed from `MenuMas.dc.html`,
+ * which draws it 38 by 5 with a pill radius.
+ */
+private val dragHandleSize = DpSize(width = 38.dp, height = 5.dp)
 
 /**
  * The `core/ui` bottom sheet primitive (design decision D1 — see the design

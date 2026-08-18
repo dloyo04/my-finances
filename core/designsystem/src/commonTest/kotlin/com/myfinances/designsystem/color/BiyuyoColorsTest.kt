@@ -61,12 +61,15 @@ class BiyuyoColorsTest {
     }
 
     @Test
-    fun `light and dark scrim share the same translucent black`() {
+    fun `light and dark scrim share the reference's half-alpha near-black`() {
         // The scrim dims the backdrop behind a modal overlay, not a themed
-        // surface, so both themes deliberately resolve to the same value —
-        // see the field's own KDoc for why this is a marked READ-BEFORE-BUILD
-        // placeholder rather than a value transcribed from the reference.
-        assertEquals(Color(0x8A000000), lightBiyuyoColors.scrim)
-        assertEquals(Color(0x8A000000), darkBiyuyoColors.scrim)
+        // surface, so both themes deliberately resolve to the same value.
+        // The literal is pinned because it is transcribed: the reference menu
+        // screen tints its scrim very slightly green rather than using pure
+        // black, and a later edit that rounded it back to black would be a
+        // silent drift away from the design nobody would otherwise notice.
+        val transcribedFromTheReference = Color(0x80080A09)
+        assertEquals(transcribedFromTheReference, lightBiyuyoColors.scrim)
+        assertEquals(transcribedFromTheReference, darkBiyuyoColors.scrim)
     }
 }

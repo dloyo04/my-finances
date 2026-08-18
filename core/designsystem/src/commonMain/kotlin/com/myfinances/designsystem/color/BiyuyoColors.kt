@@ -22,13 +22,10 @@ data class BiyuyoColors(
      * The full-screen dimming layer behind a [com.myfinances.designsystem.surface.SurfaceRole.Modal]
      * overlay (a bottom sheet or a confirm dialog).
      *
-     * `[READ-BEFORE-BUILD]`: this batch had no DesignSync access to
-     * `MenuMas.dc.html`'s own scrim rule, so this value is NOT transcribed from
-     * the reference — it is a conventional translucent-black scrim, same alpha
-     * in both themes because a scrim dims the BACKDROP behind it, not a themed
-     * surface. Verify against the reference screen before this ships past this
-     * batch; replace with the transcribed value if it disagrees (PRD D6, the
-     * screen wins over the token sheet).
+     * Transcribed from `MenuMas.dc.html`, whose scrim rule is
+     * `rgba(8,10,9,.5)` — a near-black tinted very slightly green rather than
+     * pure black, at half alpha. The same value serves both themes because a
+     * scrim dims the BACKDROP behind it, not a themed surface.
      *
      * Defaulted rather than required: the dev component-catalog palette
      * options (`androidApp/.../catalog/PaletteOptions.kt`) construct many
@@ -36,7 +33,7 @@ data class BiyuyoColors(
      * their own to name — every production theme in this file passes its own
      * explicit value below.
      */
-    val scrim: Color = Color(0x8A000000),
+    val scrim: Color = Color(0x80080A09),
 )
 
 // "Bosque": pine green brand over warm-black neutrals. Chosen on device after
@@ -58,7 +55,7 @@ val lightBiyuyoColors = BiyuyoColors(
     outline = Color(0xFFE4DFE1),
     outlineSoft = Color(0xFFF0EBEE),
     primary = Color(0xFF2E4540),
-    scrim = Color(0x8A000000),
+    scrim = Color(0x80080A09),
 )
 
 val darkBiyuyoColors = BiyuyoColors(
@@ -78,7 +75,7 @@ val darkBiyuyoColors = BiyuyoColors(
     // threshold and forces a near-black label; and raising saturation instead
     // collides with `income`. Measured: shape 4.14:1, white label 4.80:1.
     primary = Color(0xFF4C7B71),
-    scrim = Color(0x8A000000),
+    scrim = Color(0x80080A09),
 )
 
 /**
