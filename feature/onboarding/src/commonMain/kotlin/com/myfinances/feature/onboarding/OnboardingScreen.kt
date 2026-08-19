@@ -271,8 +271,8 @@ object OnboardingLabels {
 
 /**
  * The three currencies the wizard offers, not [com.myfinances.money.CurrencyDefinition.all]'s
- * full catalog. A first-run screen asking a brand-new user to pick from nine is
- * the full-catalog chip row this replaced; three is what the reference design
+ * full catalog. A first-run screen asking a brand-new user to pick from every
+ * supported currency is the chip row this replaced; three is what the reference design
  * (`Onboarding.dc.html`) shows, and [OnboardingLabelsTest] pins each code against
  * the real catalog so this list cannot silently drift onto an unsupported one.
  *
@@ -286,9 +286,9 @@ internal data class OnboardingCurrencyOption(
     val code: String,
     val tileLabel: String,
     val name: String,
-    // Null for `accountCurrencyOptions`: nine rows already read as a longer list
+    // Null for `accountCurrencyOptions`: four rows already read as a longer list
     // than three, and there is no curated one-line reason to pick each of the
-    // six catalog entries the Currency step's own shortlist leaves out.
+    // catalog entries the Currency step's own shortlist leaves out.
     val sub: String? = null,
 )
 
@@ -317,7 +317,8 @@ internal val onboardingCurrencyOptions = listOf(
  * The Account step's OWN currency choice — a four-currency shortlist, not
  * [com.myfinances.money.CurrencyDefinition.all]'s full catalog. `AccountEdit.dc.html`
  * shows this field COLLAPSED with a menu behind it, not an always-open list of
- * every catalog entry — nine inline rows was the full-catalog list this replaced.
+ * every catalog entry — one inline row per supported currency was the full-catalog
+ * list this replaced.
  *
  * [OnboardingForm.baseCurrency] and this field are deliberately independent:
  * base currency is what net worth gets REPORTED in (`:shared:exchange` converts

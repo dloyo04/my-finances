@@ -38,10 +38,10 @@ class CurrencyDefinitionTest {
     }
 
     @Test
-    fun `forCode ARS returns correct definition`() {
-        val def = CurrencyDefinition.forCode("ARS")
-        assertNotNull(def)
-        assertEquals("ARS", def.code)
+    fun `forCode ARS is rejected now that the catalog no longer carries it`() {
+        assertFailsWith<IllegalArgumentException> {
+            CurrencyDefinition.forCode("ARS")
+        }
     }
 
     @Test
@@ -67,6 +67,21 @@ class CurrencyDefinitionTest {
         assertEquals("₮", def.symbol)
         assertEquals(2, def.decimalPlaces)
         assertEquals("Tether USD", def.displayName)
+    }
+
+    // --- Catalog invariants ---
+
+    @Test
+    fun `every catalog currency has a distinct display symbol`() {
+        val sharedSymbols = CurrencyDefinition.all
+            .groupBy { it.symbol }
+            .filterValues { it.size > 1 }
+            .mapValues { (_, definitions) -> definitions.map { it.code } }
+
+        assertTrue(
+            sharedSymbols.isEmpty(),
+            "Two currencies drawn with the same symbol cannot be told apart on screen: $sharedSymbols",
+        )
     }
 
     @Test

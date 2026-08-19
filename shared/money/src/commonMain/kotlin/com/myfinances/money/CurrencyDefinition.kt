@@ -18,11 +18,15 @@ data class CurrencyDefinition(
     companion object {
         // --- Hardcoded catalog (v1) ---
 
+        // Every symbol here is unique, and a test holds that line. A picker built
+        // over [all] renders the symbol, so two currencies sharing one would draw
+        // two rows the user cannot tell apart. The Argentine Peso was dropped for
+        // exactly that reason: it collided with the US Dollar on "$", and nothing
+        // in a Venezuela-first, USD-based app was reaching for it.
         private val CATALOG: Map<String, CurrencyDefinition> = buildMap {
             put("USD", CurrencyDefinition("USD", "$",  2, "US Dollar"))
             put("VES", CurrencyDefinition("VES", "Bs.", 2, "Venezuelan Bolívar Soberano"))
             put("EUR", CurrencyDefinition("EUR", "€",  2, "Euro"))
-            put("ARS", CurrencyDefinition("ARS", "$",  2, "Argentine Peso"))
             put("BRL", CurrencyDefinition("BRL", "R$", 2, "Brazilian Real"))
             put("GBP",  CurrencyDefinition("GBP",  "£",  2, "British Pound"))
             put("USDT", CurrencyDefinition("USDT", "₮",  2, "Tether USD"))
