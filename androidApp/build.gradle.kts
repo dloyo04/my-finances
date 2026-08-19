@@ -68,6 +68,19 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("Assets") }.con
     dependsOn(packageDesignSystemComposeResources)
 }
 
+// Lint reads the same asset root, and it is a SEPARATE consumer from the asset
+// merge above — wiring only the merge left `./gradlew check` failing outright
+// on "Property has implicit dependency", which meant the one command AGENTS.md
+// documents as the full test run did not run at all.
+//
+// Worth knowing how this hides: running a lint task ALONE passes, because the
+// copy never enters the task graph and Gradle has nothing to validate against.
+// It only fails when both are in the same build, which is exactly what `check`
+// does and what a spot-check of the lint task does not.
+tasks.matching { it.name.lowercase().contains("lint") }.configureEach {
+    dependsOn(packageDesignSystemComposeResources)
+}
+
 android {
     namespace = "com.myfinances.android"
     compileSdk = 37
