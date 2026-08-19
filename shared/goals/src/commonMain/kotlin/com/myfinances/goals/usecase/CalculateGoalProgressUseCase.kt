@@ -7,6 +7,7 @@ import com.myfinances.ledger.domain.BalanceService
 import com.myfinances.ledger.domain.PostingWithArchiveFlag
 import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.repository.LedgerEntryRepository
+import com.myfinances.money.CurrencyMismatchException
 import com.myfinances.money.Money
 import kotlinx.coroutines.flow.first
 
@@ -32,6 +33,14 @@ class CalculateGoalProgressUseCase(
 
         /** The goal is LINKED but its `accountId` no longer resolves to an account. */
         data object LinkedAccountNotFound : Result()
+
+        /**
+         * The goal is LINKED to an account whose currency no longer matches the goal's
+         * target currency — a pre-existing inconsistent record `CreateSavingsGoalUseCase`/
+         * `EditSavingsGoalUseCase` would now refuse to create, but this call still surfaces
+         * it as a UI error state instead of letting `GoalProgress`'s guard crash the caller.
+         */
+        data object LinkedAccountCurrencyMismatch : Result()
     }
 
     suspend operator fun invoke(goalId: String): Result {
@@ -49,6 +58,10 @@ class CalculateGoalProgressUseCase(
                 .fold(Money.zero(goal.targetAmount.currency)) { acc, contribution -> acc + contribution.delta }
         }
 
-        return Result.Calculated(GoalProgress(goal, currentAmount))
+        return try {
+            Result.Calculated(GoalProgress(goal, currentAmount))
+        } catch (e: CurrencyMismatchException) {
+            Result.LinkedAccountCurrencyMismatch
+        }
     }
 }

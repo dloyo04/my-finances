@@ -9,6 +9,7 @@ import com.myfinances.ledger.domain.BalanceService
 import com.myfinances.ledger.domain.PostingWithArchiveFlag
 import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.repository.LedgerEntryRepository
+import com.myfinances.money.CurrencyMismatchException
 import com.myfinances.money.Money
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
@@ -47,10 +48,18 @@ class GetGoalsUseCase(
                     .fold(Money.zero(goal.targetAmount.currency)) { acc, contribution -> acc + contribution.delta }
             }
 
-            val progress = GoalProgress(goal, currentAmount)
+            // A goal linked to an account whose currency was changed after the fact can no
+            // longer be measured against its target. That is one unreadable row, not a
+            // reason for every other goal to disappear, so it degrades to a null percentage
+            // instead of propagating out of the whole list read.
+            val progress = try {
+                GoalProgress(goal, currentAmount)
+            } catch (mismatch: CurrencyMismatchException) {
+                null
+            }
             val state = when {
                 goal.archivedAt != null -> GoalState.Archived
-                progress.isComplete -> GoalState.Completed
+                progress?.isComplete == true -> GoalState.Completed
                 else -> GoalState.Active
             }
             val isOverdue = goal.targetDate != null && goal.targetDate < asOf && state != GoalState.Completed
@@ -60,7 +69,7 @@ class GetGoalsUseCase(
                 name = goal.name,
                 targetAmount = goal.targetAmount,
                 currentAmount = currentAmount,
-                percentComplete = progress.percentComplete,
+                percentComplete = progress?.percentComplete,
                 state = state,
                 targetDate = goal.targetDate,
                 isOverdue = isOverdue,

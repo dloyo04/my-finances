@@ -2,9 +2,11 @@ package com.myfinances.goals.domain
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.money.CurrencyCode
+import com.myfinances.money.CurrencyMismatchException
 import com.myfinances.money.Money
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -45,5 +47,14 @@ class GoalProgressTest {
         val progress = GoalProgress(goal("1000"), Money(BigDecimal.parseString("1000"), usd))
 
         assertTrue(progress.isComplete)
+    }
+
+    @Test
+    fun `a GoalProgress built with mismatched currencies throws instead of lying`() {
+        val eur = CurrencyCode("EUR")
+
+        assertFailsWith<CurrencyMismatchException> {
+            GoalProgress(goal("1000"), Money(BigDecimal.parseString("500"), eur))
+        }
     }
 }
