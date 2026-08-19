@@ -59,4 +59,17 @@ class BiyuyoColorsTest {
     fun `backdrop blue resolves to the mesh gradient blue and is not a surface role`() {
         assertEquals(Color(0xFF2F6FB0), backdropBlue)
     }
+
+    @Test
+    fun `light and dark scrim share the reference's half-alpha near-black`() {
+        // The scrim dims the backdrop behind a modal overlay, not a themed
+        // surface, so both themes deliberately resolve to the same value.
+        // The literal is pinned because it is transcribed: the reference menu
+        // screen tints its scrim very slightly green rather than using pure
+        // black, and a later edit that rounded it back to black would be a
+        // silent drift away from the design nobody would otherwise notice.
+        val transcribedFromTheReference = Color(0x80080A09)
+        assertEquals(transcribedFromTheReference, lightBiyuyoColors.scrim)
+        assertEquals(transcribedFromTheReference, darkBiyuyoColors.scrim)
+    }
 }
