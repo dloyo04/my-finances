@@ -125,4 +125,153 @@ class EditCategoryUseCaseTest {
         assertEquals(EditCategoryUseCase.Result.Updated, result)
         assertEquals(CategoryKind.INCOME, repository.getById("cat-food")?.kind)
     }
+
+    @Test
+    fun `editing a category persists its icon and color`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(Category(id = "user-food", name = "Comida", kind = CategoryKind.EXPENSE)),
+        )
+
+        val result = useCase(
+            categoryId = "user-food",
+            name = "Comida",
+            parentId = null,
+            icon = "fork-knife",
+            color = "orange",
+        )
+
+        assertEquals(EditCategoryUseCase.Result.Updated, result)
+        val saved = repository.getById("user-food")
+        assertEquals("fork-knife", saved?.icon)
+        assertEquals("orange", saved?.color)
+    }
+
+    /**
+     * Icon and color are the ONLY fields a system category exposes, so this is
+     * the whole of what its edit screen can do. Asserted separately from the
+     * ordinary restyle above because the system path takes a different branch,
+     * and a test that only covered a user category would leave the system one
+     * free to reject everything.
+     */
+    @Test
+    fun `restyling a system category is allowed`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(
+                Category(
+                    id = "cat-food",
+                    name = "Alimentación",
+                    kind = CategoryKind.EXPENSE,
+                    isSystemDefault = true,
+                ),
+            ),
+        )
+
+        val result = useCase(
+            categoryId = "cat-food",
+            name = "Alimentación",
+            parentId = null,
+            icon = "fork-knife",
+            color = "green",
+        )
+
+        assertEquals(EditCategoryUseCase.Result.Updated, result)
+        assertEquals("fork-knife", repository.getById("cat-food")?.icon)
+    }
+
+    @Test
+    fun `renaming a system category is rejected`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(
+                Category(
+                    id = "cat-food",
+                    name = "Alimentación",
+                    kind = CategoryKind.EXPENSE,
+                    isSystemDefault = true,
+                ),
+            ),
+        )
+
+        val result = useCase(categoryId = "cat-food", name = "Comida", parentId = null)
+
+        assertEquals(EditCategoryUseCase.Result.CannotRenameSystemCategory, result)
+        assertEquals("Alimentación", repository.getById("cat-food")?.name)
+    }
+
+    @Test
+    fun `reparenting a system category is rejected`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(
+                Category(id = "user-home", name = "Casa", kind = CategoryKind.EXPENSE),
+                Category(
+                    id = "cat-food",
+                    name = "Alimentación",
+                    kind = CategoryKind.EXPENSE,
+                    isSystemDefault = true,
+                ),
+            ),
+        )
+
+        val result = useCase(categoryId = "cat-food", name = "Alimentación", parentId = "user-home")
+
+        assertEquals(EditCategoryUseCase.Result.CannotReparentSystemCategory, result)
+        assertEquals(null, repository.getById("cat-food")?.parentId)
+    }
+
+    /**
+     * The screen submits every field on save, including the ones it drew as
+     * locked, so the rule has to be "the name CHANGED", not "a name was sent".
+     * Reading it the second way would make a system category impossible to
+     * restyle at all — the exact bug this pins.
+     */
+    @Test
+    fun `resubmitting a system category unchanged name is not treated as a rename`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(
+                Category(
+                    id = "cat-food",
+                    name = "Alimentación",
+                    parentId = null,
+                    kind = CategoryKind.EXPENSE,
+                    isSystemDefault = true,
+                    icon = "bowl-food",
+                ),
+            ),
+        )
+
+        val result = useCase(
+            categoryId = "cat-food",
+            name = "Alimentación",
+            parentId = null,
+            icon = "fork-knife",
+        )
+
+        assertEquals(EditCategoryUseCase.Result.Updated, result)
+        assertEquals("fork-knife", repository.getById("cat-food")?.icon)
+    }
+
+    /**
+     * Omitting icon and color must not wipe them. Every caller that renames or
+     * reparents leaves them out, and a null-means-clear reading would silently
+     * strip a category's appearance on an unrelated edit.
+     */
+    @Test
+    fun `editing without naming an icon or color leaves the existing ones in place`() = runTest {
+        val (useCase, repository) = useCase(
+            listOf(
+                Category(
+                    id = "user-food",
+                    name = "Comida",
+                    kind = CategoryKind.EXPENSE,
+                    icon = "fork-knife",
+                    color = "orange",
+                ),
+            ),
+        )
+
+        useCase(categoryId = "user-food", name = "Comidas", parentId = null)
+
+        val saved = repository.getById("user-food")
+        assertEquals("fork-knife", saved?.icon)
+        assertEquals("orange", saved?.color)
+    }
 }

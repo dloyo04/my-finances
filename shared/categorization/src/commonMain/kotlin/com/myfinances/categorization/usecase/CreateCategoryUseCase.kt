@@ -39,11 +39,19 @@ class CreateCategoryUseCase(
         data object ReservedIdPrefix : Result()
     }
 
+    /**
+     * [icon] and [color] are opaque keys, not rendered values — the domain has no
+     * opinion about which glyphs or swatches exist, and resolving an unknown key is
+     * the drawing layer's problem. Keeping them as plain strings is what lets the
+     * palette change without a migration.
+     */
     suspend operator fun invoke(
         id: String,
         name: String,
         parentId: String?,
         kind: CategoryKind,
+        icon: String? = null,
+        color: String? = null,
     ): Result {
         if (id.startsWith("cat-")) {
             return Result.ReservedIdPrefix
@@ -52,7 +60,14 @@ class CreateCategoryUseCase(
 
         return when (categoryTreeService.validateCreate(existing, name, parentId)) {
             CategoryTreeResult.Valid -> {
-                val category = Category(id = id, name = name, parentId = parentId, kind = kind)
+                val category = Category(
+                    id = id,
+                    name = name,
+                    parentId = parentId,
+                    kind = kind,
+                    icon = icon,
+                    color = color,
+                )
                 categoryRepository.create(category)
                 Result.Created(category)
             }

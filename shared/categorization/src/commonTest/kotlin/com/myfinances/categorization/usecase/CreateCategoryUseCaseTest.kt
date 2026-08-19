@@ -96,4 +96,24 @@ class CreateCategoryUseCaseTest {
         assertEquals(CreateCategoryUseCase.Result.ReservedIdPrefix, result)
         assertTrue(repository.getAll().first().isEmpty())
     }
+
+    @Test
+    fun `creating a category persists its icon and color`() = runTest {
+        val repository = FakeCategoryRepository()
+        val useCase = CreateCategoryUseCase(repository, CategoryTreeService())
+
+        val result = useCase(
+            id = "user-pets",
+            name = "Mascotas",
+            parentId = null,
+            kind = CategoryKind.EXPENSE,
+            icon = "paw-print",
+            color = "teal",
+        )
+
+        assertTrue(result is CreateCategoryUseCase.Result.Created)
+        val saved = repository.getById("user-pets")
+        assertEquals("paw-print", saved?.icon)
+        assertEquals("teal", saved?.color)
+    }
 }

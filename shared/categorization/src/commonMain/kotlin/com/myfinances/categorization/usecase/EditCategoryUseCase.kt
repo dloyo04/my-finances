@@ -39,16 +39,40 @@ class EditCategoryUseCase(
 
         /** The proposed parent exists but is archived, so it cannot take the category. */
         data object ArchivedParent : Result()
+
+        /** The category belongs to the seeded system tree, whose names are fixed. */
+        data object CannotRenameSystemCategory : Result()
+
+        /** The category belongs to the seeded system tree, whose shape is fixed. */
+        data object CannotReparentSystemCategory : Result()
     }
 
+    /**
+     * A system category may be restyled but never renamed or reparented, so [icon] and
+     * [color] are the only fields its edit screen can actually change.
+     *
+     * Both are null-means-unchanged rather than null-means-clear. Every caller that
+     * only renames or reparents leaves them out, and the opposite reading would strip a
+     * category's appearance as a side effect of an unrelated edit.
+     */
     suspend operator fun invoke(
         categoryId: String,
         name: String,
         parentId: String?,
         kind: CategoryKind? = null,
+        icon: String? = null,
+        color: String? = null,
     ): Result {
         val existing = categoryRepository.getAll().first()
         val category = existing.find { it.id == categoryId } ?: return Result.CategoryNotFound
+
+        // Compared against the CURRENT values rather than checked for presence: the edit
+        // screen submits every field on save, including the ones it drew as locked, so a
+        // system category resubmitting its own name is a restyle, not a rename.
+        if (category.isSystemDefault) {
+            if (name != category.name) return Result.CannotRenameSystemCategory
+            if (parentId != category.parentId) return Result.CannotReparentSystemCategory
+        }
 
         val validation = if (parentId == category.parentId) {
             // renaming in place: only the unique-sibling-name rule applies, not the
@@ -76,6 +100,8 @@ class EditCategoryUseCase(
                         name = name,
                         parentId = parentId,
                         kind = kind ?: category.kind,
+                        icon = icon ?: category.icon,
+                        color = color ?: category.color,
                     )
                 )
                 Result.Updated
