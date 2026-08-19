@@ -7,6 +7,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -108,13 +111,36 @@ class BiyuyoShellBehaviorTest {
     }
 
     private fun tap(destination: ShellDestination) {
-        composeTestRule.onNodeWithText(destination.label).performClick()
+        // The LAST match, not the only one: a slot that lands on the
+        // placeholder puts its own name on screen as the title too, so the
+        // dock label is no longer unique. The dock is composed after the
+        // NavHost inside the shell's Box, so it comes later in traversal
+        // order — matching the first node would tap the screen's heading.
+        composeTestRule.onAllNodesWithText(destination.label).onLast().performClick()
         composeTestRule.waitForIdle()
     }
 
     /** Same shape as the existing "switching tabs never grows the back stack" test's own count. */
     private fun backStackDepth(): Int =
         nav!!.currentBackStack.value.mapNotNull { it.destination.route }.size
+
+    /**
+     * The dock slots that actually navigate. "Más" is a slot without a route —
+     * it opens a sheet over the current screen — so a loop that taps every
+     * destination has to skip it or it asserts against a screen that never
+     * changed.
+     */
+    private val routedDestinations get() = shellDestinations.filter { it.route != null }
+
+    /**
+     * Movimientos is no longer a dock tab; the Dashboard's "Ver todos" is its
+     * entrance. The route stays registered, so the tests that need the list
+     * itself go straight to it rather than through a tab that no longer exists.
+     */
+    private fun openMovementsTab() {
+        composeTestRule.runOnUiThread { nav!!.navigate(MovementsRoute) }
+        composeTestRule.waitForIdle()
+    }
 
     @Test
     fun `opens on the dashboard`() {
@@ -127,7 +153,7 @@ class BiyuyoShellBehaviorTest {
     fun `tapping a dock destination swaps the content`() {
         shell()
 
-        tap(shellDestinations[1])
+        openMovementsTab()
 
         composeTestRule.onNodeWithText("lista de movimientos").assertIsDisplayed()
     }
@@ -136,11 +162,14 @@ class BiyuyoShellBehaviorTest {
     fun `every destination is reachable from the dock`() {
         shell()
 
-        for (destination in shellDestinations) {
+        for (destination in routedDestinations) {
             tap(destination)
         }
 
-        composeTestRule.onNodeWithText("ajustes").assertIsDisplayed()
+        // The last routed slot is Reportes, which has no screen yet and so
+        // lands on the placeholder — naming itself, which is the whole point
+        // of the placeholder carrying a key rather than being generic.
+        composeTestRule.onNodeWithText(ShellLabels.REPORTS).assertIsDisplayed()
     }
 
     @Test
@@ -150,9 +179,9 @@ class BiyuyoShellBehaviorTest {
         // lies about where you are.
         shell()
 
-        tap(shellDestinations[2])
+        tap(routedDestinations[2])
 
-        assertEquals(shellDestinations[2], nav!!.currentShellDestination())
+        assertEquals(routedDestinations[2], nav!!.currentShellDestination())
     }
 
     @Test
@@ -167,9 +196,9 @@ class BiyuyoShellBehaviorTest {
         // individually falsifiable. Stack depth is.
         shell()
 
-        repeat(3) { tap(shellDestinations[0]) }
-        repeat(3) { tap(shellDestinations[1]) }
-        repeat(3) { tap(shellDestinations[2]) }
+        repeat(3) { tap(routedDestinations[0]) }
+        repeat(3) { tap(routedDestinations[1]) }
+        repeat(3) { tap(routedDestinations[2]) }
 
         val destinations = nav!!.currentBackStack.value
             .mapNotNull { it.destination.route }
@@ -180,17 +209,17 @@ class BiyuyoShellBehaviorTest {
     fun `returning to a visited destination restores it rather than rebuilding the stack`() {
         shell()
 
-        tap(shellDestinations[1])
-        tap(shellDestinations[0])
+        tap(routedDestinations[1])
+        tap(routedDestinations[0])
 
-        assertEquals(shellDestinations[0], nav!!.currentShellDestination())
+        assertEquals(routedDestinations[0], nav!!.currentShellDestination())
         composeTestRule.onNodeWithText("panel de inicio").assertIsDisplayed()
     }
 
     @Test
     fun `tapping an entry from movements reaches the transaction detail route`() {
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
 
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
         composeTestRule.waitForIdle()
@@ -214,7 +243,7 @@ class BiyuyoShellBehaviorTest {
         // unconditionally on every pushed screen in this app's reference set,
         // unlike the AddEntry modal flow that hides it.
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
 
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
         composeTestRule.waitForIdle()
@@ -227,7 +256,7 @@ class BiyuyoShellBehaviorTest {
     @Test
     fun `tapping an entry pushes the detail route onto the back stack`() {
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         val depthBeforeDetail = backStackDepth()
 
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
@@ -245,7 +274,7 @@ class BiyuyoShellBehaviorTest {
         // second tap on it proves nothing — this still exercises the real
         // navigate wiring, only the gesture is skipped.
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         val depthBeforeDetail = backStackDepth()
         val onEntryClick = capturedMovementsOnEntryClick!!
 
@@ -263,7 +292,7 @@ class BiyuyoShellBehaviorTest {
     @Test
     fun `tapping edit from the detail screen reaches the edit form`() {
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
         composeTestRule.waitForIdle()
 
@@ -276,7 +305,7 @@ class BiyuyoShellBehaviorTest {
     @Test
     fun `the edit form is pushed on top of the detail screen`() {
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
         composeTestRule.waitForIdle()
         val depthAtDetail = backStackDepth()
@@ -293,7 +322,7 @@ class BiyuyoShellBehaviorTest {
         // `popBackStack` having been named somewhere — the same reasoning
         // `switching tabs never grows the back stack` already documents for this file.
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
         composeTestRule.waitForIdle()
         val depthAtDetail = backStackDepth()
@@ -312,7 +341,7 @@ class BiyuyoShellBehaviorTest {
         // D8: reversed from D7 for this ONE destination — the edit form is a
         // dirty-form flow like AddEntry, not a read-only screen like detail.
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
         composeTestRule.waitForIdle()
 
@@ -329,7 +358,7 @@ class BiyuyoShellBehaviorTest {
         // Regression guard for D7: D8 only reverses the dock's visibility on
         // EditTransactionRoute — the detail screen underneath must keep showing it.
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         composeTestRule.onNodeWithText("lista de movimientos").performClick()
         composeTestRule.waitForIdle()
 
@@ -385,15 +414,98 @@ class BiyuyoShellBehaviorTest {
         // The bug this guards: reusing the same route object for both would make the tab and the
         // pushed screen collapse into one back-stack entry instead of two.
         shell()
-        tap(shellDestinations[1])
+        openMovementsTab()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("lista de movimientos").assertIsDisplayed()
 
-        tap(shellDestinations[0])
+        // Back to the dashboard by popping rather than by tapping a tab:
+        // Movimientos is no longer a dock slot, so this test is about the two
+        // ROUTES being distinct, not about how the dock switches between them.
+        composeTestRule.runOnUiThread { nav!!.popBackStack() }
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("ver todos").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("todos los movimientos").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping Mas opens the menu over the current screen`() {
+        shell()
+
+        tap(shellDestinations.last())
+
+        composeTestRule.onNodeWithText(MoreMenuLabels.BUDGETS).assertIsDisplayed()
+        // The screen underneath is still there — a sheet, not a destination.
+        composeTestRule.onNodeWithText("panel de inicio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping a menu tile closes the menu before it navigates`() {
+        shell()
+        tap(shellDestinations.last())
+
+        composeTestRule.onNodeWithText(MoreMenuLabels.GOALS).performClick()
+        composeTestRule.waitForIdle()
+
+        // The tile's own destination is on screen, and the menu is gone rather
+        // than left hanging over it: Presupuestos is a sibling tile, so its
+        // absence proves the grid itself is no longer composed.
+        composeTestRule.onNodeWithText(MoreMenuLabels.BUDGETS, useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(
+            nav!!.currentBackStackEntry?.destination?.hasRoute(ComingSoonRoute::class) == true,
+            "a menu tile did not reach the placeholder",
+        )
+    }
+
+    @Test
+    fun `the menu's Configuracion header link reaches the real settings destination`() {
+        // Configuración is the one destination of the nine that has a screen
+        // today, so it must NOT land on the placeholder with the other eight.
+        // It appears TWICE on purpose — as this header link and as the ninth
+        // tile — so both are addressed by position and both are covered.
+        shell()
+        tap(shellDestinations.last())
+
+        composeTestRule.onAllNodesWithText(MoreMenuLabels.SETTINGS).onFirst().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("ajustes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the menu's Configuracion tile reaches the real settings destination too`() {
+        shell()
+        tap(shellDestinations.last())
+
+        composeTestRule.onAllNodesWithText(MoreMenuLabels.SETTINGS).onLast().performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("ajustes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Cuentas and Reportes are told apart even though they share a route class`() {
+        // The bug this guards: both are a ComingSoonRoute, so matching the back
+        // stack on the route's CLASS reports whichever comes first in the list
+        // for both — the dock then highlights Cuentas while Reportes is shown.
+        shell()
+
+        tap(routedDestinations[2])
+
+        assertEquals(ShellLabels.REPORTS, nav!!.currentShellDestination()?.label)
+    }
+
+    @Test
+    fun `Movimientos is no longer a dock slot`() {
+        // Its route stays registered — "Ver todos" is its entrance — but the
+        // dock has five slots and Cuentas and Reportes took two of them.
+        shell()
+
+        assertTrue(
+            shellDestinations.none { it.route == MovementsRoute },
+            "Movimientos is still a dock destination",
+        )
     }
 }
