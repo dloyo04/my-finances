@@ -119,6 +119,12 @@ android {
 
     buildFeatures {
         compose = true
+
+        // Turned on so the settings screen can show the installed version
+        // WITHOUT a second copy of the number. `:feature:settings` builds for
+        // iOS too, where BuildConfig does not exist, so the composition root
+        // reads it here and passes it in.
+        buildConfig = true
     }
 
     sourceSets.getByName("main").assets.directories.add(
@@ -136,6 +142,7 @@ dependencies {
     // is what a composition root IS. Features never see each other.
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:ledger"))
+    implementation(project(":feature:settings"))
 
     implementation(compose.runtime)
     implementation(compose.foundation)

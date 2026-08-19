@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,22 +15,14 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.myfinances.android.catalog.ComponentCatalog
 import com.myfinances.android.shell.BiyuyoShell
-import com.myfinances.android.catalog.BackgroundStyle
-import com.myfinances.android.catalog.catalogPalettes
 import com.myfinances.android.startup.StartupState
 import com.myfinances.android.startup.StartupViewModel
 import com.myfinances.designsystem.BiyuyoTheme
-import com.myfinances.designsystem.LocalBiyuyoColors
-import com.myfinances.designsystem.LocalBiyuyoSemanticColors
+import com.myfinances.designsystem.color.darkBiyuyoColors
+import com.myfinances.designsystem.color.lightBiyuyoColors
 import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.feature.ledger.DashboardRoute
@@ -37,6 +30,7 @@ import com.myfinances.feature.ledger.EditTransactionRoute
 import com.myfinances.feature.ledger.TransactionDetailRoute
 import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
+import com.myfinances.feature.settings.SettingsRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.ui.button.FilledButton
 import com.myfinances.uiglass.biyuyoGlassSource
@@ -52,24 +46,29 @@ import org.koin.compose.viewmodel.koinViewModel
  * gate — onboarding sits BEFORE the shell rather than inside it, because a user
  * with no account has nothing for the dock's destinations to show.
  *
- * The dev component catalog ([ComponentCatalog]) still lives under the last tab
- * as the palette and tier workbench; it leaves once the real settings screen
- * arrives.
+ * The dev component catalog is no longer routed: the real settings screen took
+ * its place under the last destination, which is what it was always waiting
+ * for. Its files stay in the tree for now rather than being deleted in the
+ * same change that adds a screen — removing a workbench is the repo owner's
+ * call, not a side effect of building something else.
  */
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var glassOn by remember { mutableStateOf(true) }
-            // Light first, matching the theme default — the catalog switch is
-            // what exercises dark, not the device setting.
-            var darkTheme by remember { mutableStateOf(false) }
-            var paletteIndex by remember { mutableIntStateOf(0) }
-            var backgroundStyle by remember { mutableStateOf(BackgroundStyle.Mesh) }
+            // The device decides, now that the dev catalog's toggle is gone.
+            // It used to default to light because the catalog switch was what
+            // exercised dark; with the real settings screen in its place there
+            // is nothing to flip, so following the system is the only sensible
+            // source — and it is what a shipped app should have done anyway.
+            val darkTheme = isSystemInDarkTheme()
 
-            val palette = catalogPalettes[paletteIndex]
-            val paletteColors = palette.colors(darkTheme)
+            // Glass stays ON. It was a dev toggle, not a user setting: the
+            // style already degrades to solid on its own when the device
+            // cannot render it, which is the real fallback.
+            val glassOn = true
+            val paletteColors = if (darkTheme) darkBiyuyoColors else lightBiyuyoColors
 
             // One backdrop shared by every glass surface on screen; the glass
             // style resolves its tier from device GPU capabilities, degrading
@@ -81,13 +80,7 @@ class MainActivity : ComponentActivity() {
             val surfaceStyle = if (glassOn) glassStyle else SolidSurfaceStyle
 
             BiyuyoTheme(darkTheme = darkTheme, surfaceStyle = surfaceStyle) {
-                // The candidate palette overrides the theme's own color locals.
-                // Exploration wiring only — the chosen palette gets written
-                // into `:core:designsystem` instead of injected here.
-                CompositionLocalProvider(
-                    LocalBiyuyoColors provides paletteColors,
-                    LocalBiyuyoSemanticColors provides palette.semantic(darkTheme),
-                ) {
+                run {
                     val startupViewModel: StartupViewModel = koinViewModel()
                     val startup by startupViewModel.state.collectAsStateWithLifecycle()
 
@@ -166,25 +159,7 @@ class MainActivity : ComponentActivity() {
                                 movements = { onEntryClick, onBack ->
                                     TransactionsListRoute(onEntryClick = onEntryClick, onBack = onBack)
                                 },
-                                // The component catalog keeps its home under the last
-                                // tab: it is the palette/tier workbench, and it stays
-                                // reachable until the shell has real screens to compare
-                                // against.
-                                settings = {
-                                    ComponentCatalog(
-                                        backdrop = backdrop,
-                                        glassOn = glassOn,
-                                        onToggleGlass = { glassOn = it },
-                                        darkTheme = darkTheme,
-                                        onToggleTheme = { darkTheme = it },
-                                        meshColors = palette.meshFor(darkTheme),
-                                        accent = palette.accent(darkTheme),
-                                        paletteIndex = paletteIndex,
-                                        onSelectPalette = { paletteIndex = it },
-                                        backgroundStyle = backgroundStyle,
-                                        onSelectBackground = { backgroundStyle = it },
-                                    )
-                                },
+                                settings = { SettingsRoute() },
                                 transactionDetail = { entryId, onBack, onEdit ->
                                     TransactionDetailRoute(entryId = entryId, onBack = onBack, onEdit = onEdit)
                                 },
