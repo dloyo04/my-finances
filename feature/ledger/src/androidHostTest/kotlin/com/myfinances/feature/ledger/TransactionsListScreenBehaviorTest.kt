@@ -67,6 +67,7 @@ class TransactionsListScreenBehaviorTest {
         onRetry: () -> Unit = {},
         onAddEntry: () -> Unit = {},
         onEntryClick: (String) -> Unit = {},
+        onBack: (() -> Unit)? = null,
     ) {
         composeTestRule.setContent {
             BiyuyoTheme {
@@ -76,6 +77,7 @@ class TransactionsListScreenBehaviorTest {
                     onRetry = onRetry,
                     onAddEntry = onAddEntry,
                     onEntryClick = onEntryClick,
+                    onBack = onBack,
                 )
             }
         }
@@ -226,5 +228,31 @@ class TransactionsListScreenBehaviorTest {
             .performTextInput("café")
 
         kotlin.test.assertEquals("café", lastQuery)
+    }
+
+    @Test
+    fun `a null onBack renders no top bar`() {
+        setContent(TransactionsListUiState.EmptyNoData, onBack = null)
+
+        composeTestRule.onNodeWithText(TransactionsListLabels.TITLE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a non-null onBack renders the top bar with its title`() {
+        setContent(TransactionsListUiState.EmptyNoData, onBack = {})
+
+        composeTestRule.onNodeWithText(TransactionsListLabels.TITLE).assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping the back affordance invokes onBack`() {
+        var backCalled = false
+        setContent(TransactionsListUiState.EmptyNoData, onBack = { backCalled = true })
+
+        composeTestRule
+            .onNodeWithContentDescription(TransactionsListLabels.BACK_CONTENT_DESCRIPTION)
+            .performClick()
+
+        kotlin.test.assertTrue(backCalled, "onBack was not invoked")
     }
 }

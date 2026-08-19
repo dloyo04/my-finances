@@ -84,10 +84,20 @@ class DashboardScreenBehaviorTest {
         hasNoEntries = false,
     )
 
-    private fun setContent(state: DashboardUiState, onEntryClick: (String) -> Unit = {}) {
+    private fun setContent(
+        state: DashboardUiState,
+        onEntryClick: (String) -> Unit = {},
+        onSeeAllTransactions: () -> Unit = {},
+    ) {
         composeTestRule.setContent {
             BiyuyoTheme {
-                DashboardScreen(state = state, onRetry = {}, onAddEntry = {}, onEntryClick = onEntryClick)
+                DashboardScreen(
+                    state = state,
+                    onRetry = {},
+                    onAddEntry = {},
+                    onEntryClick = onEntryClick,
+                    onSeeAllTransactions = onSeeAllTransactions,
+                )
             }
         }
     }
@@ -148,5 +158,25 @@ class DashboardScreenBehaviorTest {
         composeTestRule.onAllNodesWithTag(dashboardEntryRowTestTag)[2].performScrollTo().performClick()
 
         kotlin.test.assertEquals("e3", lastClickedId)
+    }
+
+    @Test
+    fun `the populated state shows a see-all affordance beside the recent movements`() {
+        setContent(DashboardUiState.Populated(populatedHome()))
+
+        composeTestRule.onNodeWithText(DashboardLabels.SEE_ALL).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping see-all reports the tap rather than an entry id`() {
+        var seeAllTapped = false
+        setContent(
+            state = DashboardUiState.Populated(populatedHome()),
+            onSeeAllTransactions = { seeAllTapped = true },
+        )
+
+        composeTestRule.onNodeWithText(DashboardLabels.SEE_ALL).performScrollTo().performClick()
+
+        kotlin.test.assertTrue(seeAllTapped, "see-all was not reported")
     }
 }
