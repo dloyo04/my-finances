@@ -16,7 +16,38 @@ data class BiyuyoColors(
     val onSurface3: Color,
     val outline: Color,
     val outlineSoft: Color,
+
+    /**
+     * A HEAVIER outline than [outline], for the one shape that has to read as
+     * an outline and nothing else: a dashed affordance on a filled surface —
+     * the "+ Etiqueta" chip on the entry form, the "Limpiar filtros" chip on
+     * the transactions list, the file-picker target on the backup screen.
+     * [outline] disappears against those fills; this is the step up that does
+     * not become a border.
+     *
+     * Defaults to [outline] rather than to a literal, for the same reason
+     * [scrim] carries a default: the dev catalog's palette options construct
+     * many [BiyuyoColors] that predate this field. Degrading to a NEIGHBOURING
+     * ROLE keeps that default theme-correct in both modes, which a fixed hex
+     * could only be in one.
+     */
+    val outlineStrong: Color = outline,
+
     val primary: Color,
+
+    /**
+     * A wash of [primary] to sit UNDER content, never to draw content with.
+     * The reassurance panels on the backup screen and the in-range days of the
+     * report date picker both need "primary, but as a ground" — and tinting
+     * [primary] at the call site is exactly the theme-incorrect shortcut the
+     * design rules forbid, because the right value differs per theme rather
+     * than being one alpha.
+     *
+     * Defaults to [surfaceVariant] on the same reasoning as [outlineStrong]:
+     * the nearest existing ground, so an un-updated palette renders a duller
+     * version of the right thing rather than a wrong-theme one.
+     */
+    val primarySoft: Color = surfaceVariant,
 
     /**
      * The full-screen dimming layer behind a [com.myfinances.designsystem.surface.SurfaceRole.Modal]
@@ -54,7 +85,9 @@ val lightBiyuyoColors = BiyuyoColors(
     onSurface3 = Color(0xFF837D80),
     outline = Color(0xFFE4DFE1),
     outlineSoft = Color(0xFFF0EBEE),
+    outlineStrong = Color(0xFFC3D2C5),
     primary = Color(0xFF2E4540),
+    primarySoft = Color(0xFFDCEEE4),
     scrim = Color(0x80080A09),
 )
 
@@ -68,6 +101,7 @@ val darkBiyuyoColors = BiyuyoColors(
     onSurface3 = Color(0xFF908A8C),
     outline = Color(0xFF302A2E),
     outlineSoft = Color(0xFF1E1A1C),
+    outlineStrong = Color(0xFF3A3450),
     // The light pine at H167 S24, lightness doubled (L18 -> L39). Three
     // constraints meet here and only this point satisfies all of them: the
     // reference #223834 scores 1.57:1 against this background so the button's
@@ -75,6 +109,7 @@ val darkBiyuyoColors = BiyuyoColors(
     // threshold and forces a near-black label; and raising saturation instead
     // collides with `income`. Measured: shape 4.14:1, white label 4.80:1.
     primary = Color(0xFF4C7B71),
+    primarySoft = Color(0xFF173A2D),
     scrim = Color(0x80080A09),
 )
 

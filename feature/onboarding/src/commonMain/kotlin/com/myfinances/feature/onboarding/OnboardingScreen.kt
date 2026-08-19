@@ -102,8 +102,8 @@ import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.background.biyuyoMeshBackground
-import com.myfinances.designsystem.color.IncomeSourceColorOption
-import com.myfinances.designsystem.color.incomeSourceColorOptions
+import com.myfinances.designsystem.color.EntitySwatch
+import com.myfinances.designsystem.color.entitySwatches
 import com.myfinances.designsystem.dimension.compactGlyphIconSize
 import com.myfinances.designsystem.dimension.infoRowIconSize
 import com.myfinances.designsystem.dimension.infoRowIconTileSize
@@ -1027,7 +1027,7 @@ private val incomeColorSwatchSize = 36.dp
 /** The live preview's own glyph, sized up from [selectionGridIconSize] to read as the "real" row it previews. */
 private val incomePreviewGlyphSize = 23.dp
 
-/** An active icon-grid cell's fill — a soft wash of the swatch color, not the full-strength [IncomeSourceColorOption.swatch] the border already carries. */
+/** An active icon-grid cell's fill — a soft wash of the swatch color, not the full-strength [EntitySwatch.swatch] the border already carries. */
 private val incomeIconActiveFillAlpha = 0.16f
 
 /** An active icon-grid cell's border — thinner than [selectionBorderWidth]'s 2dp: this ring frames a small icon tile, not a full-width row. */
@@ -1035,7 +1035,7 @@ private val incomeIconActiveBorder = 1.5.dp
 
 /** How the just-picked icon/color would render as a real income source row, above the fields that choose them. */
 @Composable
-private fun IncomeLivePreview(icon: ImageVector, colorOption: IncomeSourceColorOption, name: String, darkTheme: Boolean, modifier: Modifier = Modifier) {
+private fun IncomeLivePreview(icon: ImageVector, colorOption: EntitySwatch, name: String, darkTheme: Boolean, modifier: Modifier = Modifier) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
@@ -1121,7 +1121,7 @@ private fun IncomeColorRow(selected: String, onSelect: (String) -> Unit, modifie
         modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        incomeSourceColorOptions.forEach { option ->
+        entitySwatches.forEach { option ->
             val active = option.key == selected
             // Constant-width border, animated color: the swap this replaces
             // added/removed the whole `.border()` modifier on a tap, which
@@ -1597,7 +1597,7 @@ private fun SourceStepBody(
     val typography = BiyuyoTheme.typography
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
-    val selectedColorOption = incomeSourceColorOptions.first { it.key == form.incomeSourceColor }
+    val selectedColorOption = entitySwatches.first { it.key == form.incomeSourceColor }
     val selectedIcon = onboardingIncomeIconOptions.first { it.key == form.incomeSourceIcon }.icon
 
     StepScaffold(
