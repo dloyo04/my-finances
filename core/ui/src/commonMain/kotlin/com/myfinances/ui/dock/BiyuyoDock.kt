@@ -62,6 +62,15 @@ data class DockItem(val label: String, val icon: ImageVector)
  * shadow. Note the glass guide's "one primary glass sheet per view" rule: on a
  * screen that already floats a modal or a stack of glass cards, this sheet is
  * usually the one to keep, and the others should step down.
+ *
+ * [center] is an optional slot for a hero action (the shell's FAB) rendered
+ * at `items.size / 2`, between the destinations that land on either side of
+ * it. It is deliberately NOT a [DockItem]: it never enters [items], never
+ * consumes an index, and never participates in [selectedIndex] — every
+ * existing destination keeps the exact index it always reported, by
+ * construction. The dock does not tint, size, or wrap it in a click target
+ * either — same "caller paints, dock lays out" split [DockItem.icon]
+ * documents; the shell owns the FAB's own tap handling and press motion.
  */
 @Composable
 fun BiyuyoDock(
@@ -70,20 +79,26 @@ fun BiyuyoDock(
     onSelect: (Int) -> Unit,
     style: SurfaceStyle = LocalSurfaceStyle.current,
     modifier: Modifier = Modifier,
+    center: (@Composable () -> Unit)? = null,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
+    val centerAt = items.size / 2
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(style.surfaceModifier(BiyuyoTheme.shapes.dock, SurfaceRole.Dock))
             .padding(vertical = spacing.sm),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.SpaceAround,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, item ->
+            if (center != null && index == centerAt) {
+                center()
+            }
+
             val selected = index == selectedIndex
             // The brand hue marks the selected destination; the rest stay
             // neutral. Same 60-30-10 reasoning as the button variants: if every

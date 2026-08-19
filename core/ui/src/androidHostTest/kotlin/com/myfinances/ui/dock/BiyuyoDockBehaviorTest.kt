@@ -1,5 +1,6 @@
 package com.myfinances.ui.dock
 
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -104,5 +105,70 @@ class BiyuyoDockBehaviorTest {
         }
 
         composeTestRule.onNodeWithText("Inicio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `renders a provided center slot's content`() {
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                BiyuyoDock(
+                    items = items,
+                    selectedIndex = 0,
+                    onSelect = {},
+                    center = { BasicText(text = "FAB") },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("FAB").assertIsDisplayed()
+    }
+
+    @Test
+    fun `renders no center slot when none is provided`() {
+        composeTestRule.setContent {
+            BiyuyoTheme { BiyuyoDock(items = items, selectedIndex = 0, onSelect = {}) }
+        }
+
+        composeTestRule.onNodeWithText("FAB", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a center slot does not shift destination indices`() {
+        // The slot is not a DockItem, so it must never consume an index —
+        // the destination after it still reports its own original position.
+        var selected: Int? = null
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                BiyuyoDock(
+                    items = items,
+                    selectedIndex = 0,
+                    onSelect = { selected = it },
+                    center = { BasicText(text = "FAB") },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Ajustes").performClick()
+
+        assertEquals(2, selected)
+    }
+
+    @Test
+    fun `tapping the center slot's own content never reports a destination index`() {
+        var selected: Int? = null
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                BiyuyoDock(
+                    items = items,
+                    selectedIndex = 0,
+                    onSelect = { selected = it },
+                    center = { BasicText(text = "FAB") },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("FAB").performClick()
+
+        assertNull(selected)
     }
 }
