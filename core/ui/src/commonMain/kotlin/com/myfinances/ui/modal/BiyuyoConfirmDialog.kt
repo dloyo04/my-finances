@@ -28,13 +28,6 @@ import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.icon.BiyuyoIcon
 
 /**
- * How much the dialog scales in from, matching the sheet's own "arrive fast
- * then settle" motion without a full slide (a centered dialog has no travel
- * axis to slide along).
- */
-private const val dialogEnterScale = 0.92f
-
-/**
  * The `core/ui` confirm dialog primitive (design decision D1 — see the design
  * doc for the full mechanism note). Same in-composition overlay contract as
  * [BiyuyoBottomSheet]: no platform [androidx.compose.ui.window.Dialog]
@@ -70,9 +63,9 @@ fun BiyuyoConfirmDialog(
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(tween(motion.quick, easing = motion.enter)) +
-                scaleIn(tween(motion.quick, easing = motion.enter), initialScale = dialogEnterScale),
+                scaleIn(tween(motion.quick, easing = motion.enter), initialScale = motion.modalEnterScale),
             exit = fadeOut(tween(motion.quick, easing = motion.exit)) +
-                scaleOut(tween(motion.quick, easing = motion.exit), targetScale = dialogEnterScale),
+                scaleOut(tween(motion.quick, easing = motion.exit), targetScale = motion.modalEnterScale),
         ) {
             Column(
                 modifier = Modifier

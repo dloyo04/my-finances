@@ -24,6 +24,21 @@ data class BiyuyoMotion(
     val enter: Easing = LinearOutSlowInEasing,
     val exit: Easing = FastOutLinearInEasing,
     val press: AnimationSpec<Float> = spring(dampingRatio = 0.5f, stiffness = 300f),
+
+    /**
+     * How small a modal starts before it scales into place.
+     *
+     * A modal has no travel axis to slide along — it is already where it is
+     * going — so the scale IS its entrance. 0.92 rather than something smaller
+     * because a dialog that grows visibly reads as a popup toy; this is just
+     * enough to register as arriving.
+     *
+     * A token because two modals now share it. It was a private constant in
+     * each of them, which is the "two copies of one number" the design rules
+     * name, and it matters that they stay equal: two overlays arriving at
+     * different scales on the same screen read as a bug rather than a style.
+     */
+    val modalEnterScale: Float = 0.92f,
 )
 
 val biyuyoMotion = BiyuyoMotion()

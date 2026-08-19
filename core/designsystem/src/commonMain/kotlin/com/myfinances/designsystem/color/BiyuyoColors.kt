@@ -50,6 +50,19 @@ data class BiyuyoColors(
     val primarySoft: Color = surfaceVariant,
 
     /**
+     * The movable part of a switch — the knob that travels between the ends.
+     *
+     * The SAME value in both themes, which is why it needs a name of its own
+     * rather than borrowing a surface role. It has to read against two very
+     * different grounds at once: the primary fill when the switch is on, and
+     * the muted [surface3] track when it is off. A knob that inverted with the
+     * theme would disappear into the off-state track in dark, and every
+     * existing role either follows the theme or is content-on-a-fill, which
+     * this is not.
+     */
+    val switchKnob: Color = Color(0xFFFFFFFF),
+
+    /**
      * The full-screen dimming layer behind a [com.myfinances.designsystem.surface.SurfaceRole.Modal]
      * overlay (a bottom sheet or a confirm dialog).
      *
