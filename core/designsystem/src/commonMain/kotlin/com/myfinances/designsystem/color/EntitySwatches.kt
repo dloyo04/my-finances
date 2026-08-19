@@ -1,6 +1,9 @@
 package com.myfinances.designsystem.color
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import com.myfinances.designsystem.BiyuyoTheme
 
 /**
  * One of the 8 colors a user-tagged entity can be given — a decorative,
@@ -50,3 +53,14 @@ val goalSwatchKeys: List<String> = listOf("green", "blue", "purple", "pink", "am
 
 /** Looks a swatch up by the key the domain persisted, or `null` if it is unknown. */
 fun entitySwatchFor(key: String): EntitySwatch? = entitySwatches.firstOrNull { it.key == key }
+
+/**
+ * The tint this swatch sits on in the theme currently in force.
+ *
+ * The branch belongs here rather than at each call site: a picker, a preview
+ * row, a list row and a menu tile all need it, and four copies of
+ * `if (dark) bgDark else bgLight` is four chances to get it backwards.
+ */
+@Composable
+@ReadOnlyComposable
+fun EntitySwatch.tint(): Color = if (BiyuyoTheme.isDark) bgDark else bgLight
