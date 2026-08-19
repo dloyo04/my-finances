@@ -65,4 +65,39 @@ class ArchiveCategoryUseCaseTest {
 
         assertEquals(ArchiveCategoryUseCase.Result.CannotArchiveLastActiveCategoryOfKind, result)
     }
+
+    @Test
+    fun `archiving a system category is rejected`() = runTest {
+        val repository = FakeCategoryRepository(
+            listOf(
+                Category(id = "cat-food", name = "Alimentación", kind = CategoryKind.EXPENSE, isSystemDefault = true),
+                Category(id = "user-snacks", name = "Meriendas", kind = CategoryKind.EXPENSE),
+            ),
+        )
+        val useCase = ArchiveCategoryUseCase(repository)
+
+        val result = useCase("cat-food")
+
+        assertEquals(ArchiveCategoryUseCase.Result.CannotArchiveSystemCategory, result)
+        assertNull(repository.getById("cat-food")?.archivedAt)
+    }
+
+    /**
+     * The system rule outranks the last-active rule. Both would reject this
+     * archive, so a test that only asserted "rejected" would pass either way —
+     * what is being pinned is WHICH refusal the user is shown, because the two
+     * open different dialogs: one explains a permanent restriction, the other a
+     * situation that resolves as soon as a second category exists.
+     */
+    @Test
+    fun `a lone system category reports the system rule and not the last-active one`() = runTest {
+        val repository = FakeCategoryRepository(
+            listOf(
+                Category(id = "cat-food", name = "Alimentación", kind = CategoryKind.EXPENSE, isSystemDefault = true),
+            ),
+        )
+        val useCase = ArchiveCategoryUseCase(repository)
+
+        assertEquals(ArchiveCategoryUseCase.Result.CannotArchiveSystemCategory, useCase("cat-food"))
+    }
 }

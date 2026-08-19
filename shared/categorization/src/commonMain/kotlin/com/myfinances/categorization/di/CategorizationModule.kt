@@ -10,6 +10,7 @@ import com.myfinances.categorization.repository.CategoryRepository
 import com.myfinances.categorization.usecase.ArchiveCategoryUseCase
 import com.myfinances.categorization.usecase.CreateCategoryUseCase
 import com.myfinances.categorization.usecase.EditCategoryUseCase
+import com.myfinances.categorization.usecase.UnarchiveCategoryUseCase
 import org.koin.dsl.module
 
 /**
@@ -31,4 +32,5 @@ val categorizationModule = module {
     factory { CreateCategoryUseCase(get(), get()) }
     factory { EditCategoryUseCase(get(), get()) }
     factory { ArchiveCategoryUseCase(get()) }
+    factory { UnarchiveCategoryUseCase(get()) }
 }
