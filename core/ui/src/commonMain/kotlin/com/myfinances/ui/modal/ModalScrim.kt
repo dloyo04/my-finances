@@ -16,9 +16,10 @@ import androidx.compose.ui.platform.testTag
 import com.myfinances.designsystem.BiyuyoTheme
 
 /**
- * The test tag [BiyuyoBottomSheet] and [BiyuyoConfirmDialog] tag their scrim
- * with, so a behavior test can find and tap it without depending on a
- * content description string that a future locale change would break.
+ * The test tag every overlay in this package tags its scrim with —
+ * [BiyuyoBottomSheet], [BiyuyoConfirmDialog] and [BiyuyoAlertDialog] — so a
+ * behavior test can find and tap it without depending on a content
+ * description string that a future locale change would break.
  */
 const val ModalScrimTestTag = "biyuyo_modal_scrim"
 

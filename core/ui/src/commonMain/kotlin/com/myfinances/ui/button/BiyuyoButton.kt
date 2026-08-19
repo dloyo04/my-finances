@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -23,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.color.BiyuyoColors
+import com.myfinances.designsystem.dimension.BiyuyoOpacity
+import com.myfinances.designsystem.color.BiyuyoSemanticColors
 import com.myfinances.designsystem.dimension.minimumTouchTargetSize
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
@@ -47,7 +50,7 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * never this enum directly. [FilledButton] and [PrimaryCtaButton] intentionally
  * share [ButtonVariant.Filled] while selecting different surface roles.
  */
-internal enum class ButtonVariant { Filled, Tonal, Outlined, Text }
+internal enum class ButtonVariant { Filled, Tonal, Destructive, Outlined, Text }
 
 /**
  * One variant's border and label colors. The fill itself is resolved
@@ -71,10 +74,19 @@ internal fun buttonPaint(
     variant: ButtonVariant,
     role: SurfaceRole,
     colors: BiyuyoColors,
+    semanticColors: BiyuyoSemanticColors,
     onGlass: Boolean,
 ): ButtonPaint =
     when (variant) {
         ButtonVariant.Filled -> ButtonPaint(border = null, content = onColorFor(colors.primary))
+
+        // The one variant that DOES spend a color on its label, because the
+        // fill it sits on is not a surface role and `onSurface` would fail
+        // against it. Resolved through `onColorFor` for the same reason Filled
+        // is: the destructive red is dark in light theme and light in dark, so
+        // a fixed white would be unreadable in one of them.
+        ButtonVariant.Destructive ->
+            ButtonPaint(border = null, content = onColorFor(semanticColors.destructive.fg))
 
         // Labels stay neutral across the secondary variants: with Filled
         // already spending the brand hue, tinting every secondary label too
@@ -101,20 +113,17 @@ private fun fillTint(variant: ButtonVariant): Color? {
     return when (variant) {
         ButtonVariant.Filled -> colors.primary
         ButtonVariant.Tonal -> colors.surfaceVariant
+        ButtonVariant.Destructive -> BiyuyoTheme.semanticColors.destructive.fg
         ButtonVariant.Outlined, ButtonVariant.Text -> null
     }
 }
 
-/** Filled and Tonal draw a surface fill; Outlined and Text never do. */
+/** Filled, Tonal and Destructive draw a surface fill; Outlined and Text never do. */
 private fun ButtonVariant.hasSurface(): Boolean =
-    this == ButtonVariant.Filled || this == ButtonVariant.Tonal
+    this == ButtonVariant.Filled || this == ButtonVariant.Tonal || this == ButtonVariant.Destructive
 
-/**
- * The disabled-state fade applied uniformly to fill, border, and label.
- * 0.55 rather than the classic 0.4: over a glass surface on a busy backdrop
- * a 0.4 fade makes the whole button vanish instead of reading as disabled.
- */
-private const val DISABLED_ALPHA = 0.55f
+/** See [BiyuyoOpacity.disabled], which this was promoted into once the switch wanted it too. */
+private const val DISABLED_ALPHA = BiyuyoOpacity.disabled
 
 /**
  * The filled/tonal pill's own minimum height, measured from `Onboarding.dc.html`
@@ -176,6 +185,7 @@ internal fun BiyuyoButton(
         variant = variant,
         role = role,
         colors = BiyuyoTheme.colors,
+        semanticColors = BiyuyoTheme.semanticColors,
         onGlass = onGlass,
     )
     val tint = fillTint(variant)
@@ -244,7 +254,14 @@ internal fun BiyuyoButton(
         BasicText(
             text = label,
             modifier = buttonModifier,
-            style = typography.body.copy(color = paint.content),
+            // Centred, because the label IS the button: this is a bare
+            // `BasicText` with the fill and padding on its own modifier, so a
+            // caller that stretches it — `weight(1f)` in a dialog's action row,
+            // `fillMaxWidth` on a form's save button — stretches the TEXT, and
+            // a Start-aligned label then sits against the left padding with
+            // empty fill trailing it. A no-op wherever the button hugs its
+            // content, which is every other call site in the kit.
+            style = typography.body.copy(color = paint.content, textAlign = TextAlign.Center),
         )
     }
 }
@@ -371,4 +388,27 @@ private fun ButtonVariantsDarkPreview() {
             FilledButton(label = "Continue", onClick = {}, style = BiyuyoTheme.surfaceStyle)
         }
     }
+}
+
+/**
+ * The action that destroys something: archive, remove, cancel a template.
+ *
+ * A variant rather than a [FilledButton] the caller recolors, because the
+ * colour IS the meaning here and a call site free to choose it will eventually
+ * choose wrong. Pairs with [TonalButton] as the neutral half of a two-action
+ * dialog — see [com.myfinances.ui.modal.BiyuyoAlertDialog].
+ *
+ * The label still has to say what will happen ("Archivar", "Quitar"), never
+ * "Aceptar": the red is a second channel, not the only one, same rule the rest
+ * of the kit follows for semantic colour.
+ */
+@Composable
+fun DestructiveButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
+) {
+    BiyuyoButton(ButtonVariant.Destructive, label, onClick, enabled, style, modifier = modifier)
 }
