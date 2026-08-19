@@ -18,7 +18,7 @@ class CurrencyDefinitionTest {
         assertEquals("USD", def.code)
         assertEquals("$", def.symbol)
         assertEquals(2, def.decimalPlaces)
-        assertEquals("US Dollar", def.displayName)
+        assertEquals("Dólar estadounidense", def.displayName)
     }
 
     @Test
@@ -66,7 +66,7 @@ class CurrencyDefinitionTest {
         assertEquals("USDT", def.code)
         assertEquals("₮", def.symbol)
         assertEquals(2, def.decimalPlaces)
-        assertEquals("Tether USD", def.displayName)
+        assertEquals("Tether", def.displayName)
     }
 
     // --- Catalog invariants ---
@@ -141,5 +141,36 @@ class CurrencyDefinitionTest {
         assertEquals(CurrencyCode("USD"), config.baseCurrencyFlow.value)
         config.baseCurrency = CurrencyCode("VES")
         assertEquals(CurrencyCode("VES"), config.baseCurrencyFlow.value)
+    }
+
+    @Test
+    fun `every currency name is written in the language the app speaks`() {
+        // The catalog shipped in English for a long time and nothing caught it,
+        // because no screen rendered a name until the settings screen did — the
+        // onboarding wizard had quietly grown its own Spanish list instead.
+        //
+        // Checking for the accents and the Spanish words that MUST appear is
+        // cruder than a real language check and far more useful than none: an
+        // edit that reverted "Dólar estadounidense" to "US Dollar" fails here
+        // rather than three screens later.
+        val expected = mapOf(
+            "USD" to "Dólar estadounidense",
+            "VES" to "Bolívar venezolano",
+            "EUR" to "Euro",
+            "BRL" to "Real brasileño",
+            "GBP" to "Libra esterlina",
+            "USDT" to "Tether",
+            "JPY" to "Yen japonés",
+            "KWD" to "Dinar kuwaití",
+        )
+
+        assertEquals(expected.keys, CurrencyDefinition.all.map { it.code }.toSet())
+        for (definition in CurrencyDefinition.all) {
+            assertEquals(
+                expected.getValue(definition.code),
+                definition.displayName,
+                "${definition.code}'s name drifted",
+            )
+        }
     }
 }

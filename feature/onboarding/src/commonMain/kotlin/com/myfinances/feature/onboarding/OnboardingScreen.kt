@@ -100,6 +100,7 @@ import com.adamglin.phosphoricons.regular.Ticket
 import com.adamglin.phosphoricons.regular.TrendUp
 import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.money.CurrencyDefinition
 import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.background.biyuyoMeshBackground
 import com.myfinances.designsystem.color.EntitySwatch
@@ -279,36 +280,40 @@ object OnboardingLabels {
  * [tileLabel] is presentation, not the ISO code: Venezuelan users recognize
  * "Bs." far faster than "VES", exactly as the reference design renders it —
  * the other two tiles show their ISO code because that IS how those two are
- * recognized. `CurrencyDefinition` stays untouched; this override lives here,
- * at the one screen that needs it.
+ * recognized. That one IS a screen-specific override and stays here.
+ *
+ * The NAME is not. This list used to carry its own copy of each currency's
+ * Spanish name, because `CurrencyDefinition`'s were English — so the wizard
+ * worked around the kernel instead of fixing it. The kernel speaks Spanish
+ * now, and [name] reads straight from it, which is what stops the two from
+ * drifting into different words for the same currency.
  */
 internal data class OnboardingCurrencyOption(
     val code: String,
     val tileLabel: String,
-    val name: String,
     // Null for `accountCurrencyOptions`: four rows already read as a longer list
     // than three, and there is no curated one-line reason to pick each of the
     // catalog entries the Currency step's own shortlist leaves out.
     val sub: String? = null,
-)
+) {
+    /** Resolved from the money kernel rather than stored, so there is one name per currency. */
+    val name: String get() = CurrencyDefinition.forCode(code).displayName
+}
 
 internal val onboardingCurrencyOptions = listOf(
     OnboardingCurrencyOption(
         code = "USD",
         tileLabel = "USD",
-        name = "Dólar estadounidense",
         sub = "La más usada para ahorrar",
     ),
     OnboardingCurrencyOption(
         code = "VES",
         tileLabel = "Bs.",
-        name = "Bolívar venezolano",
         sub = "Moneda local",
     ),
     OnboardingCurrencyOption(
         code = "EUR",
         tileLabel = "EUR",
-        name = "Euro",
         sub = "Zona euro",
     ),
 )
@@ -332,10 +337,10 @@ internal val onboardingCurrencyOptions = listOf(
  * non-fiat balance this app's own users actually hold.
  */
 internal val accountCurrencyOptions: List<OnboardingCurrencyOption> = listOf(
-    OnboardingCurrencyOption(code = "USD", tileLabel = "USD", name = "Dólar estadounidense"),
-    OnboardingCurrencyOption(code = "EUR", tileLabel = "EUR", name = "Euro"),
-    OnboardingCurrencyOption(code = "VES", tileLabel = "Bs.", name = "Bolívar venezolano"),
-    OnboardingCurrencyOption(code = "USDT", tileLabel = "USDT", name = "Tether"),
+    OnboardingCurrencyOption(code = "USD", tileLabel = "USD"),
+    OnboardingCurrencyOption(code = "EUR", tileLabel = "EUR"),
+    OnboardingCurrencyOption(code = "VES", tileLabel = "Bs."),
+    OnboardingCurrencyOption(code = "USDT", tileLabel = "USDT"),
 )
 
 /** The account type grid's own icon per [FirstAccountType] — an exhaustive `when`, same reasoning as [OnboardingLabels.accountTypeLabel]. */
