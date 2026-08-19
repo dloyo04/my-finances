@@ -2,6 +2,7 @@ package com.myfinances.android.shell
 
 import android.app.Application
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
@@ -51,24 +52,41 @@ class BiyuyoShellBehaviorTest {
     private val dashboardFakeEntryId = "dash-entry-1"
     private val movementsFakeEntryId = "mov-entry-1"
 
+    /** Set during composition by the [TransactionsSeeAllRoute] instance so a test can pop it directly. */
+    private var capturedSeeAllOnBack: (() -> Unit)? = null
+
     private fun shell() {
         composeTestRule.setContent {
             BiyuyoTheme {
                 val controller = rememberNavController().also { nav = it }
                 BiyuyoShell(
                     navController = controller,
-                    dashboard = { onEntryClick ->
-                        BasicText(
-                            "panel de inicio",
-                            modifier = Modifier.clickable { onEntryClick(dashboardFakeEntryId) },
-                        )
+                    dashboard = { onEntryClick, onSeeAllTransactions ->
+                        Column {
+                            BasicText(
+                                "panel de inicio",
+                                modifier = Modifier.clickable { onEntryClick(dashboardFakeEntryId) },
+                            )
+                            BasicText(
+                                "ver todos",
+                                modifier = Modifier.clickable(onClick = onSeeAllTransactions),
+                            )
+                        }
                     },
-                    movements = { onEntryClick ->
-                        capturedMovementsOnEntryClick = onEntryClick
-                        BasicText(
-                            "lista de movimientos",
-                            modifier = Modifier.clickable { onEntryClick(movementsFakeEntryId) },
-                        )
+                    movements = { onEntryClick, onBack ->
+                        if (onBack == null) {
+                            capturedMovementsOnEntryClick = onEntryClick
+                            BasicText(
+                                "lista de movimientos",
+                                modifier = Modifier.clickable { onEntryClick(movementsFakeEntryId) },
+                            )
+                        } else {
+                            capturedSeeAllOnBack = onBack
+                            BasicText(
+                                "todos los movimientos",
+                                modifier = Modifier.clickable(onClick = onBack),
+                            )
+                        }
                     },
                     settings = { BasicText("ajustes") },
                     transactionDetail = { entryId, _, onEdit ->
@@ -327,5 +345,55 @@ class BiyuyoShellBehaviorTest {
         for (destination in shellDestinations) {
             composeTestRule.onNodeWithText(destination.label).assertIsDisplayed()
         }
+    }
+
+    @Test
+    fun `tapping Ver todos from the dashboard reaches the full movements list`() {
+        shell()
+
+        composeTestRule.onNodeWithText("ver todos").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("todos los movimientos").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the see-all movements screen pushes onto the back stack`() {
+        shell()
+        val depthBeforeSeeAll = backStackDepth()
+
+        composeTestRule.onNodeWithText("ver todos").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthBeforeSeeAll + 1, backStackDepth(), "see-all did not push onto the stack")
+    }
+
+    @Test
+    fun `the see-all movements screen's back affordance returns to the dashboard`() {
+        shell()
+
+        composeTestRule.onNodeWithText("ver todos").performClick()
+        composeTestRule.waitForIdle()
+        capturedSeeAllOnBack!!.invoke()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("panel de inicio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `Movimientos the tab and Ver todos the pushed screen are two different instances`() {
+        // The bug this guards: reusing the same route object for both would make the tab and the
+        // pushed screen collapse into one back-stack entry instead of two.
+        shell()
+        tap(shellDestinations[1])
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("lista de movimientos").assertIsDisplayed()
+
+        tap(shellDestinations[0])
+        composeTestRule.onNodeWithText("ver todos").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("todos los movimientos").assertIsDisplayed()
     }
 }

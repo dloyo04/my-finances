@@ -23,11 +23,15 @@ import org.koin.compose.viewmodel.koinViewModel
  * [onEntryClick] defaults to a no-op the same way, and stays a narrow `(String) -> Unit` rather
  * than a `NavHostController` — this module gains no navigation dependency, per design D4; the
  * navigate call itself lives in `androidApp`'s shell.
+ *
+ * [onSeeAllTransactions] follows the same no-navigation-dependency shape: the shell decides what
+ * "see all" pushes (a Movimientos instance with a back affordance), this module only reports the tap.
  */
 @Composable
 fun DashboardRoute(
     onAddEntry: () -> Unit = {},
     onEntryClick: (String) -> Unit = {},
+    onSeeAllTransactions: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = koinViewModel(),
 ) {
@@ -38,6 +42,7 @@ fun DashboardRoute(
         onRetry = viewModel::retry,
         onAddEntry = onAddEntry,
         onEntryClick = onEntryClick,
+        onSeeAllTransactions = onSeeAllTransactions,
         modifier = modifier,
     )
 }

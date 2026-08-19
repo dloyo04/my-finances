@@ -3,6 +3,7 @@ package com.myfinances.feature.ledger
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Wallet
@@ -30,6 +32,7 @@ import com.myfinances.reporting.domain.DashboardHome
 import com.myfinances.reporting.domain.RecentEntry
 import com.myfinances.ui.amount.AmountDisplay
 import com.myfinances.ui.button.FilledButton
+import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.chart.DonutChart
 import com.myfinances.ui.chart.DonutSlice
 import com.myfinances.ui.chip.Chip
@@ -59,6 +62,9 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     onAddEntry: () -> Unit = {},
     onEntryClick: (String) -> Unit = {},
+    // Defaults to a no-op the same way `onAddEntry` does: a caller that has
+    // nowhere to send "see all" (a preview, a test) does not have to supply one.
+    onSeeAllTransactions: () -> Unit = {},
 ) {
     when (state) {
         // Not a spinner, matching `androidApp`'s own `StartupState.Loading`
@@ -71,6 +77,7 @@ fun DashboardScreen(
             home = state.home,
             onAddEntry = onAddEntry,
             onEntryClick = onEntryClick,
+            onSeeAllTransactions = onSeeAllTransactions,
             modifier = modifier,
         )
         DashboardUiState.Failed -> DashboardFailedState(onRetry = onRetry, modifier = modifier)
@@ -138,6 +145,7 @@ private fun DashboardPopulatedState(
     home: DashboardHome,
     onAddEntry: () -> Unit,
     onEntryClick: (String) -> Unit,
+    onSeeAllTransactions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = BiyuyoTheme.spacing
@@ -212,6 +220,27 @@ private fun DashboardPopulatedState(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
+                // The TITLE is the child that yields, not the action. A [Row]
+                // measures its unweighted children first, so an unweighted
+                // title took the width it wanted and left [TextButton] — which
+                // is label plus its own horizontal padding — too little to sit
+                // inside the screen's edge padding: "Ver todos" truncated to
+                // "Ver" and its surface ran off the right edge. Weighting the
+                // title measures it from what the action left over instead.
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    BasicText(
+                        text = DashboardLabels.RECENT_MOVEMENTS_TITLE,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = BiyuyoTheme.typography.title.copy(color = colors.onSurface),
+                    )
+                    TextButton(label = DashboardLabels.SEE_ALL, onClick = onSeeAllTransactions)
+                }
                 home.recentEntries.forEach { entry ->
                     DashboardEntryRow(entry = entry, semanticColors = semanticColors, onEntryClick = onEntryClick)
                 }

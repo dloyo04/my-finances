@@ -21,11 +21,15 @@ import org.koin.compose.viewmodel.koinViewModel
  * [onEntryClick] defaults to a no-op the same way, and stays a narrow `(String) -> Unit` rather
  * than a `NavHostController` — this module gains no navigation dependency, per design D4; the
  * navigate call itself lives in `androidApp`'s shell.
+ *
+ * [onBack] defaults to `null`, same as [TransactionsListScreen.onBack] — the shell passes a real
+ * callback only when this route is pushed rather than shown as the Movimientos tab.
  */
 @Composable
 fun TransactionsListRoute(
     onAddEntry: () -> Unit = {},
     onEntryClick: (String) -> Unit = {},
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: TransactionsListViewModel = koinViewModel(),
 ) {
@@ -37,6 +41,7 @@ fun TransactionsListRoute(
         onRetry = viewModel::retry,
         onAddEntry = onAddEntry,
         onEntryClick = onEntryClick,
+        onBack = onBack,
         modifier = modifier,
     )
 }

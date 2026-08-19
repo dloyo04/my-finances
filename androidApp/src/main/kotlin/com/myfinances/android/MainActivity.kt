@@ -157,8 +157,15 @@ class MainActivity : ComponentActivity() {
                                     .biyuyoMeshBackground(darkTheme),
                             )
                             BiyuyoShell(
-                                dashboard = { onEntryClick -> DashboardRoute(onEntryClick = onEntryClick) },
-                                movements = { onEntryClick -> TransactionsListRoute(onEntryClick = onEntryClick) },
+                                dashboard = { onEntryClick, onSeeAllTransactions ->
+                                    DashboardRoute(
+                                        onEntryClick = onEntryClick,
+                                        onSeeAllTransactions = onSeeAllTransactions,
+                                    )
+                                },
+                                movements = { onEntryClick, onBack ->
+                                    TransactionsListRoute(onEntryClick = onEntryClick, onBack = onBack)
+                                },
                                 // The component catalog keeps its home under the last
                                 // tab: it is the palette/tier workbench, and it stays
                                 // reachable until the shell has real screens to compare

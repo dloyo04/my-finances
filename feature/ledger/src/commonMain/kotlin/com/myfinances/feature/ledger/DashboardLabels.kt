@@ -24,6 +24,9 @@ object DashboardLabels {
 
     const val MONTH_CHIP = "Este mes"
 
+    const val RECENT_MOVEMENTS_TITLE = "Movimientos recientes"
+    const val SEE_ALL = "Ver todos"
+
     // The recent-movements subtitle tag design D-F puts in `EntryRow`'s
     // existing `subtitle` slot instead of a new badge slot.
     const val ENTRY_TYPE_INCOME = "Ingreso"

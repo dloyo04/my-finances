@@ -37,6 +37,15 @@ data object DashboardRoute
 @Serializable
 data object MovementsRoute
 
+/**
+ * The full movements list, pushed on top of Dashboard when its "Ver todos" affordance is tapped.
+ * Deliberately NOT in [shellDestinations] — same reasoning as [TransactionDetailRoute]: it is a
+ * screen pushed deeper within a tab, not a tab of its own, so it renders the same
+ * [TransactionsListRoute] the [MovementsRoute] tab does, only with a non-null `onBack`.
+ */
+@Serializable
+data object TransactionsSeeAllRoute
+
 @Serializable
 data object SettingsRoute
 
@@ -112,7 +121,14 @@ fun NavHostController.currentShellDestination(): ShellDestination? {
  * (design D4): it is the only thing that knows [navController], so it
  * constructs the callback that pushes [TransactionDetailRoute] and hands it
  * down, keeping the tabs' own feature modules free of any navigation
- * dependency. [transactionDetail] does not get this treatment for [onBack] —
+ * dependency. [dashboard] also receives an `onSeeAllTransactions: () -> Unit`
+ * for the same reason: only the shell knows how to push [TransactionsSeeAllRoute].
+ * [movements] receives an `onBack: (() -> Unit)?` rather than a plain
+ * `() -> Unit` because this ONE composable slot renders both [MovementsRoute]
+ * (the tab, no back affordance) and [TransactionsSeeAllRoute] (pushed, with
+ * one) — the shell passes `null` for the former and a real pop for the
+ * latter, so the tab's own feature module never grows a second copy of the
+ * same screen. [transactionDetail] does not get this treatment for [onBack] —
  * that direction only ever pops — but it DOES get an `onEdit: (String) -> Unit`
  * for the same reason [onEntryClick] exists: only the shell knows how to push
  * [EditTransactionRoute]. [editTransaction] mirrors [transactionDetail]'s own
@@ -121,8 +137,8 @@ fun NavHostController.currentShellDestination(): ShellDestination? {
  */
 @Composable
 fun BiyuyoShell(
-    dashboard: @Composable (onEntryClick: (String) -> Unit) -> Unit,
-    movements: @Composable (onEntryClick: (String) -> Unit) -> Unit,
+    dashboard: @Composable (onEntryClick: (String) -> Unit, onSeeAllTransactions: () -> Unit) -> Unit,
+    movements: @Composable (onEntryClick: (String) -> Unit, onBack: (() -> Unit)?) -> Unit,
     settings: @Composable () -> Unit,
     transactionDetail: @Composable (entryId: String, onBack: () -> Unit, onEdit: (String) -> Unit) -> Unit,
     editTransaction: @Composable (entryId: String, onBack: () -> Unit, onSaved: () -> Unit) -> Unit,
@@ -153,8 +169,11 @@ fun BiyuyoShell(
             startDestination = DashboardRoute,
             modifier = Modifier.fillMaxSize(),
         ) {
-            composable<DashboardRoute> { dashboard(onEntryClick) }
-            composable<MovementsRoute> { movements(onEntryClick) }
+            composable<DashboardRoute> {
+                dashboard(onEntryClick) { navController.navigate(TransactionsSeeAllRoute) { launchSingleTop = true } }
+            }
+            composable<MovementsRoute> { movements(onEntryClick, null) }
+            composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
             composable<SettingsRoute> { settings() }
             composable<TransactionDetailRoute> { detailBackStackEntry ->
                 val route = detailBackStackEntry.toRoute<TransactionDetailRoute>()

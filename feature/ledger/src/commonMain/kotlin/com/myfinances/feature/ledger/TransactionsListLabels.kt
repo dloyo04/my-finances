@@ -16,6 +16,12 @@ import com.myfinances.reporting.domain.TransactionSubtitle
  * copy is written generically so it still reads correctly once the 7 filter chips land in PR2.
  */
 object TransactionsListLabels {
+    // Shown only in the top bar this screen renders when pushed with a
+    // non-null `onBack` (Dashboard's "Ver todos") — the tab instance has no
+    // top bar at all, so it never shows this copy.
+    const val TITLE = "Movimientos"
+    const val BACK_CONTENT_DESCRIPTION = "Volver"
+
     const val EMPTY_NO_DATA_TITLE = "Aún no hay movimientos"
     const val EMPTY_NO_DATA_CTA = "Anotar mi primer movimiento"
 

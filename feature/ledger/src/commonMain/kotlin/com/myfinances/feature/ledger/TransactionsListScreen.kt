@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.FunnelX
 import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
@@ -52,6 +54,11 @@ internal const val transactionsListEntryRowTestTag = "TransactionsListEntryRow"
  *
  * [onAddEntry] defaults to a no-op, same inert-CTA pattern [DashboardScreen.onAddEntry] already
  * uses — the add-entry destination does not exist yet (spec R7).
+ *
+ * [onBack] defaults to `null`, which renders no top bar at all — this screen works both as a tab
+ * (no back affordance, matching every other dock destination) and as a destination pushed on top
+ * of Dashboard's own "Ver todos" tap, where a non-null [onBack] adds the same back-arrow top bar
+ * `TransactionDetailScreen` already uses.
  */
 @Composable
 fun TransactionsListScreen(
@@ -61,27 +68,65 @@ fun TransactionsListScreen(
     modifier: Modifier = Modifier,
     onAddEntry: () -> Unit = {},
     onEntryClick: (String) -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
-    when (state) {
-        // Not a spinner, same reasoning as `DashboardScreen.Loading`: the query
-        // is one database read, and a spinner that flashes for a few dozen
-        // milliseconds is more noticeable than an empty themed surface.
-        TransactionsListUiState.Loading -> Box(modifier = modifier.fillMaxSize())
-        TransactionsListUiState.EmptyNoData -> TransactionsListEmptyNoDataState(onAddEntry = onAddEntry, modifier = modifier)
-        TransactionsListUiState.Failed -> TransactionsListFailedState(onRetry = onRetry, modifier = modifier)
-        is TransactionsListUiState.Populated -> TransactionsListSearchableState(
-            state = state,
-            query = state.query,
-            onQueryChange = onQueryChange,
-            onEntryClick = onEntryClick,
-            modifier = modifier,
+    Column(modifier = modifier.fillMaxSize()) {
+        if (onBack != null) {
+            TransactionsListTopBar(onBack = onBack)
+        }
+        when (state) {
+            // Not a spinner, same reasoning as `DashboardScreen.Loading`: the query
+            // is one database read, and a spinner that flashes for a few dozen
+            // milliseconds is more noticeable than an empty themed surface.
+            TransactionsListUiState.Loading -> Box(modifier = Modifier.weight(1f).fillMaxSize())
+            TransactionsListUiState.EmptyNoData -> TransactionsListEmptyNoDataState(
+                onAddEntry = onAddEntry,
+                modifier = Modifier.weight(1f),
+            )
+            TransactionsListUiState.Failed -> TransactionsListFailedState(onRetry = onRetry, modifier = Modifier.weight(1f))
+            is TransactionsListUiState.Populated -> TransactionsListSearchableState(
+                state = state,
+                query = state.query,
+                onQueryChange = onQueryChange,
+                onEntryClick = onEntryClick,
+                modifier = Modifier.weight(1f),
+            )
+            is TransactionsListUiState.EmptySearch -> TransactionsListSearchableState(
+                state = state,
+                query = state.query,
+                onQueryChange = onQueryChange,
+                onEntryClick = onEntryClick,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+/**
+ * The back-arrow top bar shown only when [TransactionsListScreen] is pushed rather than a tab —
+ * same shape as `TransactionDetailScreen`'s own private top bar, without the edit/archived
+ * affordances that screen alone needs.
+ */
+@Composable
+private fun TransactionsListTopBar(onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = BiyuyoTheme.colors
+    val typography = BiyuyoTheme.typography
+    val spacing = BiyuyoTheme.spacing
+
+    Row(
+        modifier = modifier.fillMaxWidth().padding(spacing.lg),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        BiyuyoIcon(
+            icon = PhosphorIcons.Regular.ArrowLeft,
+            contentDescription = TransactionsListLabels.BACK_CONTENT_DESCRIPTION,
+            tint = colors.onSurface,
+            modifier = Modifier.clickable(onClick = onBack),
         )
-        is TransactionsListUiState.EmptySearch -> TransactionsListSearchableState(
-            state = state,
-            query = state.query,
-            onQueryChange = onQueryChange,
-            onEntryClick = onEntryClick,
-            modifier = modifier,
+        BasicText(
+            text = TransactionsListLabels.TITLE,
+            style = typography.title.copy(color = colors.onSurface),
         )
     }
 }
