@@ -12,6 +12,8 @@ import com.myfinances.goals.usecase.ArchiveSavingsGoalUseCase
 import com.myfinances.goals.usecase.CalculateGoalProgressUseCase
 import com.myfinances.goals.usecase.CreateSavingsGoalUseCase
 import com.myfinances.goals.usecase.EditSavingsGoalUseCase
+import com.myfinances.goals.usecase.GetGoalProjectionUseCase
+import com.myfinances.goals.usecase.GetGoalsUseCase
 import com.myfinances.goals.usecase.RecordGoalContributionUseCase
 import org.koin.dsl.module
 
@@ -39,4 +41,6 @@ val goalsModule = module {
     factory { ArchiveSavingsGoalUseCase(get()) }
     factory { RecordGoalContributionUseCase(get(), get()) }
     factory { CalculateGoalProgressUseCase(get(), get(), get(), get()) }
+    factory { GetGoalsUseCase(get(), get(), get(), get()) }
+    factory { GetGoalProjectionUseCase(get(), get()) }
 }
