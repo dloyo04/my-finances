@@ -3,6 +3,7 @@ package com.myfinances.designsystem.color
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class BiyuyoColorsTest {
     @Test
@@ -71,5 +72,54 @@ class BiyuyoColorsTest {
         val transcribedFromTheReference = Color(0x80080A09)
         assertEquals(transcribedFromTheReference, lightBiyuyoColors.scrim)
         assertEquals(transcribedFromTheReference, darkBiyuyoColors.scrim)
+    }
+
+    @Test
+    fun `outlineStrong is heavier than outline in both themes`() {
+        // The whole reason it exists. If the two ever converge, the dashed
+        // affordances it was added for — the add-tag chip, the clear-filters
+        // chip, the backup file picker — go back to disappearing against the
+        // fill they sit on, which is a defect that looks like nothing at all.
+        assertTrue(
+            lightBiyuyoColors.outlineStrong != lightBiyuyoColors.outline,
+            "light outlineStrong collapsed into outline",
+        )
+        assertTrue(
+            darkBiyuyoColors.outlineStrong != darkBiyuyoColors.outline,
+            "dark outlineStrong collapsed into outline",
+        )
+    }
+
+    @Test
+    fun `primarySoft is a ground of its own rather than the primary it is named for`() {
+        // It is a WASH to sit under content, so painting it with `primary`
+        // would make every panel it grounds unreadable. Asserting the
+        // difference is what stops a later "simplification" from aliasing it.
+        assertTrue(
+            lightBiyuyoColors.primarySoft != lightBiyuyoColors.primary,
+            "light primarySoft aliased primary",
+        )
+        assertTrue(
+            darkBiyuyoColors.primarySoft != darkBiyuyoColors.primary,
+            "dark primarySoft aliased primary",
+        )
+    }
+
+    @Test
+    fun `both new roles carry their own value rather than falling back to a default`() {
+        // Both default to a neighbouring role so the dev catalog's many
+        // palettes still construct. The two PRODUCTION themes must not be
+        // taking that fallback — if they are, the transcribed values never
+        // made it in and every surface using them is quietly a shade off.
+        assertTrue(
+            lightBiyuyoColors.outlineStrong != lightBiyuyoColors.outline &&
+                lightBiyuyoColors.primarySoft != lightBiyuyoColors.surfaceVariant,
+            "the light theme is falling back to the defaults",
+        )
+        assertTrue(
+            darkBiyuyoColors.outlineStrong != darkBiyuyoColors.outline &&
+                darkBiyuyoColors.primarySoft != darkBiyuyoColors.surfaceVariant,
+            "the dark theme is falling back to the defaults",
+        )
     }
 }
