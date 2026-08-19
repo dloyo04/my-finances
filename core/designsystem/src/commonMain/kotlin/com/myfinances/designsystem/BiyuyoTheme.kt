@@ -46,6 +46,20 @@ val LocalBiyuyoColors = staticCompositionLocalOf<BiyuyoColors> { error(REQUIRES_
 val LocalBiyuyoSemanticColors = staticCompositionLocalOf<BiyuyoSemanticColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoCategoryPalette = staticCompositionLocalOf<List<Color>> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoNavigationAccents = staticCompositionLocalOf<BiyuyoNavigationAccents> { error(REQUIRES_THEME_MESSAGE) }
+
+/**
+ * Which of the two themes is in force.
+ *
+ * Every other token resolves its own light/dark value before it reaches a
+ * component, so almost nothing needs this. The exception is the small set of
+ * values that are NOT a themed pair — an [com.myfinances.designsystem.color.EntitySwatch]
+ * carries one swatch colour plus a light tint and a dark tint, because the user
+ * picked the swatch and only the ground behind it follows the theme. Without
+ * this, every picker and every row rendering one would take a `darkTheme`
+ * boolean threaded down from the screen, which is a parameter the theme
+ * already knows the answer to.
+ */
+val LocalBiyuyoIsDark = staticCompositionLocalOf<Boolean> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoGlassColors = staticCompositionLocalOf<BiyuyoGlassColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoSpacing = staticCompositionLocalOf<BiyuyoSpacing> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoRadii = staticCompositionLocalOf<BiyuyoRadii> { error(REQUIRES_THEME_MESSAGE) }
@@ -153,6 +167,7 @@ fun BiyuyoTheme(
         LocalBiyuyoSemanticColors provides semanticColors,
         LocalBiyuyoCategoryPalette provides categoryPalette,
         LocalBiyuyoNavigationAccents provides navigationAccents,
+        LocalBiyuyoIsDark provides darkTheme,
         LocalBiyuyoGlassColors provides glassColors,
         LocalBiyuyoSpacing provides biyuyoSpacing,
         LocalBiyuyoRadii provides biyuyoRadii,
@@ -181,6 +196,9 @@ object BiyuyoTheme {
 
     val navigationAccents: BiyuyoNavigationAccents
         @Composable @ReadOnlyComposable get() = LocalBiyuyoNavigationAccents.current
+
+    val isDark: Boolean
+        @Composable @ReadOnlyComposable get() = LocalBiyuyoIsDark.current
 
     val glassColors: BiyuyoGlassColors
         @Composable @ReadOnlyComposable get() = LocalBiyuyoGlassColors.current
