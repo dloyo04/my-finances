@@ -1,13 +1,23 @@
 package com.myfinances.android.shell
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -18,12 +28,12 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.ArrowsLeftRight
-import com.adamglin.phosphoricons.regular.House
-import com.adamglin.phosphoricons.regular.SlidersHorizontal
+import com.adamglin.phosphoricons.regular.Plus
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.ui.dock.BiyuyoDock
 import com.myfinances.ui.dock.DockItem
+import com.myfinances.ui.icon.BiyuyoIcon
+import com.myfinances.ui.color.onColorFor
 import kotlinx.serialization.Serializable
 
 /**
@@ -67,23 +77,43 @@ data class TransactionDetailRoute(val entryId: String)
 data class EditTransactionRoute(val entryId: String)
 
 /**
+ * A management destination with no screen of its own yet. Carries the key so
+ * the placeholder can name which one it is standing in for — see
+ * [ShellDestinationKey].
+ */
+@Serializable
+data class ComingSoonRoute(val key: ShellDestinationKey)
+
+/**
  * One dock destination paired with the route it opens.
  *
  * [route] is `Any` because that is the navigation library's own signature for a
  * type-safe route — it recovers the concrete type through the serializer, so a
- * narrower type here would buy nothing and force a cast at the call site.
+ * narrower type here would buy nothing and force a cast at the call site. It is
+ * NULLABLE for exactly one slot: "Más" opens a sheet over the current screen
+ * rather than navigating anywhere, so it has a dock presence and no route.
  */
-data class ShellDestination(val label: String, val icon: ImageVector, val route: Any)
+data class ShellDestination(val label: String, val icon: ImageVector, val route: Any?)
 
 /**
  * The dock's destinations, in display order. The list is the single source: the
  * dock renders it, the [NavHost] registers it, and the highlight indexes into
  * it, so the three cannot drift apart.
+ *
+ * FOUR entries, not five: the centre FAB is a slot the dock paints between
+ * index 1 and 2, never a [DockItem], so it consumes no index and the highlight
+ * arithmetic stays honest.
+ *
+ * Movimientos is deliberately absent. It is still a registered destination —
+ * the Dashboard's "Ver todos" is its entrance now — but it is no longer a tab,
+ * because the reference dock has five slots and Cuentas and Reportes earned
+ * two of them.
  */
 val shellDestinations: List<ShellDestination> = listOf(
-    ShellDestination("Inicio", PhosphorIcons.Regular.House, DashboardRoute),
-    ShellDestination("Movimientos", PhosphorIcons.Regular.ArrowsLeftRight, MovementsRoute),
-    ShellDestination("Ajustes", PhosphorIcons.Regular.SlidersHorizontal, SettingsRoute),
+    ShellDestination(ShellLabels.HOME, ShellIcons.home, DashboardRoute),
+    ShellDestination(ShellLabels.ACCOUNTS, ShellIcons.accounts, ComingSoonRoute(ShellDestinationKey.ACCOUNTS)),
+    ShellDestination(ShellLabels.REPORTS, ShellIcons.reports, ComingSoonRoute(ShellDestinationKey.REPORTS)),
+    ShellDestination(ShellLabels.MORE, ShellIcons.more, route = null),
 )
 
 /**
@@ -94,9 +124,33 @@ val shellDestinations: List<ShellDestination> = listOf(
  * cannot disagree with what is on screen: anything that navigates — a deep link,
  * the system back gesture, a button inside a tab — moves both at once.
  */
-fun NavHostController.currentShellDestination(): ShellDestination? {
-    val destination = currentBackStackEntry?.destination ?: return null
-    return shellDestinations.firstOrNull { destination.hasRoute(it.route::class) }
+fun NavHostController.currentShellDestination(): ShellDestination? =
+    shellDestinationFor(currentBackStackEntry)
+
+/**
+ * The dock slot a back-stack entry belongs to, or `null` for anything that is
+ * not a dock destination.
+ *
+ * Matching on the route's CLASS is not enough here, and that is the whole
+ * reason this exists: two slots — Cuentas and Reportes — are both a
+ * [ComingSoonRoute], so a class comparison reports whichever comes first in
+ * [shellDestinations] for both of them, and the highlight then sits on Cuentas
+ * while Reportes is on screen. The key is what tells the two apart.
+ */
+private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
+    val destination = entry?.destination ?: return null
+    val comingSoonKey = if (destination.hasRoute(ComingSoonRoute::class)) {
+        runCatching { entry.toRoute<ComingSoonRoute>().key }.getOrNull()
+    } else {
+        null
+    }
+    return shellDestinations.firstOrNull { slot ->
+        when (val route = slot.route) {
+            null -> false
+            is ComingSoonRoute -> comingSoonKey == route.key
+            else -> destination.hasRoute(route::class)
+        }
+    }
 }
 
 /**
@@ -147,9 +201,13 @@ fun BiyuyoShell(
 ) {
     val spacing = BiyuyoTheme.spacing
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentIndex = shellDestinations.indexOfFirst { destination ->
-        backStackEntry?.destination?.hasRoute(destination.route::class) == true
-    }
+    var moreMenuOpen by rememberSaveable { mutableStateOf(false) }
+    val moreIndex = shellDestinations.indexOfFirst { it.route == null }
+    val routeIndex = shellDestinations.indexOf(shellDestinationFor(backStackEntry))
+    // "Más" reads as selected for as long as its sheet is open, matching the
+    // reference. It has no route to match on, so the highlight has to come
+    // from the sheet's own state rather than from the back stack.
+    val currentIndex = if (moreMenuOpen) moreIndex else routeIndex
     // A double tap must not stack two copies of the same detail entry —
     // `launchSingleTop` is what stops that, same reasoning `openTab` already
     // documents for tab switches below.
@@ -175,6 +233,14 @@ fun BiyuyoShell(
             composable<MovementsRoute> { movements(onEntryClick, null) }
             composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
             composable<SettingsRoute> { settings() }
+            composable<ComingSoonRoute> { comingSoonBackStackEntry ->
+                val route = comingSoonBackStackEntry.toRoute<ComingSoonRoute>()
+                ComingSoonScreen(
+                    title = titleFor(route.key),
+                    icon = ShellIcons.forDestination(route.key),
+                    onBack = { navController.popBackStack() },
+                )
+            }
             composable<TransactionDetailRoute> { detailBackStackEntry ->
                 val route = detailBackStackEntry.toRoute<TransactionDetailRoute>()
                 transactionDetail(route.entryId, { navController.popBackStack() }, onEditEntry)
@@ -197,14 +263,88 @@ fun BiyuyoShell(
                 // -1 while the graph settles, which the dock renders as "nothing
                 // selected" rather than throwing — see its own contract.
                 selectedIndex = currentIndex,
-                onSelect = { index -> navController.openTab(shellDestinations[index].route) },
+                onSelect = { index ->
+                    val route = shellDestinations[index].route
+                    // The only slot without a route opens the sheet instead of
+                    // navigating; every other tap closes it first, so the sheet
+                    // never survives a tab change underneath it.
+                    if (route == null) {
+                        moreMenuOpen = true
+                    } else {
+                        moreMenuOpen = false
+                        navController.openTab(route)
+                    }
+                },
+                center = { BiyuyoFabSlot(onClick = {}) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = spacing.md, vertical = spacing.md),
             )
         }
+
+        // Drawn LAST inside the Box so its scrim covers the dock too: a menu
+        // whose scrim stopped short of the navigation it was opened from would
+        // let the user tab away with the sheet still up.
+        MoreMenuSheet(
+            visible = moreMenuOpen,
+            entries = moreMenuEntries(),
+            onSelect = { key ->
+                // Dismiss BEFORE navigating, never after: the sheet animates
+                // out over the screen it was opened from, and reversing the
+                // order plays that exit over the destination instead.
+                moreMenuOpen = false
+                if (key == ShellDestinationKey.SETTINGS) {
+                    navController.openTab(SettingsRoute)
+                } else {
+                    navController.navigate(ComingSoonRoute(key)) { launchSingleTop = true }
+                }
+            },
+            onOpenSettings = {
+                moreMenuOpen = false
+                navController.openTab(SettingsRoute)
+            },
+            onDismiss = { moreMenuOpen = false },
+        )
     }
 }
+
+/**
+ * The dock's centre affordance: a placeholder, deliberately.
+ *
+ * The reference draws Biyuyito the mascot here as inline vector paths, and the
+ * slot exists so the dock's arithmetic is already right when he arrives. What
+ * is missing is not the artwork but the DESTINATION — the Add Entry screen has
+ * not been built — and a control that opens nothing is worse than one that
+ * plainly reads as unfinished. [onClick] is wired through rather than omitted
+ * so the day that screen lands, only the call site changes.
+ */
+@Composable
+private fun BiyuyoFabSlot(onClick: () -> Unit) {
+    val colors = BiyuyoTheme.colors
+    Box(
+        modifier = Modifier
+            .size(fabSlotSize)
+            .background(colors.primary, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        BiyuyoIcon(
+            icon = PhosphorIcons.Regular.Plus,
+            contentDescription = ShellLabels.ADD_ENTRY_CONTENT_DESCRIPTION,
+            tint = onColorFor(colors.primary),
+            size = fabGlyphSize,
+        )
+    }
+}
+
+/**
+ * Transcribed from `MenuMas.dc.html`, whose centre slot is 52 square with the
+ * mascot drawn at 47 inside it. The glyph standing in for him is smaller than
+ * that on purpose — a plus sign scaled to a mascot's footprint reads as a
+ * button that lost its icon.
+ */
+private val fabSlotSize: Dp = 52.dp
+private val fabGlyphSize: Dp = 26.dp
 
 /**
  * Switches top-level tabs, which is NOT the same as pushing a screen.

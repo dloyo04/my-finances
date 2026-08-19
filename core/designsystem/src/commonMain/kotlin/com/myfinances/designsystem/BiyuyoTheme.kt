@@ -9,12 +9,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.myfinances.designsystem.color.BiyuyoColors
 import com.myfinances.designsystem.color.BiyuyoGlassColors
+import com.myfinances.designsystem.color.BiyuyoNavigationAccents
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
 import com.myfinances.designsystem.color.darkBiyuyoColors
 import com.myfinances.designsystem.color.darkBiyuyoGlassColors
 import com.myfinances.designsystem.color.darkBiyuyoSemanticColors
+import com.myfinances.designsystem.color.darkBiyuyoNavigationAccents
 import com.myfinances.designsystem.color.darkCategoryPalette
 import com.myfinances.designsystem.color.lightBiyuyoColors
+import com.myfinances.designsystem.color.lightBiyuyoNavigationAccents
 import com.myfinances.designsystem.color.lightBiyuyoGlassColors
 import com.myfinances.designsystem.color.lightBiyuyoSemanticColors
 import com.myfinances.designsystem.color.lightCategoryPalette
@@ -42,6 +45,7 @@ private const val REQUIRES_THEME_MESSAGE = "BiyuyoTheme is required"
 val LocalBiyuyoColors = staticCompositionLocalOf<BiyuyoColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoSemanticColors = staticCompositionLocalOf<BiyuyoSemanticColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoCategoryPalette = staticCompositionLocalOf<List<Color>> { error(REQUIRES_THEME_MESSAGE) }
+val LocalBiyuyoNavigationAccents = staticCompositionLocalOf<BiyuyoNavigationAccents> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoGlassColors = staticCompositionLocalOf<BiyuyoGlassColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoSpacing = staticCompositionLocalOf<BiyuyoSpacing> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoRadii = staticCompositionLocalOf<BiyuyoRadii> { error(REQUIRES_THEME_MESSAGE) }
@@ -129,6 +133,7 @@ fun BiyuyoTheme(
     val colors = if (darkTheme) darkBiyuyoColors else lightBiyuyoColors
     val semanticColors = if (darkTheme) darkBiyuyoSemanticColors else lightBiyuyoSemanticColors
     val categoryPalette = if (darkTheme) darkCategoryPalette else lightCategoryPalette
+    val navigationAccents = if (darkTheme) darkBiyuyoNavigationAccents else lightBiyuyoNavigationAccents
     val glassColors = if (darkTheme) darkBiyuyoGlassColors else lightBiyuyoGlassColors
 
     val fontFamilies = biyuyoFontFamilies()
@@ -147,6 +152,7 @@ fun BiyuyoTheme(
         LocalBiyuyoColors provides colors,
         LocalBiyuyoSemanticColors provides semanticColors,
         LocalBiyuyoCategoryPalette provides categoryPalette,
+        LocalBiyuyoNavigationAccents provides navigationAccents,
         LocalBiyuyoGlassColors provides glassColors,
         LocalBiyuyoSpacing provides biyuyoSpacing,
         LocalBiyuyoRadii provides biyuyoRadii,
@@ -172,6 +178,9 @@ object BiyuyoTheme {
 
     val categoryPalette: List<Color>
         @Composable @ReadOnlyComposable get() = LocalBiyuyoCategoryPalette.current
+
+    val navigationAccents: BiyuyoNavigationAccents
+        @Composable @ReadOnlyComposable get() = LocalBiyuyoNavigationAccents.current
 
     val glassColors: BiyuyoGlassColors
         @Composable @ReadOnlyComposable get() = LocalBiyuyoGlassColors.current

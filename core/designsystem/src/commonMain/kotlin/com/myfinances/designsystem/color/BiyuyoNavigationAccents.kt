@@ -1,0 +1,67 @@
+package com.myfinances.designsystem.color
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.Immutable
+
+/**
+ * One destination tile's glyph color plus the tint its icon holder sits on.
+ *
+ * A pair rather than two loose colors: the two are only ever correct together,
+ * and the reference never uses one without the other.
+ */
+@Immutable
+data class NavigationAccent(val fg: Color, val bg: Color)
+
+/**
+ * The per-destination accents the "Más" menu paints its tiles with.
+ *
+ * NOT a surface role and NOT a semantic role — the same "neither set" shape as
+ * [backdropBlue]. A surface role describes a layer's depth and a semantic role
+ * describes what a number MEANS; these describe neither. They are identity: a
+ * color that belongs to one destination so the user learns to find it by hue,
+ * and they carry no meaning at all outside that menu.
+ *
+ * Transcribed from `MenuMas.dc.html`. The last three destinations deliberately
+ * have no accent of their own and fall back to the secondary text color — see
+ * [navigationAccentless].
+ */
+@Immutable
+data class BiyuyoNavigationAccents(
+    val categories: NavigationAccent,
+    val incomeSources: NavigationAccent,
+    val budgets: NavigationAccent,
+    val goals: NavigationAccent,
+    val recurring: NavigationAccent,
+    val exchangeRates: NavigationAccent,
+)
+
+val lightBiyuyoNavigationAccents = BiyuyoNavigationAccents(
+    categories = NavigationAccent(fg = Color(0xFF2C8CB8), bg = Color(0xFFE2EEF4)),
+    incomeSources = NavigationAccent(fg = Color(0xFFC79118), bg = Color(0xFFF7EFD9)),
+    budgets = NavigationAccent(fg = Color(0xFF1F6F54), bg = Color(0xFFDCF2E7)),
+    goals = NavigationAccent(fg = Color(0xFF8A5CC0), bg = Color(0xFFF0E7F7)),
+    recurring = NavigationAccent(fg = Color(0xFF556785), bg = Color(0xFFE6EAF1)),
+    exchangeRates = NavigationAccent(fg = Color(0xFFB3241A), bg = Color(0xFFFBE4E1)),
+)
+
+val darkBiyuyoNavigationAccents = BiyuyoNavigationAccents(
+    categories = NavigationAccent(fg = Color(0xFF5FB8E6), bg = Color(0xFF152834)),
+    incomeSources = NavigationAccent(fg = Color(0xFFE6B44E), bg = Color(0xFF332711)),
+    budgets = NavigationAccent(fg = Color(0xFF5FB88A), bg = Color(0xFF123528)),
+    goals = NavigationAccent(fg = Color(0xFFB98CE6), bg = Color(0xFF2A1E33)),
+    recurring = NavigationAccent(fg = Color(0xFF9DB0D0), bg = Color(0xFF1E2532)),
+    exchangeRates = NavigationAccent(fg = Color(0xFFFF6B5A), bg = Color(0xFF3A1F1C)),
+)
+
+/**
+ * The accent for a destination that has none — Reportes, Backup and
+ * Configuración in the reference. They are the three the menu deliberately
+ * leaves neutral, so the six colored tiles above stay findable by hue instead
+ * of turning into a nine-color grid where no single tile stands out.
+ *
+ * Takes its two values from the ambient theme rather than pinning literals,
+ * because unlike the six above it IS a surface/text role and already has
+ * tokens.
+ */
+fun navigationAccentless(onSurfaceVariant: Color, surfaceVariant: Color): NavigationAccent =
+    NavigationAccent(fg = onSurfaceVariant, bg = surfaceVariant)
