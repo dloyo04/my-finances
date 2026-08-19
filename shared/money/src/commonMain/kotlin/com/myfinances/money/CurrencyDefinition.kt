@@ -24,14 +24,22 @@ data class CurrencyDefinition(
         // exactly that reason: it collided with the US Dollar on "$", and nothing
         // in a Venezuela-first, USD-based app was reaching for it.
         private val CATALOG: Map<String, CurrencyDefinition> = buildMap {
-            put("USD", CurrencyDefinition("USD", "$",  2, "US Dollar"))
-            put("VES", CurrencyDefinition("VES", "Bs.", 2, "Venezuelan Bolívar Soberano"))
+            // Names in SPANISH, because they are user-facing copy in an app
+            // that is Spanish everywhere else. They were English, which nothing
+            // noticed for as long as no screen rendered them — the onboarding
+            // wizard had quietly grown its own Spanish list rather than use
+            // these, which is the duplication this removes.
+            //
+            // Sentence case, per Spanish convention: the currency's descriptor
+            // is not a proper noun.
+            put("USD", CurrencyDefinition("USD", "$",  2, "Dólar estadounidense"))
+            put("VES", CurrencyDefinition("VES", "Bs.", 2, "Bolívar venezolano"))
             put("EUR", CurrencyDefinition("EUR", "€",  2, "Euro"))
-            put("BRL", CurrencyDefinition("BRL", "R$", 2, "Brazilian Real"))
-            put("GBP",  CurrencyDefinition("GBP",  "£",  2, "British Pound"))
-            put("USDT", CurrencyDefinition("USDT", "₮",  2, "Tether USD"))
-            put("JPY",  CurrencyDefinition("JPY",  "¥",  0, "Japanese Yen"))
-            put("KWD",  CurrencyDefinition("KWD",  "KD", 3, "Kuwaiti Dinar"))
+            put("BRL", CurrencyDefinition("BRL", "R$", 2, "Real brasileño"))
+            put("GBP",  CurrencyDefinition("GBP",  "£",  2, "Libra esterlina"))
+            put("USDT", CurrencyDefinition("USDT", "₮",  2, "Tether"))
+            put("JPY",  CurrencyDefinition("JPY",  "¥",  0, "Yen japonés"))
+            put("KWD",  CurrencyDefinition("KWD",  "KD", 3, "Dinar kuwaití"))
         }
 
         /**
