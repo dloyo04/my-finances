@@ -92,6 +92,7 @@ class BiyuyoShellBehaviorTest {
                         }
                     },
                     settings = { BasicText("ajustes") },
+                    categories = { BasicText("categorías") },
                     transactionDetail = { entryId, _, onEdit ->
                         BasicText(
                             "detalle $entryId",
@@ -472,6 +473,25 @@ class BiyuyoShellBehaviorTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("ajustes").assertIsDisplayed()
+    }
+
+    /**
+     * Categorías is the second of the nine to grow a real screen, so it has to
+     * stop landing on the placeholder the other seven still share.
+     *
+     * Asserted on the screen's own content, not on the tile's label: the
+     * placeholder titles itself with the destination name, so "is Categorías on
+     * screen" is true whichever of the two the menu opened.
+     */
+    @Test
+    fun `the menu's Categorias tile reaches the real categories destination`() {
+        shell()
+        tap(shellDestinations.last())
+
+        composeTestRule.onNodeWithText(MoreMenuLabels.CATEGORIES).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("categorías").assertIsDisplayed()
     }
 
     @Test

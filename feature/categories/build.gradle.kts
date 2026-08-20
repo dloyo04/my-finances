@@ -21,10 +21,10 @@ kotlin {
         }
     }
 
-    // iOS targets land here for the simplest possible reason: this half of the
-    // feature has no capability dependency at all. It draws a state somebody
-    // else assembles, and `:core:designsystem` and `:core:ui` both declare
-    // these targets already.
+    // iOS targets land here because everything below the feature declares them:
+    // `:shared:categorization` rests on `:shared:ledger` and `:shared:money`,
+    // which are pure KMP, and `:core:designsystem` and `:core:ui` declare them
+    // too. Nothing in this graph is Android-only.
     iosArm64()
     iosSimulatorArm64()
 
@@ -39,6 +39,15 @@ kotlin {
 
             implementation(project(":core:designsystem"))
             implementation(project(":core:ui"))
+
+            // The ONE capability this feature sees. `api` rather than
+            // `implementation` because Category appears in this module's own
+            // public seams — the ObserveCategories type a caller has to satisfy.
+            api(project(":shared:categorization"))
+
+            implementation(libs.lifecycle.viewmodel.compose)
+            implementation(libs.lifecycle.runtime.compose)
+            implementation(libs.koin.compose.viewmodel)
         }
 
         commonTest.dependencies {

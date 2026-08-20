@@ -98,3 +98,16 @@ data class CategoriesUiState(
     val emptyReason: CategoriesEmptyReason? = null,
     val dialog: CategoriesDialog? = null,
 )
+
+/**
+ * Which of the two things the add sheet offers the user picked.
+ *
+ * Not a parent id, because at this point there is no parent: choosing
+ * "subcategoría" opens a form whose parent field is the next thing filled in.
+ * The distinction still has to survive the trip, or the sheet may as well have
+ * offered one option.
+ */
+enum class CategoryCreationKind {
+    Root,
+    Nested,
+}

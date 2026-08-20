@@ -57,6 +57,9 @@ data object MovementsRoute
 data object TransactionsSeeAllRoute
 
 @Serializable
+data object CategoriesRoute
+
+@Serializable
 data object SettingsRoute
 
 /**
@@ -194,6 +197,7 @@ fun BiyuyoShell(
     dashboard: @Composable (onEntryClick: (String) -> Unit, onSeeAllTransactions: () -> Unit) -> Unit,
     movements: @Composable (onEntryClick: (String) -> Unit, onBack: (() -> Unit)?) -> Unit,
     settings: @Composable () -> Unit,
+    categories: @Composable () -> Unit,
     transactionDetail: @Composable (entryId: String, onBack: () -> Unit, onEdit: (String) -> Unit) -> Unit,
     editTransaction: @Composable (entryId: String, onBack: () -> Unit, onSaved: () -> Unit) -> Unit,
     navController: NavHostController = rememberNavController(),
@@ -233,6 +237,7 @@ fun BiyuyoShell(
             composable<MovementsRoute> { movements(onEntryClick, null) }
             composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
             composable<SettingsRoute> { settings() }
+            composable<CategoriesRoute> { categories() }
             composable<ComingSoonRoute> { comingSoonBackStackEntry ->
                 val route = comingSoonBackStackEntry.toRoute<ComingSoonRoute>()
                 ComingSoonScreen(
@@ -293,10 +298,10 @@ fun BiyuyoShell(
                 // out over the screen it was opened from, and reversing the
                 // order plays that exit over the destination instead.
                 moreMenuOpen = false
-                if (key == ShellDestinationKey.SETTINGS) {
-                    navController.openTab(SettingsRoute)
-                } else {
-                    navController.navigate(ComingSoonRoute(key)) { launchSingleTop = true }
+                when (key) {
+                    ShellDestinationKey.SETTINGS -> navController.openTab(SettingsRoute)
+                    ShellDestinationKey.CATEGORIES -> navController.openTab(CategoriesRoute)
+                    else -> navController.navigate(ComingSoonRoute(key)) { launchSingleTop = true }
                 }
             },
             onOpenSettings = {
