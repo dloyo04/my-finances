@@ -51,3 +51,12 @@ val selectionGridIconSize: Dp = 20.dp
  * Design Tokens clause 3).
  */
 val emptyStateIconSize: Dp = 48.dp
+
+/**
+ * The caret that opens and closes a collapsible group. Shares a value with
+ * [infoRowIconSize] but not a role: that one is sized to sit centered inside a
+ * 36 tile, while this one is measured against the 18 leader column the category
+ * tree reserves for it. Tying them together would move the caret whenever an
+ * info row's tile changed.
+ */
+val collapseCaretIconSize: Dp = 19.dp
