@@ -50,6 +50,34 @@ enum class CategoriesTab {
 }
 
 /**
+ * Whatever is currently sitting over the list, or `null` for nothing.
+ *
+ * One nullable slot rather than a flag per surface, because these are mutually
+ * exclusive in a way three booleans cannot express: two of them open on the
+ * same gesture and differ only by an answer the screen is not allowed to know.
+ * A set of flags would make "confirming an archive while the add sheet is up" a
+ * representable state that nothing would ever mean to produce.
+ */
+sealed interface CategoriesDialog {
+
+    /**
+     * Carries [categoryId] as well as [name] because confirming has to act on
+     * the row that was tapped, and a name is not an identity — two categories
+     * under different parents may share one.
+     */
+    data class ConfirmArchive(val categoryId: String, val name: String) : CategoriesDialog
+
+    /**
+     * The refusal, which is an ACKNOWLEDGEMENT and not a question: there is
+     * nothing here for the user to decide, so it offers no cancel.
+     */
+    data class SystemBlocked(val name: String) : CategoriesDialog
+
+    /** Which kind of category to create — the sheet the header's action opens. */
+    data object AddChoice : CategoriesDialog
+}
+
+/**
  * Everything the categories screen renders.
  *
  * [collapsedIds] rather than an expanded set, which is not a coin flip: the
@@ -68,4 +96,5 @@ data class CategoriesUiState(
     val groups: List<CategoryGroupUiState> = emptyList(),
     val collapsedIds: Set<String> = emptySet(),
     val emptyReason: CategoriesEmptyReason? = null,
+    val dialog: CategoriesDialog? = null,
 )

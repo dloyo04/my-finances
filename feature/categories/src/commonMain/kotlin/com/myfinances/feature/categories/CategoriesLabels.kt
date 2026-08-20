@@ -39,4 +39,37 @@ object CategoriesLabels {
 
     const val EXPAND_DESCRIPTION = "Mostrar subcategorías"
     const val COLLAPSE_DESCRIPTION = "Ocultar subcategorías"
+
+    const val CANCEL = "Cancelar"
+
+    fun archiveDialogTitle(name: String) = "¿Archivar \"$name\"?"
+
+    /**
+     * Says what survives before it says what stops. A user archiving a category
+     * is usually worried about the history filed under it, and answering that
+     * first is what makes the rest read as a limit rather than a loss.
+     */
+    const val ARCHIVE_DIALOG_BODY =
+        "Se moverá a Archivadas. Las transacciones existentes conservan esta " +
+            "categoría, pero no vas a poder elegirla para movimientos nuevos."
+    const val ARCHIVE_DIALOG_CONFIRM = "Archivar"
+
+    fun blockedDialogTitle(name: String) = "\"$name\" es una categoría del sistema"
+
+    /**
+     * Ends with what the user CAN do. A refusal that stops at "no" leaves them
+     * with nowhere to go, and both of these are real answers to what they were
+     * probably trying to achieve.
+     */
+    const val BLOCKED_DIALOG_BODY =
+        "Las categorías del sistema no se pueden archivar ni eliminar — Biyuyo " +
+            "las necesita para funcionar correctamente. Puedes cambiar su ícono y " +
+            "color, o simplemente dejar de usarla."
+    const val BLOCKED_DIALOG_CONFIRM = "Entendido"
+
+    const val ADD_SHEET_TITLE = "Nueva categoría"
+    const val ADD_ROOT_TITLE = "Categoría raíz"
+    const val ADD_ROOT_BODY = "Aparece en el nivel principal, junto a Alimentación o Transporte."
+    const val ADD_CHILD_TITLE = "Subcategoría"
+    const val ADD_CHILD_BODY = "Va anidada dentro de una categoría existente."
 }
