@@ -120,6 +120,10 @@ private fun Screen(state: CategoriesUiState) {
         onRowClick = {},
         onArchiveClick = {},
         onAddClick = {},
+        onDismissDialog = {},
+        onConfirmArchive = {},
+        onAddRoot = {},
+        onAddChild = {},
     )
 }
 
@@ -148,6 +152,43 @@ class CategoriesScreenshotTest {
     @Test
     fun `the archived tab renders as a flat list with breadcrumbs`() {
         composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(archivedState) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    /**
+     * The three overlays get one golden each, and each one is captured OVER the
+     * tree rather than alone. A dialog rendered on an empty ground proves it
+     * draws; a dialog rendered over the list is the only way to see that the
+     * scrim actually separates it from what it interrupts.
+     */
+    @Test
+    fun `the archive question renders over the list`() {
+        val state = activeState.copy(
+            dialog = CategoriesDialog.ConfirmArchive(
+                categoryId = "cat-pets",
+                name = "Mascotas",
+            ),
+        )
+        composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(state) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `the system refusal renders over the list`() {
+        val state = activeState.copy(
+            dialog = CategoriesDialog.SystemBlocked(name = "Alimentación"),
+        )
+        composeTestRule.setContent { CategoriesFrame(darkTheme = true) { Screen(state) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `the add sheet renders over the list`() {
+        val state = activeState.copy(dialog = CategoriesDialog.AddChoice)
+        composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(state) } }
 
         composeTestRule.onRoot().captureRoboImage()
     }
