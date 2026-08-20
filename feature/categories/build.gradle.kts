@@ -1,0 +1,68 @@
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
+}
+
+kotlin {
+    android {
+        namespace = "com.myfinances.feature.categories"
+        compileSdk = 37
+        minSdk = 26
+
+        withHostTestBuilder {}.configure {
+            isIncludeAndroidResources = true
+        }
+
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
+    }
+
+    // iOS targets land here for the simplest possible reason: this half of the
+    // feature has no capability dependency at all. It draws a state somebody
+    // else assembles, and `:core:designsystem` and `:core:ui` both declare
+    // these targets already.
+    iosArm64()
+    iosSimulatorArm64()
+
+    jvmToolchain(21)
+
+    sourceSets {
+        commonMain.dependencies {
+            implementation(compose.runtime)
+            implementation(compose.ui)
+            implementation(compose.foundation)
+            implementation(compose.components.uiToolingPreview)
+
+            implementation(project(":core:designsystem"))
+            implementation(project(":core:ui"))
+        }
+
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+        }
+
+        getByName("androidHostTest").dependencies {
+            implementation(libs.kotlin.test.junit)
+            implementation(libs.junit)
+            implementation(libs.robolectric)
+            implementation(libs.androidx.test.core)
+            implementation(libs.compose.ui.test.junit4)
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.roborazzi.core)
+            implementation(libs.roborazzi.compose)
+        }
+    }
+}
+
+roborazzi {
+    outputDir.set(file("src/androidHostTest/screenshots"))
+
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    separateOutputDirs.set(true)
+}
