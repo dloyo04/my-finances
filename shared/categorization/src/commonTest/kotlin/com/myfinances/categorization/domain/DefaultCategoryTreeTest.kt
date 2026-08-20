@@ -60,4 +60,32 @@ class DefaultCategoryTreeTest {
     fun `every seeded category is a system default`() {
         assertTrue(DefaultCategoryTree.categories().all { it.isSystemDefault })
     }
+
+    /**
+     * A blank key is worse than a wrong one. A wrong key is visible — the row
+     * wears the fallback glyph and somebody notices; a null one renders exactly
+     * the same and reads as "the user has not chosen yet", which is a lie about
+     * a category the user never created.
+     *
+     * Whether each key names something the design system can actually draw is
+     * checked where both halves are visible at once, which is the composition
+     * root. This module cannot see a glyph and should not learn to.
+     */
+    @Test
+    fun `every seeded category arrives with an icon and a colour`() {
+        DefaultCategoryTree.categories().forEach { category ->
+            assertTrue(!category.icon.isNullOrBlank(), category.id)
+            assertTrue(!category.color.isNullOrBlank(), category.id)
+        }
+    }
+
+    @Test
+    fun `a seeded child wears its parent colour`() {
+        val categories = DefaultCategoryTree.categories()
+        val colorById = categories.associate { it.id to it.color }
+
+        categories.filter { it.parentId != null }.forEach { child ->
+            assertEquals(colorById[child.parentId], child.color, child.id)
+        }
+    }
 }
