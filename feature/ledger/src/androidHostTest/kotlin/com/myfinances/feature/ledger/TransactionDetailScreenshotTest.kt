@@ -7,11 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.tallPhoneViewport
 import com.myfinances.ledger.domain.DebtDirection
 import com.myfinances.ledger.domain.DebtInfo
 import com.myfinances.ledger.domain.DebtStatus
@@ -31,9 +31,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Instant
 
-/** A calibration, not a token — same reasoning as [DashboardScreenshotTest]'s own `phoneViewport`. */
-private val phoneViewport = DpSize(width = 360.dp, height = 720.dp)
-
 /**
  * A duplicate of [DashboardScreenshotTest]'s own `DashboardFrame` rather than a reuse of it: test
  * source sets are not published, so a consumer module cannot import another module's test code.
@@ -45,7 +42,7 @@ private fun TransactionDetailFrame(darkTheme: Boolean = false, content: @Composa
     BiyuyoTheme(darkTheme = darkTheme) {
         Box(
             modifier = Modifier
-                .size(phoneViewport)
+                .size(tallPhoneViewport)
                 .background(BiyuyoTheme.colors.background),
         ) {
             content()

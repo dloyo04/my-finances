@@ -7,10 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.tallPhoneViewport
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.money.CurrencyCode
 import com.myfinances.reporting.domain.AccountOption
@@ -21,9 +21,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-
-/** A calibration, not a token — same reasoning as [TransactionDetailScreenshotTest]'s own `phoneViewport`. */
-private val phoneViewport = DpSize(width = 360.dp, height = 720.dp)
 
 /**
  * A duplicate of [TransactionDetailScreenshotTest]'s own frame rather than a reuse of it: test
@@ -36,7 +33,7 @@ private fun EditTransactionFrame(darkTheme: Boolean = false, content: @Composabl
     BiyuyoTheme(darkTheme = darkTheme) {
         Box(
             modifier = Modifier
-                .size(phoneViewport)
+                .size(tallPhoneViewport)
                 .background(BiyuyoTheme.colors.background),
         ) {
             content()
