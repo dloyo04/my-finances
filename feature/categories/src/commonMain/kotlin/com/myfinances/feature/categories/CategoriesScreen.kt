@@ -37,6 +37,7 @@ import com.adamglin.phosphoricons.regular.TreeStructure
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.entitySwatchOrFallback
 import com.myfinances.designsystem.dimension.collapseCaretIconSize
+import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.designsystem.icon.entityIconFor
 import com.myfinances.ui.button.FilledIconButton
@@ -57,13 +58,30 @@ import com.myfinances.ui.toggle.SegmentedToggle
  * The column the caret sits in, whether or not a caret is drawn there. Roots
  * with no children still reserve it, which is what keeps every tile in the list
  * on one vertical line instead of shifting left on childless rows.
+ *
+ * Measured off the categories reference screen, not picked from the spacing
+ * scale: it is the width of one specific glyph's gutter in one row layout, so
+ * a spacing token would let an unrelated screen inherit a number that only
+ * means something here.
  */
 private val leaderColumnWidth: Dp = 18.dp
 
-/** The glyph in a row's trailing action, one step down from the row's own tile. */
+/**
+  * The glyph in a row's trailing action, one step down from the row's own tile.
+  *
+  * A calibration rather than a token: it is defined by the tile beside it, so
+  * it has to move if that tile does, and an icon-size token would hide that
+  * dependency behind a shared name.
+  */
 private val rowActionIconSize: Dp = 17.dp
 
-/** How far a child row is inset past its parent's tile. */
+/**
+  * How far a child row is inset past its parent's tile.
+  *
+  * Measured off the reference screen. Not a spacing token because it is not a
+  * gap between two things — it is the distance that lines a child up under its
+  * parent's label, and it changes only if that tile's geometry does.
+  */
 private val childRowIndent: Dp = 40.dp
 
 /**
@@ -164,7 +182,7 @@ private fun CategoriesContent(
                 contentPadding = PaddingValues(
                     start = spacing.lg,
                     end = spacing.lg,
-                    bottom = spacing.xxl,
+                    bottom = dockClearance,
                 ),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {

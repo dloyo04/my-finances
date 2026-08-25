@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.color.NavigationAccent
 import com.myfinances.designsystem.color.navigationAccentless
 import com.myfinances.ui.icon.BiyuyoIcon
@@ -45,12 +46,7 @@ private val tileTopPadding: Dp = 15.dp
 private val tileHorizontalPadding: Dp = 6.dp
 private val tileBottomPadding: Dp = 13.dp
 
-/**
- * The sheet's own bottom padding. Large on purpose: the dock FLOATS over the
- * content rather than reserving layout space, so without this the last row of
- * tiles renders underneath it and cannot be tapped.
- */
-private val sheetBottomPadding: Dp = 96.dp
+
 
 /** Transcribed: the sheet pads `14px 18px`, and its header sits 14 above the grid. */
 private val sheetTopPadding: Dp = 14.dp
@@ -118,7 +114,7 @@ fun MoreMenuSheet(
                     start = sheetHorizontalPadding,
                     end = sheetHorizontalPadding,
                     top = sheetTopPadding,
-                    bottom = sheetBottomPadding,
+                    bottom = dockClearance,
                 ),
         ) {
             Row(

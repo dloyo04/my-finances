@@ -17,6 +17,20 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.Bank
+import com.adamglin.phosphoricons.regular.ChartBar
+import com.adamglin.phosphoricons.regular.House
+import com.adamglin.phosphoricons.regular.SquaresFour
+import com.myfinances.ui.dock.BiyuyoDock
+import com.myfinances.ui.dock.DockItem
 
 /**
  * A duplicate of the frames in `core/ui` and the other features rather than a
@@ -197,6 +211,55 @@ class CategoriesScreenshotTest {
             emptyReason = CategoriesEmptyReason.NothingArchived,
         )
         composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(empty) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    /**
+     * The list captured UNDER the dock that floats over it.
+     *
+     * This is the frame the first pass did not have, and the defect it exists to
+     * catch shipped because of that: the dock reserves no layout space, so a
+     * golden without it shows a list whose last row is perfectly readable and a
+     * device that renders the same row underneath the navigation. A screenshot of
+     * a scrolling surface without the chrome floating over it proves nothing
+     * about the bottom of the list.
+     *
+     * Scrolled to the end on purpose — the bug is invisible from the top.
+     */
+    @Test
+    fun `the last row of the list clears the dock`() {
+        val many = activeState.copy(
+            collapsedIds = emptySet(),
+            groups = activeState.groups + (1..6).map { index ->
+                CategoryGroupUiState(
+                    root = row("cat-extra-$index", "Categoría $index", "tag", "purple", isSystem = false),
+                )
+            },
+        )
+        composeTestRule.setContent {
+            CategoriesFrame(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Screen(many)
+                    BiyuyoDock(
+                        items = listOf(
+                            DockItem("Inicio", PhosphorIcons.Regular.House),
+                            DockItem("Cuentas", PhosphorIcons.Regular.Bank),
+                            DockItem("Reportes", PhosphorIcons.Regular.ChartBar),
+                            DockItem("Más", PhosphorIcons.Regular.SquaresFour),
+                        ),
+                        selectedIndex = 3,
+                        onSelect = {},
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(BiyuyoTheme.spacing.md),
+                    )
+                }
+            }
+        }
+        // A LazyColumn never composed the last row, so it cannot be found and then
+        // scrolled to — the scroll has to be what brings it into existence.
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Categoría 6"))
 
         composeTestRule.onRoot().captureRoboImage()
     }
