@@ -55,6 +55,26 @@ val goalSwatchKeys: List<String> = listOf("green", "blue", "purple", "pink", "am
 fun entitySwatchFor(key: String): EntitySwatch? = entitySwatches.firstOrNull { it.key == key }
 
 /**
+ * What an entity wears when nobody has chosen for it, or when what they chose
+ * is no longer in the palette.
+ */
+const val entitySwatchFallbackKey: String = "green"
+
+/**
+ * Resolves a persisted key to the swatch it names, falling back rather than
+ * returning null — the mirror of `entityIconFor`.
+ *
+ * A screen that draws a row has no useful answer to "no colour": it still has
+ * to paint a tile. Leaving it to the call site produced the same
+ * `?: entitySwatchFor("green")!!` in two screens, where the literal key and the
+ * forced unwrap were both invisible until one of them was wrong. This puts the
+ * choice in one place and removes the `!!` entirely.
+ */
+fun entitySwatchOrFallback(key: String?): EntitySwatch =
+    entitySwatches.firstOrNull { it.key == key }
+        ?: entitySwatches.first { it.key == entitySwatchFallbackKey }
+
+/**
  * The tint this swatch sits on in the theme currently in force.
  *
  * The branch belongs here rather than at each call site: a picker, a preview

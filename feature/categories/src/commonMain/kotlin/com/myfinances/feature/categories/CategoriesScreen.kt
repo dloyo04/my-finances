@@ -35,11 +35,12 @@ import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.Tag
 import com.adamglin.phosphoricons.regular.TreeStructure
 import com.myfinances.designsystem.BiyuyoTheme
-import com.myfinances.designsystem.color.entitySwatchFor
+import com.myfinances.designsystem.color.entitySwatchOrFallback
 import com.myfinances.designsystem.dimension.collapseCaretIconSize
 import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.designsystem.icon.entityIconFor
 import com.myfinances.ui.button.FilledIconButton
+import com.myfinances.ui.button.IconActionButton
 import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.card.CollapseCaret
 import com.myfinances.ui.card.CollapsibleGroupCard
@@ -388,7 +389,7 @@ private fun CategoryIdentity(
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
-    val swatch = entitySwatchFor(row.colorKey.orEmpty()) ?: entitySwatchFor("green")!!
+    val swatch = entitySwatchOrFallback(row.colorKey)
 
     Row(
         modifier = modifier,
@@ -458,12 +459,11 @@ private fun RowAction(
         }
     }
 
-    BiyuyoIcon(
+    IconActionButton(
         icon = icon,
         contentDescription = "$description ${row.name}",
-        tint = BiyuyoTheme.colors.onSurface3,
+        onClick = onClick,
         size = rowActionIconSize,
-        modifier = Modifier.clickable(onClick = onClick),
     )
 }
 
