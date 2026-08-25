@@ -1,6 +1,7 @@
 package com.myfinances.android.di
 
 import com.myfinances.android.startup.StartupViewModel
+import com.myfinances.categorization.domain.CategoryTreeSeeder
 import com.myfinances.android.BuildConfig
 import com.myfinances.feature.categories.di.categoriesFeatureModule
 import com.myfinances.feature.ledger.di.ledgerFeatureModule
@@ -23,9 +24,11 @@ val appModule = module {
     viewModel {
         val hasCompletedSetup: HasCompletedSetupUseCase = get()
         val hydrateBaseCurrency: HydrateBaseCurrencyUseCase = get()
+        val categoryTreeSeeder: CategoryTreeSeeder = get()
         StartupViewModel(
             hasCompletedSetup = { hasCompletedSetup() },
             hydrateBaseCurrency = { hydrateBaseCurrency() },
+            reconcileSystemCategories = { categoryTreeSeeder.reconcileSystemCategories() },
         )
     }
 }

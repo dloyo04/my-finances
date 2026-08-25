@@ -12,6 +12,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 /**
  * Records what startup asked for and in which order, and can be told to fail.
@@ -24,6 +26,7 @@ private class StartupProbe(
     private val setupComplete: Boolean = true,
     private val hydrationFailures: Int = 0,
     private val queryFailure: Throwable? = null,
+    private val reconcileFailure: Throwable? = null,
 ) {
     val calls = mutableListOf<String>()
     private var hydrationsAttempted = 0
@@ -40,9 +43,15 @@ private class StartupProbe(
         return setupComplete
     }
 
+    suspend fun reconcileSystemCategories() {
+        calls += RECONCILE
+        reconcileFailure?.let { throw it }
+    }
+
     companion object {
         const val HYDRATE = "hydrate"
         const val QUERY = "query"
+        const val RECONCILE = "reconcile"
     }
 }
 
@@ -70,6 +79,7 @@ class StartupViewModelTest {
     private fun viewModel(probe: StartupProbe) = StartupViewModel(
         hasCompletedSetup = probe::hasCompletedSetup,
         hydrateBaseCurrency = probe::hydrateBaseCurrency,
+        reconcileSystemCategories = probe::reconcileSystemCategories,
     )
 
     @Test
@@ -110,7 +120,13 @@ class StartupViewModelTest {
 
         advanceUntilIdle()
 
-        assertEquals(listOf(StartupProbe.HYDRATE, StartupProbe.QUERY), probe.calls)
+        // The WHOLE list, not just the pair: the repair was added after this test
+        // and appending it silently is exactly what an exact assertion is for.
+        // It runs last on purpose — it is the only step that is not load-bearing.
+        assertEquals(
+            listOf(StartupProbe.HYDRATE, StartupProbe.QUERY, StartupProbe.RECONCILE),
+            probe.calls,
+        )
     }
 
     @Test
@@ -195,5 +211,55 @@ class StartupViewModelTest {
             vm.state.value,
             "a cancelled scope must not be shown to the user as a broken database",
         )
+    }
+
+    /**
+     * The repair runs for an install that already finished setup — that is the
+     * only kind that can be carrying categories an older version seeded.
+     */
+    @Test
+    fun `an existing install repairs its seeded categories on the way in`() = runTest(dispatcher) {
+        val probe = StartupProbe(setupComplete = true)
+        val viewModel = viewModel(probe)
+
+        advanceUntilIdle()
+
+        assertEquals(StartupState.Ready, viewModel.state.value)
+        assertTrue(StartupProbe.RECONCILE in probe.calls)
+    }
+
+    /**
+     * A first run must NOT repair: setup writes a correct tree moments later, so
+     * running it here reads the database for nothing before the wizard has even
+     * created anything to read.
+     */
+    @Test
+    fun `a fresh install does not repair a tree it has not seeded yet`() = runTest(dispatcher) {
+        val probe = StartupProbe(setupComplete = false)
+        val viewModel = viewModel(probe)
+
+        advanceUntilIdle()
+
+        assertEquals(StartupState.FirstRun, viewModel.state.value)
+        assertFalse(StartupProbe.RECONCILE in probe.calls)
+    }
+
+    /**
+     * The whole point of isolating the repair. It is cosmetic — the app works
+     * with the old names — so a repair that cannot run must never be able to keep
+     * the user out of their own data. Asserted on Ready rather than on "no
+     * exception": the outer catch would swallow it too, and turn it into Failed.
+     */
+    @Test
+    fun `a repair that fails still lets the user in`() = runTest(dispatcher) {
+        val probe = StartupProbe(
+            setupComplete = true,
+            reconcileFailure = IllegalStateException("category write rejected"),
+        )
+        val viewModel = viewModel(probe)
+
+        advanceUntilIdle()
+
+        assertEquals(StartupState.Ready, viewModel.state.value)
     }
 }
