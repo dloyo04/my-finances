@@ -58,5 +58,29 @@ val emptyStateIconSize: Dp = 48.dp
  * 36 tile, while this one is measured against the 18 leader column the category
  * tree reserves for it. Tying them together would move the caret whenever an
  * info row's tile changed.
+ *
+ * Clause 3 is not in play here, and the distinction is worth stating because
+ * the numbers invite the opposite reading. That clause promotes a PRIVATE
+ * constant once a second caller wants it, so that one value has one name.
+ * These are already two named tokens, each derived from a different parent
+ * dimension; they agree at 19 today by arithmetic, not by intent. Collapsing
+ * them would not remove a duplicate, it would invent a coupling — and the next
+ * time a tile or a leader column moves, whichever one did not move would move
+ * with it.
  */
 val collapseCaretIconSize: Dp = 19.dp
+
+/**
+ * A glyph that stands alone as a bar's action — the close cross on an edit
+ * form's top bar, the shell's own centre affordance.
+ *
+ * Bigger than [smallGlyphIconSize] because nothing else marks it: these have
+ * no tile, no fill and no label, so the glyph itself is the whole target.
+ *
+ * A token because a second call site wanted the same number, which is what
+ * clause 3 names. The two roles are not identical — one exits a form, the
+ * other opens the shell's action — but they are the same KIND of thing at the
+ * same size, and two private copies of one number is a token nobody has named
+ * yet.
+ */
+val barActionIconSize: Dp = 26.dp
