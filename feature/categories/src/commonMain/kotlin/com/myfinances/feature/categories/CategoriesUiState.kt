@@ -1,5 +1,7 @@
 package com.myfinances.feature.categories
 
+import com.myfinances.categorization.domain.CategoryKind
+
 /**
  * One row in the tree, already resolved to what the screen draws.
  *
@@ -22,12 +24,27 @@ data class CategoryRowUiState(
      * away from the other.
      */
     val breadcrumb: String? = null,
+    /**
+     * How far down the tree this row sits: 0 for a root, 1 for its child, 2
+     * for a grandchild. `CategoryTreeService` allows three levels, so a group
+     * is a flat list carrying its depth rather than a nested structure — the
+     * collapse still belongs to the ROOT, and nesting the type would invite a
+     * per-level collapse the reference screen does not have.
+     */
+    val depth: Int = 0,
 )
 
-/** A root and whatever hangs off it. */
+/**
+ * A root and every descendant under it, flattened in the order they are drawn
+ * and each carrying its own [CategoryRowUiState.depth].
+ *
+ * [descendants] rather than `children`, because the list is no longer only one
+ * level: a grandchild is legal — `CategoryTreeService.MAX_DEPTH` is 3 — and a
+ * name that says "children" is how one went missing from this screen.
+ */
 data class CategoryGroupUiState(
     val root: CategoryRowUiState,
-    val children: List<CategoryRowUiState> = emptyList(),
+    val descendants: List<CategoryRowUiState> = emptyList(),
 )
 
 /**
@@ -75,6 +92,14 @@ sealed interface CategoriesDialog {
 
     /** Which kind of category to create — the sheet the header's action opens. */
     data object AddChoice : CategoriesDialog
+
+    /**
+     * The sheet's second step, reached only from [AddChoice] by choosing a root
+     * category. A root needs an explicit income-or-expense answer before it can
+     * exist at all — a nested category never reaches this step, because it
+     * inherits its parent's kind instead.
+     */
+    data object AddRootKind : CategoriesDialog
 }
 
 /**
@@ -100,14 +125,18 @@ data class CategoriesUiState(
 )
 
 /**
- * Which of the two things the add sheet offers the user picked.
+ * Which of the two things the add sheet offers the user picked, and — for a
+ * root category — which [CategoryKind] it will carry.
  *
- * Not a parent id, because at this point there is no parent: choosing
- * "subcategoría" opens a form whose parent field is the next thing filled in.
- * The distinction still has to survive the trip, or the sheet may as well have
- * offered one option.
+ * A sealed interface rather than a bare enum because [Root] is not complete
+ * without an answer the sheet's second step collects: a root category cannot
+ * exist without a kind, so the type that reports the choice is the type that
+ * carries it. [Nested] stays a plain object — it carries no parent id, because
+ * at this point there is no parent: choosing "subcategoría" opens a form whose
+ * parent field is the next thing filled in, and the nested category inherits
+ * its kind from whichever parent is chosen there.
  */
-enum class CategoryCreationKind {
-    Root,
-    Nested,
+sealed interface CategoryCreationKind {
+    data class Root(val kind: CategoryKind) : CategoryCreationKind
+    data object Nested : CategoryCreationKind
 }

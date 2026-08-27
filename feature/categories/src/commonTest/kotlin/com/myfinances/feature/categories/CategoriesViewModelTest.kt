@@ -58,6 +58,9 @@ class CategoriesViewModelTest {
     private val restaurants = category("cat-restaurants", "Restaurantes", parentId = "cat-food", sortOrder = 2)
     private val pets = category("cat-pets", "Mascotas", sortOrder = 2)
 
+    /** The third level the domain allows: Alimentación › Supermercado › Frutas. */
+    private val fruit = category("cat-fruit", "Frutas", parentId = "cat-groceries", sortOrder = 1)
+
     private fun viewModel(
         categories: List<Category>,
         onArchive: (String) -> Unit = {},
@@ -78,7 +81,49 @@ class CategoriesViewModelTest {
         assertEquals(listOf("cat-food", "cat-pets"), groups.map { it.root.id })
         assertEquals(
             listOf("cat-groceries", "cat-restaurants"),
-            groups.first().children.map { it.id },
+            groups.first().descendants.map { it.id },
+        )
+    }
+
+    /**
+     * `CategoryTreeService` allows three levels, so all three have to reach the
+     * screen. Asserted with the DEPTHS as well as the order, because a flat
+     * list in the right order and a flat list that forgot which level each row
+     * sits on look identical from the ids alone — and the second one draws a
+     * grandchild beside its own parent.
+     */
+    @Test
+    fun `a grandchild reaches the screen under its own parent`() = runTest(dispatcher) {
+        val viewModel = viewModel(listOf(fruit, restaurants, food, groceries))
+
+        advanceUntilIdle()
+
+        val group = viewModel.state.value.groups.single()
+        assertEquals(0, group.root.depth)
+        assertEquals(
+            listOf("cat-groceries" to 1, "cat-fruit" to 2, "cat-restaurants" to 1),
+            group.descendants.map { it.id to it.depth },
+        )
+    }
+
+    /**
+     * The archived tab is flat, so the breadcrumb is the only thing saying
+     * where a row came from. One parent name is not enough at three levels:
+     * "Supermercado › subcategoría" would read the same for a grandchild of
+     * Alimentación as for a child of a different root that also owns a
+     * Supermercado.
+     */
+    @Test
+    fun `an archived grandchild names its whole ancestry`() = runTest(dispatcher) {
+        val viewModel = viewModel(listOf(food, groceries, fruit.copy(archivedAt = archivedAt)))
+
+        advanceUntilIdle()
+
+        viewModel.onTabSelect(CategoriesTab.Archived)
+
+        assertEquals(
+            listOf("Alimentación › Supermercado" + CategoriesLabels.BREADCRUMB_CHILD_SUFFIX),
+            viewModel.state.value.groups.map { it.root.breadcrumb },
         )
     }
 
@@ -93,7 +138,7 @@ class CategoriesViewModelTest {
 
         advanceUntilIdle()
 
-        assertEquals(emptyList(), viewModel.state.value.groups.first().children)
+        assertEquals(emptyList(), viewModel.state.value.groups.first().descendants)
     }
 
     /**
@@ -214,5 +259,47 @@ class CategoriesViewModelTest {
         advanceUntilIdle()
 
         assertTrue("cat-food" in viewModel.state.value.collapsedIds)
+    }
+
+    /**
+     * The whole add sheet as ONE chain, because the transitions only mean
+     * anything together. Asserting "the callback fired" in one test and "this
+     * pre-built state renders the kind step" in another leaves the seam
+     * between them — the part that can actually break — covered by neither.
+     */
+    @Test
+    fun `the add sheet walks from the first choice to the kind step and back`() = runTest(dispatcher) {
+        val viewModel = viewModel(categories = emptyList())
+        advanceUntilIdle()
+
+        viewModel.onAddClick()
+        assertEquals(CategoriesDialog.AddChoice, viewModel.state.value.dialog)
+
+        viewModel.onAddRootChosen()
+        assertEquals(CategoriesDialog.AddRootKind, viewModel.state.value.dialog)
+
+        viewModel.onBackToAddChoice()
+        assertEquals(CategoriesDialog.AddChoice, viewModel.state.value.dialog)
+    }
+
+    /**
+     * Picking a kind is the sheet's last question, so nothing is left holding
+     * it open. Dismissing from the kind step has to land in the same place —
+     * never on a stranded first step reappearing underneath.
+     */
+    @Test
+    fun `the sheet closes once a kind is picked and closes on dismiss too`() = runTest(dispatcher) {
+        val viewModel = viewModel(categories = emptyList())
+        advanceUntilIdle()
+
+        viewModel.onAddClick()
+        viewModel.onAddRootChosen()
+        viewModel.onRootKindChosen()
+        assertNull(viewModel.state.value.dialog)
+
+        viewModel.onAddClick()
+        viewModel.onAddRootChosen()
+        viewModel.onDismissDialog()
+        assertNull(viewModel.state.value.dialog)
     }
 }

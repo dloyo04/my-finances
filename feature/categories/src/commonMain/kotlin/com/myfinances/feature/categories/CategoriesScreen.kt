@@ -1,5 +1,12 @@
 package com.myfinances.feature.categories
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,11 +41,13 @@ import com.adamglin.phosphoricons.regular.LockSimple
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.Tag
 import com.adamglin.phosphoricons.regular.TreeStructure
+import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.entitySwatchOrFallback
 import com.myfinances.designsystem.dimension.collapseCaretIconSize
 import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.dimension.emptyStateIconSize
+import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
 import com.myfinances.designsystem.icon.entityIconFor
 import com.myfinances.ui.button.FilledIconButton
 import com.myfinances.ui.button.IconActionButton
@@ -108,7 +117,9 @@ fun CategoriesScreen(
     onAddClick: () -> Unit,
     onDismissDialog: () -> Unit,
     onConfirmArchive: (String) -> Unit,
-    onAddRoot: () -> Unit,
+    onAddRootChosen: () -> Unit,
+    onRootKindChosen: (CategoryKind) -> Unit,
+    onBackToAddChoice: () -> Unit,
     onAddChild: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -125,7 +136,9 @@ fun CategoriesScreen(
             dialog = state.dialog,
             onDismiss = onDismissDialog,
             onConfirmArchive = onConfirmArchive,
-            onAddRoot = onAddRoot,
+            onAddRootChosen = onAddRootChosen,
+            onRootKindChosen = onRootKindChosen,
+            onBackToAddChoice = onBackToAddChoice,
             onAddChild = onAddChild,
         )
     }
@@ -175,10 +188,13 @@ private fun CategoriesContent(
         )
 
         if (state.emptyReason != null) {
-            EmptyState(reason = state.emptyReason)
+            EmptyState(reason = state.emptyReason, modifier = Modifier.weight(1f))
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                // The REMAINING height, not the whole of it. Both read the
+                // same today because a Column already subtracts what it has
+                // measured, but only one of them says so.
+                modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
                     start = spacing.lg,
                     end = spacing.lg,
@@ -189,23 +205,23 @@ private fun CategoriesContent(
                 items(items = state.groups, key = { group -> group.root.id }) { group ->
                     val expanded = group.root.id !in state.collapsedIds
                     CollapsibleGroupCard(
-                        expanded = expanded && group.children.isNotEmpty(),
+                        expanded = expanded && group.descendants.isNotEmpty(),
                         onHeaderClick = { onRowClick(group.root.id) },
                         header = {
                             CategoryRootRow(
                                 row = group.root,
                                 expanded = expanded,
-                                hasChildren = group.children.isNotEmpty(),
+                                hasChildren = group.descendants.isNotEmpty(),
                                 onToggle = { onToggleGroup(group.root.id) },
                                 onActionClick = { onArchiveClick(group.root.id) },
                             )
                         },
                     ) {
-                        group.children.forEach { child ->
+                        group.descendants.forEach { descendant ->
                             CategoryChildRow(
-                                row = child,
-                                onClick = { onRowClick(child.id) },
-                                onActionClick = { onArchiveClick(child.id) },
+                                row = descendant,
+                                onClick = { onRowClick(descendant.id) },
+                                onActionClick = { onArchiveClick(descendant.id) },
                             )
                         }
                     }
@@ -235,7 +251,9 @@ private fun CategoriesOverlay(
     dialog: CategoriesDialog?,
     onDismiss: () -> Unit,
     onConfirmArchive: (String) -> Unit,
-    onAddRoot: () -> Unit,
+    onAddRootChosen: () -> Unit,
+    onRootKindChosen: (CategoryKind) -> Unit,
+    onBackToAddChoice: () -> Unit,
     onAddChild: () -> Unit,
 ) {
     BiyuyoAlertDialog(
@@ -268,53 +286,138 @@ private fun CategoriesOverlay(
     )
 
     AddChoiceSheet(
-        visible = dialog is CategoriesDialog.AddChoice,
+        visible = dialog is CategoriesDialog.AddChoice || dialog is CategoriesDialog.AddRootKind,
+        onKindStep = dialog is CategoriesDialog.AddRootKind,
         onDismiss = onDismiss,
-        onAddRoot = onAddRoot,
+        onAddRootChosen = onAddRootChosen,
+        onRootKindChosen = onRootKindChosen,
+        onBackToAddChoice = onBackToAddChoice,
         onAddChild = onAddChild,
     )
 }
 
+/**
+ * One sheet across both steps, not two — the content swaps underneath a single
+ * [BiyuyoBottomSheet] so the sheet itself never re-enters, only what it holds.
+ * [onKindStep] selects which step is drawn; the sheet stays visible for both.
+ */
 @Composable
 private fun AddChoiceSheet(
     visible: Boolean,
+    onKindStep: Boolean,
     onDismiss: () -> Unit,
-    onAddRoot: () -> Unit,
+    onAddRootChosen: () -> Unit,
+    onRootKindChosen: (CategoryKind) -> Unit,
+    onBackToAddChoice: () -> Unit,
     onAddChild: () -> Unit,
+) {
+    val motion = BiyuyoTheme.motion
+
+    BiyuyoBottomSheet(visible = visible, onDismiss = onDismiss) {
+        AnimatedContent(
+            targetState = onKindStep,
+            transitionSpec = {
+                if (targetState) {
+                    slideInHorizontally(tween(motion.standard, easing = motion.enter)) { it } + fadeIn(
+                        tween(motion.standard, easing = motion.enter),
+                    ) togetherWith slideOutHorizontally(
+                        tween(motion.quick, easing = motion.exit),
+                    ) { -it } + fadeOut(tween(motion.quick, easing = motion.exit))
+                } else {
+                    slideInHorizontally(tween(motion.standard, easing = motion.enter)) { -it } + fadeIn(
+                        tween(motion.standard, easing = motion.enter),
+                    ) togetherWith slideOutHorizontally(
+                        tween(motion.quick, easing = motion.exit),
+                    ) { it } + fadeOut(tween(motion.quick, easing = motion.exit))
+                }
+            },
+        ) { showKindStep ->
+            Column {
+                if (showKindStep) {
+                    AddKindStep(onRootKindChosen = onRootKindChosen, onBack = onBackToAddChoice)
+                } else {
+                    AddChoiceStep(onAddRootChosen = onAddRootChosen, onAddChild = onAddChild, onDismiss = onDismiss)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddChoiceStep(
+    onAddRootChosen: () -> Unit,
+    onAddChild: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
 
-    BiyuyoBottomSheet(visible = visible, onDismiss = onDismiss) {
-        BasicText(
-            text = CategoriesLabels.ADD_SHEET_TITLE,
-            modifier = Modifier.padding(bottom = spacing.xs),
-            style = typography.body.copy(
-                color = colors.onSurface,
-                fontWeight = FontWeight.Bold,
-            ),
-        )
-        SheetOptionRow(
-            icon = PhosphorIcons.Regular.TreeStructure,
-            title = CategoriesLabels.ADD_ROOT_TITLE,
-            description = CategoriesLabels.ADD_ROOT_BODY,
-            trailingIcon = PhosphorIcons.Regular.CaretRight,
-            onClick = onAddRoot,
-        )
-        SheetOptionRow(
-            icon = PhosphorIcons.Regular.ArrowElbowDownRight,
-            title = CategoriesLabels.ADD_CHILD_TITLE,
-            description = CategoriesLabels.ADD_CHILD_BODY,
-            trailingIcon = PhosphorIcons.Regular.CaretRight,
-            onClick = onAddChild,
-        )
-        TextButton(
-            label = CategoriesLabels.CANCEL,
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
+    BasicText(
+        text = CategoriesLabels.ADD_SHEET_TITLE,
+        modifier = Modifier.padding(bottom = spacing.xs),
+        style = typography.body.copy(
+            color = colors.onSurface,
+            fontWeight = FontWeight.Bold,
+        ),
+    )
+    SheetOptionRow(
+        icon = PhosphorIcons.Regular.TreeStructure,
+        title = CategoriesLabels.ADD_ROOT_TITLE,
+        description = CategoriesLabels.ADD_ROOT_BODY,
+        trailingIcon = PhosphorIcons.Regular.CaretRight,
+        onClick = onAddRootChosen,
+    )
+    SheetOptionRow(
+        icon = PhosphorIcons.Regular.ArrowElbowDownRight,
+        title = CategoriesLabels.ADD_CHILD_TITLE,
+        description = CategoriesLabels.ADD_CHILD_BODY,
+        trailingIcon = PhosphorIcons.Regular.CaretRight,
+        onClick = onAddChild,
+    )
+    TextButton(
+        label = CategoriesLabels.CANCEL,
+        onClick = onDismiss,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun AddKindStep(
+    onRootKindChosen: (CategoryKind) -> Unit,
+    onBack: () -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val typography = BiyuyoTheme.typography
+    val spacing = BiyuyoTheme.spacing
+
+    BasicText(
+        text = CategoriesLabels.ADD_KIND_STEP_TITLE,
+        modifier = Modifier.padding(bottom = spacing.xs),
+        style = typography.body.copy(
+            color = colors.onSurface,
+            fontWeight = FontWeight.Bold,
+        ),
+    )
+    SheetOptionRow(
+        icon = BiyuyoSemanticIcons.income,
+        title = CategoriesLabels.ADD_KIND_INCOME_TITLE,
+        description = CategoriesLabels.ADD_KIND_INCOME_BODY,
+        trailingIcon = PhosphorIcons.Regular.CaretRight,
+        onClick = { onRootKindChosen(CategoryKind.INCOME) },
+    )
+    SheetOptionRow(
+        icon = BiyuyoSemanticIcons.expense,
+        title = CategoriesLabels.ADD_KIND_EXPENSE_TITLE,
+        description = CategoriesLabels.ADD_KIND_EXPENSE_BODY,
+        trailingIcon = PhosphorIcons.Regular.CaretRight,
+        onClick = { onRootKindChosen(CategoryKind.EXPENSE) },
+    )
+    TextButton(
+        label = CategoriesLabels.BACK,
+        onClick = onBack,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /**
@@ -380,7 +483,11 @@ private fun CategoryChildRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = childRowIndent, end = spacing.md)
+            // One indent per level, so a grandchild sits under its own parent
+            // rather than beside it. `coerceAtLeast(1)` because this row only
+            // ever draws a descendant — a depth of 0 here would be a root
+            // rendered as a child, and indenting it by nothing would hide that.
+            .padding(start = childRowIndent * row.depth.coerceAtLeast(1), end = spacing.md)
             .padding(vertical = spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -486,7 +593,7 @@ private fun RowAction(
 }
 
 @Composable
-private fun EmptyState(reason: CategoriesEmptyReason) {
+private fun EmptyState(reason: CategoriesEmptyReason, modifier: Modifier = Modifier) {
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
@@ -505,8 +612,8 @@ private fun EmptyState(reason: CategoriesEmptyReason) {
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = modifier
+            .fillMaxWidth()
             .padding(horizontal = spacing.xl)
             .padding(top = spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,

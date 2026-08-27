@@ -33,6 +33,24 @@ object CategoriesLabels {
     /** Joins a parent's name to the fact that the row under it is nested. */
     const val BREADCRUMB_CHILD_SUFFIX = " › subcategoría"
 
+    /** Separates one ancestor from the next when a row hangs more than one level deep. */
+    const val BREADCRUMB_SEPARATOR = " › "
+
+    /**
+     * Names an archived row's place by its WHOLE ancestry, outermost first.
+     *
+     * One parent name is not enough once three levels are legal: a grandchild
+     * labelled with only its parent reads as though it hung directly off that
+     * parent's parent, and two grandchildren under different roots can share a
+     * parent name.
+     */
+    fun breadcrumb(ancestorNames: List<String>): String =
+        if (ancestorNames.isEmpty()) {
+            BREADCRUMB_ROOT
+        } else {
+            ancestorNames.joinToString(BREADCRUMB_SEPARATOR) + BREADCRUMB_CHILD_SUFFIX
+        }
+
     const val ARCHIVE_ACTION_DESCRIPTION = "Archivar"
     const val UNARCHIVE_ACTION_DESCRIPTION = "Restaurar"
     const val SYSTEM_LOCKED_DESCRIPTION = "Categoría del sistema"
@@ -72,4 +90,12 @@ object CategoriesLabels {
     const val ADD_ROOT_BODY = "Aparece en el nivel principal, junto a Alimentación o Transporte."
     const val ADD_CHILD_TITLE = "Subcategoría"
     const val ADD_CHILD_BODY = "Va anidada dentro de una categoría existente."
+
+    /** The sheet's second step, reached only after choosing a root category. */
+    const val ADD_KIND_STEP_TITLE = "¿Ingreso o gasto?"
+    const val ADD_KIND_INCOME_TITLE = "Ingreso"
+    const val ADD_KIND_INCOME_BODY = "Para categorizar dinero que entra, como un sueldo."
+    const val ADD_KIND_EXPENSE_TITLE = "Gasto"
+    const val ADD_KIND_EXPENSE_BODY = "Para categorizar dinero que sale, como una compra."
+    const val BACK = "Volver"
 }
