@@ -5,6 +5,11 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Bank
@@ -13,6 +18,7 @@ import com.adamglin.phosphoricons.regular.House
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.EntitySwatch
 import com.myfinances.designsystem.color.entitySwatches
+import com.myfinances.designsystem.icon.EntityIcon
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,33 +45,68 @@ class EntityPickersBehaviorTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private val icons = listOf(
-        PhosphorIcons.Regular.House,
-        PhosphorIcons.Regular.Car,
-        PhosphorIcons.Regular.Bank,
+    private val homeIcon = EntityIcon("home", PhosphorIcons.Regular.House)
+    private val carIcon = EntityIcon("car", PhosphorIcons.Regular.Car)
+    private val bankIcon = EntityIcon("bank", PhosphorIcons.Regular.Bank)
+    private val petIcon = EntityIcon("pet", PhosphorIcons.Regular.Bank)
+    private val icons = listOf(homeIcon, carIcon, bankIcon)
+    private val iconNames = mapOf(
+        "home" to "Casa",
+        "car" to "Carro",
+        "bank" to "Banco",
+        "pet" to "Mascota",
     )
-    private val iconNames = listOf("Casa", "Carro", "Banco")
 
     @Test
-    fun `tapping an icon cell reports that cell's index and not the first`() {
-        // Three distinct cells, tap the third: a grid that always reported 0
-        // would pass a test that only checked "something was reported".
-        var reported: Int? = null
+    fun `selecting a non first icon reports its key`() {
+        // Three distinct cells, tap the LAST one: tapping the first would pass
+        // against a grid that reports the tapped cell's INDEX just as well as
+        // against one that reports its key, since both answers agree at zero.
+        var reported: EntityIcon? = null
         composeTestRule.setContent {
             BiyuyoTheme {
                 IconPickerGrid(
                     icons = icons,
-                    selectedIndex = 0,
+                    selectedKey = "pet",
                     onSelect = { reported = it },
                     selectedTint = entitySwatches.first(),
-                    nameFor = { iconNames[it] },
+                    nameFor = { iconNames.getValue(it.key) },
                 )
             }
         }
 
         composeTestRule.onNodeWithContentDescription("Banco").performClick()
 
-        assertEquals(2, reported)
+        assertEquals("bank", reported?.key)
+    }
+
+    @Test
+    fun `reordering the source list does not change which key an existing selection resolves to`() {
+        // The direct falsifier of an index-based selectedIndex implementation:
+        // shuffling the list would leave a stale index pointing at the wrong
+        // glyph, while a key-based selection still lands on "home" either way.
+        // A single composition is reordered via recomposition rather than two
+        // separate `setContent` calls, which the test rule does not support.
+        var order by mutableStateOf(listOf(carIcon, bankIcon, petIcon, homeIcon))
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                IconPickerGrid(
+                    icons = order,
+                    selectedKey = "home",
+                    onSelect = {},
+                    selectedTint = entitySwatches.first(),
+                    nameFor = { iconNames.getValue(it.key) },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Casa").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Carro").assertIsNotSelected()
+
+        order = listOf(homeIcon, carIcon, bankIcon, petIcon)
+
+        composeTestRule.onNodeWithContentDescription("Casa").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Carro").assertIsNotSelected()
     }
 
     @Test
@@ -85,6 +126,27 @@ class EntityPickersBehaviorTest {
         composeTestRule.onNodeWithContentDescription("Turquesa").performClick()
 
         assertEquals("teal", reported?.key)
+    }
+
+    @Test
+    fun `the chosen swatch announces that it is the chosen one`() {
+        // A radio-button role says an option EXISTS, not that it is taken.
+        // Colour is the only thing separating these circles on screen, so
+        // without the selected state published, anything that cannot see them
+        // knows there are eight choices and not which one is already made.
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                SwatchPickerRow(
+                    swatches = entitySwatches,
+                    selectedKey = "teal",
+                    onSelect = {},
+                    nameFor = { swatchNames.getValue(it.key) },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Turquesa").assertIsSelected()
+        composeTestRule.onNodeWithContentDescription("Verde").assertIsNotSelected()
     }
 
     @Test

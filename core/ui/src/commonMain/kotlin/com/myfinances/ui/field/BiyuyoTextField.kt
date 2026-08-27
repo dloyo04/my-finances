@@ -1,5 +1,7 @@
 package com.myfinances.ui.field
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +11,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,16 +39,30 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
  * field draws NO container of its own, so the surface, the shape and the label
  * are this component's job rather than a theme's.
  *
- * [label] is always rendered, never a placeholder that disappears on focus. A
- * label that vanishes once you start typing takes the question with it, and a
- * form where you can no longer tell what a half-filled field was asking is the
- * usual reason people abandon one.
+ * [label] is always the field's ACCESSIBLE NAME, and by default it is drawn
+ * too — never as a placeholder that disappears on focus. A label that vanishes
+ * once you start typing takes the question with it, and a form where you can no
+ * longer tell what a half-filled field was asking is the usual reason people
+ * abandon one. [showLabel] only stops it being DRAWN, for the caller that has
+ * already drawn the same question as a section heading; the name stays either
+ * way.
  *
  * [isError] recolors the label and the supporting text; it never disables the
  * field. A user who cannot edit a field cannot fix its error either.
  *
  * [supportingText] carries the hint or the error message — the caller decides
  * which, because only it knows what went wrong.
+ *
+ * VERIFIED, no change needed: the reference forms draw a 1.5px hairline
+ * around this field. `style.surfaceModifier(shapes.input, SurfaceRole.Card)`
+ * already draws one — `.border(profile.borderWidth, profile.borderColor,
+ * shape)` runs unconditionally for every [SurfaceRole.Card] surface, at
+ * `colors.outline` (solid tier, untinted) or the glass border colour
+ * (translucent tier). The width is the kit-wide `surfaceBorderWidth` (1.dp),
+ * not 1.5px — the same class of deviation as this component's own padding
+ * (12/8 rather than the reference's 15/13): the border is shared furniture
+ * across every Card surface in the kit, not a per-component value to
+ * special-case for one screen.
  */
 @Composable
 fun BiyuyoTextField(
@@ -58,22 +76,44 @@ fun BiyuyoTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
     style: SurfaceStyle = LocalSurfaceStyle.current,
+    /**
+     * Whether [label] is DRAWN. It is always the field's accessible name
+     * either way — a caller that draws its own heading above the field (via
+     * `FormSectionLabel`) still has to tell the field what it asks for, or
+     * the box becomes unreachable to anything that cannot see that heading.
+     */
+    showLabel: Boolean = true,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
+    val motion = BiyuyoTheme.motion
     val typography = BiyuyoTheme.typography
     val destructive = BiyuyoTheme.semanticColors.destructive.fg
+    // A field turning red is a user-triggered state change like any other: the
+    // error arrives because of something they just typed, so it fades in rather
+    // than flashing. Both readouts share one spec so they never disagree.
+    val errorSpec = tween<Color>(motion.quick, easing = motion.enter)
+    val labelColor by animateColorAsState(
+        if (isError) destructive else colors.onSurfaceVariant,
+        errorSpec,
+    )
+    val supportingColor by animateColorAsState(
+        if (isError) destructive else colors.onSurface3,
+        errorSpec,
+    )
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        BasicText(
-            text = label,
-            style = typography.caption.copy(
-                color = if (isError) destructive else colors.onSurfaceVariant,
-            ),
-        )
+        if (showLabel) {
+            BasicText(
+                text = label,
+                style = typography.caption.copy(
+                    color = labelColor,
+                ),
+            )
+        }
 
         Box(
             modifier = Modifier
@@ -116,7 +156,7 @@ fun BiyuyoTextField(
             BasicText(
                 text = supportingText,
                 style = typography.caption.copy(
-                    color = if (isError) destructive else colors.onSurface3,
+                    color = supportingColor,
                 ),
             )
         }

@@ -21,6 +21,7 @@ import com.adamglin.phosphoricons.regular.Receipt
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.entitySwatches
+import com.myfinances.designsystem.icon.EntityIcon
 import com.myfinances.ui.ScreenshotFrame
 import org.junit.Rule
 import org.junit.Test
@@ -36,20 +37,56 @@ import org.robolectric.annotation.GraphicsMode
  * the thing that actually has to work — that the selected cell, the selected
  * circle and the preview all agree on the same choice.
  */
+/**
+ * Display names for the two pickers, spelled out rather than derived from the
+ * keys beside them. A key is a persistence identifier: reading "paw-print" or
+ * "teal" out loud hands the user an internal string, and a component whose
+ * whole contract is that the CALLER names the options should be exercised the
+ * way a real caller has to name them.
+ */
+private val iconNames = mapOf(
+    "fork-knife" to "Comida",
+    "car" to "Auto",
+    "house" to "Casa",
+    "receipt" to "Recibo",
+    "gas-pump" to "Combustible",
+    "laptop" to "Computadora",
+    "paw-print" to "Mascotas",
+    "gift" to "Regalo",
+    "bank" to "Banco",
+)
+
+private val swatchNames = mapOf(
+    "green" to "Verde",
+    "red" to "Rojo",
+    "amber" to "Ámbar",
+    "blue" to "Azul",
+    "purple" to "Violeta",
+    "teal" to "Turquesa",
+    "pink" to "Rosa",
+    "orange" to "Naranja",
+)
+
 @Composable
 private fun PickerSection(selectedSwatchKey: String) {
     val swatch = entitySwatches.first { it.key == selectedSwatchKey }
     val icons = listOf(
-        PhosphorIcons.Regular.ForkKnife, PhosphorIcons.Regular.Car, PhosphorIcons.Regular.House,
-        PhosphorIcons.Regular.Receipt, PhosphorIcons.Regular.GasPump, PhosphorIcons.Regular.Laptop,
-        PhosphorIcons.Regular.PawPrint, PhosphorIcons.Regular.Gift, PhosphorIcons.Regular.Bank,
+        EntityIcon("fork-knife", PhosphorIcons.Regular.ForkKnife),
+        EntityIcon("car", PhosphorIcons.Regular.Car),
+        EntityIcon("house", PhosphorIcons.Regular.House),
+        EntityIcon("receipt", PhosphorIcons.Regular.Receipt),
+        EntityIcon("gas-pump", PhosphorIcons.Regular.GasPump),
+        EntityIcon("laptop", PhosphorIcons.Regular.Laptop),
+        EntityIcon("paw-print", PhosphorIcons.Regular.PawPrint),
+        EntityIcon("gift", PhosphorIcons.Regular.Gift),
+        EntityIcon("bank", PhosphorIcons.Regular.Bank),
     )
     Column(
         modifier = Modifier.padding(BiyuyoTheme.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.lg),
     ) {
         EntityPreviewRow(
-            icon = icons[6],
+            icon = icons[6].icon,
             swatch = swatch,
             name = "Mascotas",
             caption = "Así se va a ver en tus listas",
@@ -58,17 +95,17 @@ private fun PickerSection(selectedSwatchKey: String) {
         FormSectionLabel(text = "Ícono")
         IconPickerGrid(
             icons = icons,
-            selectedIndex = 6,
+            selectedKey = "paw-print",
             onSelect = {},
             selectedTint = swatch,
-            nameFor = { "Ícono ${it + 1}" },
+            nameFor = { iconNames.getValue(it.key) },
         )
         FormSectionLabel(text = "Color")
         SwatchPickerRow(
             swatches = entitySwatches,
             selectedKey = selectedSwatchKey,
             onSelect = {},
-            nameFor = { it.key.replaceFirstChar(Char::uppercase) },
+            nameFor = { swatchNames.getValue(it.key) },
         )
     }
 }
@@ -98,4 +135,5 @@ class EntityPickersScreenshotTest {
 
         composeTestRule.onRoot().captureRoboImage()
     }
+
 }
