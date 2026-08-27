@@ -5,7 +5,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -15,6 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import com.myfinances.categorization.domain.CategoryKind
+import com.myfinances.feature.categories.CategoryCreationKind
 import com.myfinances.designsystem.BiyuyoTheme
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -37,6 +44,9 @@ import kotlin.test.assertTrue
 // shell under test knows nothing about DI, so substituting it removes a
 // dependency the subject does not have.
 @Config(sdk = [34], application = Application::class)
+// `assertDoesNotExist` carries no import on purpose: it is a MEMBER of
+// `SemanticsNodeInteraction`, not a top-level extension like its neighbours
+// `assertIsDisplayed` and `assertIsSelected`. Importing it does not resolve.
 class BiyuyoShellBehaviorTest {
 
     @get:Rule
@@ -54,6 +64,14 @@ class BiyuyoShellBehaviorTest {
 
     private val dashboardFakeEntryId = "dash-entry-1"
     private val movementsFakeEntryId = "mov-entry-1"
+    private val categoriesFakeCategoryId = "cat-pets"
+
+    /** Names the create branch the shell routed to, so the two are told apart by what is drawn. */
+    private fun creationKindLabel(creationKind: CategoryCreationKind?): String = when (creationKind) {
+        is CategoryCreationKind.Root -> "raíz ${creationKind.kind.name}"
+        CategoryCreationKind.Nested -> "anidada"
+        null -> "sin elección"
+    }
 
     /** Set during composition by the [TransactionsSeeAllRoute] instance so a test can pop it directly. */
     private var capturedSeeAllOnBack: (() -> Unit)? = null
@@ -92,7 +110,33 @@ class BiyuyoShellBehaviorTest {
                         }
                     },
                     settings = { BasicText("ajustes") },
-                    categories = { BasicText("categorías") },
+                    // A COLUMN, not three stacked texts: the slot's content is
+                    // placed straight into the host, where siblings overlap and
+                    // the topmost one swallows every tap aimed at the others.
+                    categories = { onEditCategory, onCreateCategory ->
+                        Column {
+                            BasicText(
+                                "categorías",
+                                modifier = Modifier.clickable { onEditCategory(categoriesFakeCategoryId) },
+                            )
+                            BasicText(
+                                "crear categoría raíz",
+                                modifier = Modifier.clickable {
+                                    onCreateCategory(CategoryCreationKind.Root(CategoryKind.EXPENSE))
+                                },
+                            )
+                            BasicText(
+                                "crear subcategoría",
+                                modifier = Modifier.clickable { onCreateCategory(CategoryCreationKind.Nested) },
+                            )
+                        }
+                    },
+                    categoryForm = { categoryId, creationKind, _, onSaved ->
+                        BasicText(
+                            "formulario ${categoryId ?: creationKindLabel(creationKind)}",
+                            modifier = Modifier.clickable(onClick = onSaved),
+                        )
+                    },
                     transactionDetail = { entryId, _, onEdit ->
                         BasicText(
                             "detalle $entryId",
@@ -110,6 +154,20 @@ class BiyuyoShellBehaviorTest {
         }
         composeTestRule.waitForIdle()
     }
+
+    /**
+     * The dock's own selectable node for a label, not the text inside it. The
+     * selection lives on the slot; matching the `BasicText` child would assert
+     * against a node that never carries it, and pass whatever the dock does.
+     */
+    private fun dockSlot(label: String) =
+        // Unmerged: the slot's label is a child `BasicText`, and the merged
+        // tree folds the two into one node that no longer answers to
+        // "selectable with this text inside it".
+        composeTestRule.onNode(
+            isSelectable() and hasAnyDescendant(hasText(label)),
+            useUnmergedTree = true,
+        )
 
     private fun tap(destination: ShellDestination) {
         // The LAST match, not the only one: a slot that lands on the
@@ -150,8 +208,13 @@ class BiyuyoShellBehaviorTest {
         composeTestRule.onNodeWithText("panel de inicio").assertIsDisplayed()
     }
 
+    /**
+     * Navigating STRAIGHT to the route, not through a dock slot — Movimientos
+     * is no longer one. What the dock's own taps do is asserted by the tests
+     * below that actually tap it.
+     */
     @Test
-    fun `tapping a dock destination swaps the content`() {
+    fun `navigating to movements swaps the content`() {
         shell()
 
         openMovementsTab()
@@ -163,14 +226,29 @@ class BiyuyoShellBehaviorTest {
     fun `every destination is reachable from the dock`() {
         shell()
 
+        // Asserted after EACH tap. Checking only the last one lets a slot that
+        // never arrived be covered by whatever navigated after it — and the
+        // one screen this loop is meant to prove reachable is then whichever
+        // happened to be last.
+        // Asserted after EACH tap. Checking only the last one would let a slot
+        // that never arrived be covered by whatever navigated after it, and
+        // the screen this loop proves reachable would be whichever happened to
+        // come last.
+        //
         for (destination in routedDestinations) {
             tap(destination)
+
+            assertEquals(
+                destination,
+                nav!!.currentShellDestination(),
+                "${destination.label} did not become the current destination",
+            )
         }
 
-        // The last routed slot is Reportes, which has no screen yet and so
-        // lands on the placeholder — naming itself, which is the whole point
-        // of the placeholder carrying a key rather than being generic.
-        composeTestRule.onNodeWithText(ShellLabels.REPORTS).assertIsDisplayed()
+        // Reportes has no screen yet and so lands on the placeholder — naming
+        // itself, which is the whole point of the placeholder carrying a key
+        // rather than being generic.
+        composeTestRule.onAllNodesWithText(ShellLabels.REPORTS).onLast().assertIsDisplayed()
     }
 
     @Test
@@ -178,11 +256,17 @@ class BiyuyoShellBehaviorTest {
         // The bug this guards: a dock tracking its own index instead of the back
         // stack drifts the moment anything else navigates, and the highlight then
         // lies about where you are.
+        //
+        // The dock's OWN selected state is asserted, not only the route: a dock
+        // rendering the wrong slot as current satisfies the route check
+        // perfectly, and the highlight is the half the user actually reads.
         shell()
 
         tap(routedDestinations[2])
 
         assertEquals(routedDestinations[2], nav!!.currentShellDestination())
+        dockSlot(routedDestinations[2].label).assertIsSelected()
+        dockSlot(routedDestinations[0].label).assertIsNotSelected()
     }
 
     @Test
@@ -206,15 +290,27 @@ class BiyuyoShellBehaviorTest {
         assertEquals(2, destinations.size, "back stack grew: $destinations")
     }
 
+    /**
+     * Named for what a shell test can actually observe. Whether Compose kept
+     * the screen's own state is not visible from here — the dashboard is the
+     * graph's START destination and never leaves the stack, so a saved value
+     * survives whatever the tab switch does and would prove nothing.
+     *
+     * What IS observable is that coming back lands on the destination and
+     * leaves the stack no deeper than it was: a tab bar that pushed instead of
+     * returning would show the same screen and fail this.
+     */
     @Test
-    fun `returning to a visited destination restores it rather than rebuilding the stack`() {
+    fun `returning to a visited destination lands on it without deepening the stack`() {
         shell()
+        val depthAtStart = backStackDepth()
 
         tap(routedDestinations[1])
         tap(routedDestinations[0])
 
         assertEquals(routedDestinations[0], nav!!.currentShellDestination())
         composeTestRule.onNodeWithText("panel de inicio").assertIsDisplayed()
+        assertEquals(depthAtStart, backStackDepth(), "returning deepened the stack")
     }
 
     @Test
@@ -240,7 +336,7 @@ class BiyuyoShellBehaviorTest {
 
     @Test
     fun `the dock stays visible while the detail screen is on top`() {
-        // D7: reversed from the provisional guess — the dock renders
+        // Reversed from the provisional guess — the dock renders
         // unconditionally on every pushed screen in this app's reference set,
         // unlike the AddEntry modal flow that hides it.
         shell()
@@ -319,7 +415,7 @@ class BiyuyoShellBehaviorTest {
 
     @Test
     fun `saving from the edit form returns to the detail screen and not further back`() {
-        // D9's own nav-level half: the outcome asserted is the DEPTH the stack lands at, not
+        // The nav-level half: the outcome asserted is the DEPTH the stack lands at, not
         // `popBackStack` having been named somewhere — the same reasoning
         // `switching tabs never grows the back stack` already documents for this file.
         shell()
@@ -339,7 +435,7 @@ class BiyuyoShellBehaviorTest {
 
     @Test
     fun `the dock hides while the edit form is on top`() {
-        // D8: reversed from D7 for this ONE destination — the edit form is a
+        // Reversed for this ONE destination — the edit form is a
         // dirty-form flow like AddEntry, not a read-only screen like detail.
         shell()
         openMovementsTab()
@@ -356,7 +452,7 @@ class BiyuyoShellBehaviorTest {
 
     @Test
     fun `the dock still shows on the detail screen unaffected by the edit route hiding it`() {
-        // Regression guard for D7: D8 only reverses the dock's visibility on
+        // Regression guard: the reversal above touches the dock's visibility on
         // EditTransactionRoute — the detail screen underneath must keep showing it.
         shell()
         openMovementsTab()
@@ -365,12 +461,16 @@ class BiyuyoShellBehaviorTest {
 
         composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").performClick()
         composeTestRule.waitForIdle()
+        // This tap IS the save: the fake edit screen wires its own text to the
+        // `onSaved` callback the shell hands it, the same way the fake detail
+        // screen above wires its text to `onEdit`. So the sequence is
+        // detail -> edit -> saved, and what follows is asserted on the detail
+        // screen the save popped back to.
         composeTestRule.onNodeWithText("editar $movementsFakeEntryId").performClick()
         composeTestRule.waitForIdle()
 
-        // Saving pops back to the detail screen — confirmed explicitly before checking
-        // the dock, so the assertions below cannot be satisfied while the edit route
-        // (which hides the dock) is still the one on top.
+        // Asserted explicitly before the dock, so the checks below cannot be
+        // satisfied while the edit route — which hides it — is still on top.
         composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").assertIsDisplayed()
         for (destination in shellDestinations) {
             composeTestRule.onNodeWithText(destination.label).assertIsDisplayed()
@@ -494,6 +594,65 @@ class BiyuyoShellBehaviorTest {
         composeTestRule.onNodeWithText("categorías").assertIsDisplayed()
     }
 
+    /** Opens the categories tab, which the three tests below all start from. */
+    private fun openCategoriesTab() {
+        tap(shellDestinations.last())
+        composeTestRule.onNodeWithText(MoreMenuLabels.CATEGORIES).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `tapping a category reaches its edit form`() {
+        shell()
+        openCategoriesTab()
+
+        composeTestRule.onNodeWithText("categorías").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("formulario $categoriesFakeCategoryId").assertIsDisplayed()
+    }
+
+    /**
+     * The two create branches land on DIFFERENT destinations, which is the
+     * whole reason the sheet asks: a shell that routed both to one create form
+     * would pass a test that only checked "a form opened".
+     */
+    @Test
+    fun `the root and nested create choices reach different forms`() {
+        shell()
+        openCategoriesTab()
+
+        composeTestRule.onNodeWithText("crear categoría raíz").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("formulario raíz EXPENSE").assertIsDisplayed()
+
+        nav!!.popBackStack()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("crear subcategoría").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("formulario anidada").assertIsDisplayed()
+    }
+
+    /**
+     * The form is a modal creation flow, not a screen pushed deeper inside a
+     * tab, so it joins the edit-transaction route in hiding the dock. Asserted
+     * on every slot rather than one: a dock that hid all but one label would
+     * pass a single-label check.
+     */
+    @Test
+    fun `the dock hides while a category form is on top`() {
+        shell()
+        openCategoriesTab()
+
+        composeTestRule.onNodeWithText("categorías").performClick()
+        composeTestRule.waitForIdle()
+
+        for (destination in shellDestinations) {
+            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+        }
+    }
+
     @Test
     fun `the menu's Configuracion tile reaches the real settings destination too`() {
         shell()
@@ -515,6 +674,25 @@ class BiyuyoShellBehaviorTest {
         tap(routedDestinations[2])
 
         assertEquals(ShellLabels.REPORTS, nav!!.currentShellDestination()?.label)
+    }
+
+    /**
+     * The pair in SEQUENCE, which is the case a cold tap on either one cannot
+     * catch. They share a destination, so a tab switch that saves and restores
+     * state under that destination's id hands the second slot the first one's
+     * key — tap Cuentas, then Reportes, and Cuentas is what stays on screen.
+     */
+    @Test
+    fun `going from Cuentas straight to Reportes arrives at Reportes`() {
+        shell()
+
+        tap(routedDestinations[1])
+        assertEquals(ShellLabels.ACCOUNTS, nav!!.currentShellDestination()?.label)
+
+        tap(routedDestinations[2])
+
+        assertEquals(ShellLabels.REPORTS, nav!!.currentShellDestination()?.label)
+        composeTestRule.onAllNodesWithText(ShellLabels.REPORTS).onLast().assertIsDisplayed()
     }
 
     @Test

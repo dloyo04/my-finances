@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +33,7 @@ import com.myfinances.feature.ledger.TransactionDetailRoute
 import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
 import com.myfinances.feature.categories.CategoriesRoute
+import com.myfinances.feature.categories.CategoryEditRoute
 import com.myfinances.feature.settings.SettingsRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.ui.button.FilledButton
@@ -85,39 +88,74 @@ class MainActivity : ComponentActivity() {
                     val startupViewModel: StartupViewModel = koinViewModel()
                     val startup by startupViewModel.state.collectAsStateWithLifecycle()
 
-                    when (startup) {
-                        // Not a spinner. The answer arrives in one database read,
-                        // and a spinner that flashes for 40ms is more noticeable
-                        // than an empty themed surface that becomes the app.
-                        StartupState.Loading -> Box(modifier = Modifier.fillMaxSize())
+                    // Crossfaded rather than swapped. Retrying from a failure
+                    // walks Failed -> Loading -> the app, and three screens
+                    // replacing each other instantly reads as a flicker rather
+                    // than as the retry the user just asked for.
+                    val startupMotion = BiyuyoTheme.motion
+                    Crossfade(
+                        targetState = startup,
+                        animationSpec = tween(startupMotion.standard, easing = startupMotion.enter),
+                        label = "startup",
+                    ) { startupState ->
+                        when (startupState) {
+                            // Not a spinner. The answer arrives in one database read,
+                            // and a spinner that flashes for 40ms is more noticeable
+                            // than an empty themed surface that becomes the app.
+                            StartupState.Loading -> Box(modifier = Modifier.fillMaxSize())
 
-                        StartupState.Failed -> StartupFailure(onRetry = startupViewModel::resolve)
+                            StartupState.Failed -> StartupFailure(onRetry = startupViewModel::resolve)
 
-                        StartupState.FirstRun -> {
-                            // Hoisted here rather than left to `OnboardingRoute`'s own
-                            // default: the system back gesture is an Android platform
-                            // concern (`BackHandler` is Android-only, and this module
-                            // also builds for iOS), so ONLY the composition root may
-                            // know about it. Gating on `state.canGoBack` is what stops
-                            // a back-press on Welcome from being swallowed instead of
-                            // exiting the app, since Welcome has no earlier step.
-                            val onboardingViewModel: OnboardingViewModel = koinViewModel()
-                            val onboardingState by onboardingViewModel.state.collectAsStateWithLifecycle()
-                            BackHandler(enabled = onboardingState.canGoBack) {
-                                onboardingViewModel.goBack()
+                            StartupState.FirstRun -> {
+                                // Hoisted here rather than left to `OnboardingRoute`'s own
+                                // default: the system back gesture is an Android platform
+                                // concern (`BackHandler` is Android-only, and this module
+                                // also builds for iOS), so ONLY the composition root may
+                                // know about it. Gating on `state.canGoBack` is what stops
+                                // a back-press on Welcome from being swallowed instead of
+                                // exiting the app, since Welcome has no earlier step.
+                                val onboardingViewModel: OnboardingViewModel = koinViewModel()
+                                val onboardingState by onboardingViewModel.state.collectAsStateWithLifecycle()
+                                BackHandler(enabled = onboardingState.canGoBack) {
+                                    onboardingViewModel.goBack()
+                                }
+                                // The mesh background AND the glass capture mark both
+                                // live HERE, not inside `OnboardingScreen`: `core/ui-glass`
+                                // is an `androidApp`-only concern ("only the app selects
+                                // it" — AGENTS.md), and `feature:onboarding` never depends
+                                // on it. Without this wrapper, every glass surface inside
+                                // the wizard was sampling a backdrop nobody had ever
+                                // painted into — reading as flat/solid regardless of
+                                // `glassOn`. Sibling boxes, not nested: the source layer
+                                // is `matchParentSize()` and paints nothing interactive, so
+                                // the glass never tries to sample the very content drawn on
+                                // top of it (same shape as `ComponentCatalog`'s own root).
+                                Box(modifier = Modifier.fillMaxSize()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .biyuyoGlassSource(backdrop)
+                                            .background(BiyuyoTheme.colors.background)
+                                            .biyuyoMeshBackground(darkTheme),
+                                    )
+                                    OnboardingRoute(
+                                        onFinished = startupViewModel::resolve,
+                                        darkTheme = darkTheme,
+                                        viewModel = onboardingViewModel,
+                                    )
+                                }
                             }
-                            // The mesh background AND the glass capture mark both
-                            // live HERE, not inside `OnboardingScreen`: `core/ui-glass`
-                            // is an `androidApp`-only concern ("only the app selects
-                            // it" — AGENTS.md), and `feature:onboarding` never depends
-                            // on it. Without this wrapper, every glass surface inside
-                            // the wizard was sampling a backdrop nobody had ever
-                            // painted into — reading as flat/solid regardless of
-                            // `glassOn`. Sibling boxes, not nested: the source layer
-                            // is `matchParentSize()` and paints nothing interactive, so
-                            // the glass never tries to sample the very content drawn on
-                            // top of it (same shape as `ComponentCatalog`'s own root).
-                            Box(modifier = Modifier.fillMaxSize()) {
+
+                            // Wrapped in the SAME sibling `biyuyoGlassSource`+mesh `Box`
+                            // the `FirstRun` branch above already uses — additive only,
+                            // nothing about `FirstRun`'s own wrapper changes. Before this,
+                            // `Ready` rendered `BiyuyoShell` directly with no glass-backdrop
+                            // wrapper at all, so every glass surface inside it (the dock,
+                            // the dashboard's own cards) was sampling a backdrop nobody
+                            // had ever painted into — reading as flat/solid regardless of
+                            // `glassOn`, exactly the defect `FirstRun`'s own comment
+                            // documents for the wizard.
+                            StartupState.Ready -> Box(modifier = Modifier.fillMaxSize()) {
                                 Box(
                                     modifier = Modifier
                                         .matchParentSize()
@@ -125,50 +163,39 @@ class MainActivity : ComponentActivity() {
                                         .background(BiyuyoTheme.colors.background)
                                         .biyuyoMeshBackground(darkTheme),
                                 )
-                                OnboardingRoute(
-                                    onFinished = startupViewModel::resolve,
-                                    darkTheme = darkTheme,
-                                    viewModel = onboardingViewModel,
+                                BiyuyoShell(
+                                    dashboard = { onEntryClick, onSeeAllTransactions ->
+                                        DashboardRoute(
+                                            onEntryClick = onEntryClick,
+                                            onSeeAllTransactions = onSeeAllTransactions,
+                                        )
+                                    },
+                                    movements = { onEntryClick, onBack ->
+                                        TransactionsListRoute(onEntryClick = onEntryClick, onBack = onBack)
+                                    },
+                                    settings = { SettingsRoute() },
+                                    categories = { onEditCategory, onCreateCategory ->
+                                        CategoriesRoute(
+                                            onEditCategory = onEditCategory,
+                                            onCreateCategory = onCreateCategory,
+                                        )
+                                    },
+                                    categoryForm = { categoryId, creationKind, onClose, onSaved ->
+                                        CategoryEditRoute(
+                                            categoryId = categoryId,
+                                            creationKind = creationKind,
+                                            onClose = onClose,
+                                            onSaved = onSaved,
+                                        )
+                                    },
+                                    transactionDetail = { entryId, onBack, onEdit ->
+                                        TransactionDetailRoute(entryId = entryId, onBack = onBack, onEdit = onEdit)
+                                    },
+                                    editTransaction = { entryId, onBack, onSaved ->
+                                        EditTransactionRoute(entryId = entryId, onBack = onBack, onSaved = onSaved)
+                                    },
                                 )
                             }
-                        }
-
-                        // Wrapped in the SAME sibling `biyuyoGlassSource`+mesh `Box`
-                        // the `FirstRun` branch above already uses — additive only,
-                        // nothing about `FirstRun`'s own wrapper changes. Before this,
-                        // `Ready` rendered `BiyuyoShell` directly with no glass-backdrop
-                        // wrapper at all, so every glass surface inside it (the dock,
-                        // the dashboard's own cards) was sampling a backdrop nobody
-                        // had ever painted into — reading as flat/solid regardless of
-                        // `glassOn`, exactly the defect `FirstRun`'s own comment
-                        // documents for the wizard.
-                        StartupState.Ready -> Box(modifier = Modifier.fillMaxSize()) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .biyuyoGlassSource(backdrop)
-                                    .background(BiyuyoTheme.colors.background)
-                                    .biyuyoMeshBackground(darkTheme),
-                            )
-                            BiyuyoShell(
-                                dashboard = { onEntryClick, onSeeAllTransactions ->
-                                    DashboardRoute(
-                                        onEntryClick = onEntryClick,
-                                        onSeeAllTransactions = onSeeAllTransactions,
-                                    )
-                                },
-                                movements = { onEntryClick, onBack ->
-                                    TransactionsListRoute(onEntryClick = onEntryClick, onBack = onBack)
-                                },
-                                settings = { SettingsRoute() },
-                                categories = { CategoriesRoute() },
-                                transactionDetail = { entryId, onBack, onEdit ->
-                                    TransactionDetailRoute(entryId = entryId, onBack = onBack, onEdit = onEdit)
-                                },
-                                editTransaction = { entryId, onBack, onSaved ->
-                                    EditTransactionRoute(entryId = entryId, onBack = onBack, onSaved = onSaved)
-                                },
-                            )
                         }
                     }
                 }

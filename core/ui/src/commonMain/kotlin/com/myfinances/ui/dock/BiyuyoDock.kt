@@ -1,6 +1,9 @@
 package com.myfinances.ui.dock
 
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +13,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
@@ -72,6 +78,21 @@ data class DockItem(val label: String, val icon: ImageVector)
  * either — same "caller paints, dock lays out" split [DockItem.icon]
  * documents; the shell owns the FAB's own tap handling and press motion.
  */
+/**
+ * The current slot's label, one step heavier than the rest.
+ *
+ * Weight carries the selection ALONGSIDE the tint, deliberately: colour alone
+ * is the one channel a portion of users cannot read, and a tab bar that says
+ * where you are in hue only says it to everyone else. No token carries this —
+ * `typography.caption` fixes a size the dock keeps and a weight it overrides on
+ * exactly one item at a time, which is a per-state calibration rather than a
+ * second text style.
+ */
+private val selectedLabelWeight: FontWeight = FontWeight.Bold
+
+/** The resting weight, one step lighter than `typography.caption`'s own Medium. */
+private val unselectedLabelWeight: FontWeight = FontWeight.Normal
+
 @Composable
 fun BiyuyoDock(
     items: List<DockItem>,
@@ -83,6 +104,7 @@ fun BiyuyoDock(
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
+    val motion = BiyuyoTheme.motion
     val typography = BiyuyoTheme.typography
     val centerAt = items.size / 2
 
@@ -103,11 +125,30 @@ fun BiyuyoDock(
             // The brand hue marks the selected destination; the rest stay
             // neutral. Same 60-30-10 reasoning as the button variants: if every
             // destination were tinted, none would read as current.
-            val contentColor = if (selected) colors.primary else colors.onSurfaceVariant
+            //
+            // Faded rather than switched: moving between tabs is a
+            // user-triggered state change, and a highlight that jumps between
+            // two slots reads as a repaint rather than as travel.
+            val contentColor by animateColorAsState(
+                targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
+                animationSpec = tween(motion.quick, easing = motion.enter),
+            )
 
+            val interactionSource = remember(item.label) { MutableInteractionSource() }
             Column(
                 modifier = Modifier
-                    .clickable { onSelect(index) }
+                    // `selectable`, not `clickable`: the tint and the weight say
+                    // which destination is current to anyone who can SEE the
+                    // dock, and said it to nothing else. A tab bar that cannot
+                    // report where you are is a tab bar you cannot navigate
+                    // without looking.
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onSelect(index) },
+                    )
                     .padding(horizontal = spacing.sm, vertical = spacing.xs),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -122,7 +163,7 @@ fun BiyuyoDock(
                     // an icon that already carries the destination's identity.
                     style = typography.caption.copy(
                         color = contentColor,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        fontWeight = if (selected) selectedLabelWeight else unselectedLabelWeight,
                     ),
                 )
             }

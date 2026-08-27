@@ -139,4 +139,17 @@ data class CategoriesUiState(
 sealed interface CategoryCreationKind {
     data class Root(val kind: CategoryKind) : CategoryCreationKind
     data object Nested : CategoryCreationKind
+
+    companion object {
+        /**
+         * Rebuilds a [Root] from the plain string a navigation route carried.
+         *
+         * The route cannot carry [CategoryKind] itself — serializing it would
+         * put a navigation concern on a shared domain type — so it carries the
+         * name, and the translation back belongs HERE rather than in the
+         * composition root. The shell knows how to push a destination; what
+         * that string meant is this module's own vocabulary.
+         */
+        fun rootOf(kindName: String): Root = Root(CategoryKind.valueOf(kindName))
+    }
 }

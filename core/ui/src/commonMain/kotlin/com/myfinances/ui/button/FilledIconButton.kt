@@ -50,6 +50,12 @@ private val iconButtonSize: Dp = 40.dp
  * than by inflating the circle: `minimumTouchTargetSize` is applied to the
  * clickable, so the target meets the guideline while the button still looks the
  * size it was drawn.
+ *
+ * [size] and [glyphSize] default to the header affordance's own figures and are
+ * parameters only because the shell's centre slot is drawn larger — the same
+ * button in a place the reference gives its own measurements. They move
+ * TOGETHER on purpose: a circle resized without its glyph is a button that
+ * grew a margin.
  */
 @Composable
 fun FilledIconButton(
@@ -58,6 +64,8 @@ fun FilledIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = BiyuyoTheme.colors.primary,
+    size: Dp = iconButtonSize,
+    glyphSize: Dp = smallGlyphIconSize,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
 
@@ -74,7 +82,7 @@ fun FilledIconButton(
     ) {
         Box(
             modifier = Modifier
-                .size(iconButtonSize)
+                .size(size)
                 .pressGrowth(interactionSource)
                 .background(containerColor, CircleShape),
             contentAlignment = Alignment.Center,
@@ -83,7 +91,7 @@ fun FilledIconButton(
                 icon = icon,
                 contentDescription = contentDescription,
                 tint = onColorFor(containerColor),
-                size = smallGlyphIconSize,
+                size = glyphSize,
             )
         }
     }
