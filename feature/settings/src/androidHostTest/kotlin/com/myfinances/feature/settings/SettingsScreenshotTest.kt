@@ -7,10 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.smallestPhoneViewport
 import com.myfinances.money.CurrencyDefinition
 import org.junit.Rule
 import org.junit.Test
@@ -18,9 +18,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-
-/** Same calibration every other feature's screenshot frame uses: the smallest phone targeted. */
-private val phoneViewport = DpSize(width = 360.dp, height = 640.dp)
 
 /**
  * A duplicate of the frames in `core/ui` and `feature/ledger` rather than a
@@ -33,7 +30,7 @@ private fun SettingsFrame(darkTheme: Boolean = false, content: @Composable () ->
     BiyuyoTheme(darkTheme = darkTheme) {
         Box(
             modifier = Modifier
-                .size(phoneViewport)
+                .size(smallestPhoneViewport)
                 .background(BiyuyoTheme.colors.background),
         ) {
             content()

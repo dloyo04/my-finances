@@ -58,6 +58,10 @@ class CategoriesScreenBehaviorTest {
         onToggleGroup: (String) -> Unit = {},
         onRowClick: (String) -> Unit = {},
         onArchiveClick: (String) -> Unit = {},
+        onDismissDialog: () -> Unit = {},
+        onConfirmArchive: (String) -> Unit = {},
+        onAddRoot: () -> Unit = {},
+        onAddChild: () -> Unit = {},
     ) {
         BiyuyoTheme {
             CategoriesScreen(
@@ -67,6 +71,10 @@ class CategoriesScreenBehaviorTest {
                 onRowClick = onRowClick,
                 onArchiveClick = onArchiveClick,
                 onAddClick = {},
+                onDismissDialog = onDismissDialog,
+                onConfirmArchive = onConfirmArchive,
+                onAddRoot = onAddRoot,
+                onAddChild = onAddChild,
             )
         }
     }

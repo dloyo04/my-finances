@@ -2,6 +2,7 @@ package com.myfinances.feature.categories
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,20 +27,29 @@ import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Archive
+import com.adamglin.phosphoricons.regular.ArrowElbowDownRight
 import com.adamglin.phosphoricons.regular.ArrowCounterClockwise
 import com.adamglin.phosphoricons.regular.CaretRight
 import com.adamglin.phosphoricons.regular.LockSimple
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.Tag
+import com.adamglin.phosphoricons.regular.TreeStructure
 import com.myfinances.designsystem.BiyuyoTheme
-import com.myfinances.designsystem.color.entitySwatchFor
+import com.myfinances.designsystem.color.entitySwatchOrFallback
 import com.myfinances.designsystem.dimension.collapseCaretIconSize
+import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.designsystem.icon.entityIconFor
 import com.myfinances.ui.button.FilledIconButton
+import com.myfinances.ui.button.IconActionButton
+import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.card.CollapseCaret
 import com.myfinances.ui.card.CollapsibleGroupCard
 import com.myfinances.ui.icon.BiyuyoIcon
+import com.myfinances.ui.modal.AlertTone
+import com.myfinances.ui.modal.BiyuyoAlertDialog
+import com.myfinances.ui.modal.BiyuyoBottomSheet
+import com.myfinances.ui.modal.SheetOptionRow
 import com.myfinances.ui.tile.EntitySwatchTile
 import com.myfinances.ui.tile.EntityTiles
 import com.myfinances.ui.toggle.SegmentedToggle
@@ -48,13 +58,30 @@ import com.myfinances.ui.toggle.SegmentedToggle
  * The column the caret sits in, whether or not a caret is drawn there. Roots
  * with no children still reserve it, which is what keeps every tile in the list
  * on one vertical line instead of shifting left on childless rows.
+ *
+ * Measured off the categories reference screen, not picked from the spacing
+ * scale: it is the width of one specific glyph's gutter in one row layout, so
+ * a spacing token would let an unrelated screen inherit a number that only
+ * means something here.
  */
 private val leaderColumnWidth: Dp = 18.dp
 
-/** The glyph in a row's trailing action, one step down from the row's own tile. */
+/**
+  * The glyph in a row's trailing action, one step down from the row's own tile.
+  *
+  * A calibration rather than a token: it is defined by the tile beside it, so
+  * it has to move if that tile does, and an icon-size token would hide that
+  * dependency behind a shared name.
+  */
 private val rowActionIconSize: Dp = 17.dp
 
-/** How far a child row is inset past its parent's tile. */
+/**
+  * How far a child row is inset past its parent's tile.
+  *
+  * Measured off the reference screen. Not a spacing token because it is not a
+  * gap between two things — it is the distance that lines a child up under its
+  * parent's label, and it changes only if that tile's geometry does.
+  */
 private val childRowIndent: Dp = 40.dp
 
 /**
@@ -79,14 +106,46 @@ fun CategoriesScreen(
     onRowClick: (String) -> Unit,
     onArchiveClick: (String) -> Unit,
     onAddClick: () -> Unit,
+    onDismissDialog: () -> Unit,
+    onConfirmArchive: (String) -> Unit,
+    onAddRoot: () -> Unit,
+    onAddChild: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize()) {
+        CategoriesContent(
+            state = state,
+            onTabSelect = onTabSelect,
+            onToggleGroup = onToggleGroup,
+            onRowClick = onRowClick,
+            onArchiveClick = onArchiveClick,
+            onAddClick = onAddClick,
+        )
+        CategoriesOverlay(
+            dialog = state.dialog,
+            onDismiss = onDismissDialog,
+            onConfirmArchive = onConfirmArchive,
+            onAddRoot = onAddRoot,
+            onAddChild = onAddChild,
+        )
+    }
+}
+
+@Composable
+private fun CategoriesContent(
+    state: CategoriesUiState,
+    onTabSelect: (CategoriesTab) -> Unit,
+    onToggleGroup: (String) -> Unit,
+    onRowClick: (String) -> Unit,
+    onArchiveClick: (String) -> Unit,
+    onAddClick: () -> Unit,
 ) {
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
 
     Column(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Row(
@@ -123,7 +182,7 @@ fun CategoriesScreen(
                 contentPadding = PaddingValues(
                     start = spacing.lg,
                     end = spacing.lg,
-                    bottom = spacing.xxl,
+                    bottom = dockClearance,
                 ),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
@@ -153,6 +212,108 @@ fun CategoriesScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Whatever is sitting over the list.
+ *
+ * Both dialogs are the SAME component with a different `cancelLabel`, which is
+ * the whole difference between the two jobs: with a cancel it is a question and
+ * dismissing is an answer; without one it is an acknowledgement, where there is
+ * nothing to decide and a cancel button would invent a decision.
+ *
+ * Archiving is [AlertTone.Caution] rather than destructive, against the
+ * reference — which draws an amber badge and a red confirm in the same dialog
+ * and so contradicts itself. Archiving is reversible, and the copy says so two
+ * lines above the button. Painting a reversible action red teaches that red
+ * does not mean irreversible, which spends the one signal that has to still
+ * work when something really cannot be undone.
+ */
+@Composable
+private fun CategoriesOverlay(
+    dialog: CategoriesDialog?,
+    onDismiss: () -> Unit,
+    onConfirmArchive: (String) -> Unit,
+    onAddRoot: () -> Unit,
+    onAddChild: () -> Unit,
+) {
+    BiyuyoAlertDialog(
+        visible = dialog is CategoriesDialog.ConfirmArchive,
+        icon = PhosphorIcons.Regular.Archive,
+        title = (dialog as? CategoriesDialog.ConfirmArchive)
+            ?.let { CategoriesLabels.archiveDialogTitle(it.name) }
+            .orEmpty(),
+        message = CategoriesLabels.ARCHIVE_DIALOG_BODY,
+        confirmLabel = CategoriesLabels.ARCHIVE_DIALOG_CONFIRM,
+        cancelLabel = CategoriesLabels.CANCEL,
+        tone = AlertTone.Caution,
+        onConfirm = {
+            (dialog as? CategoriesDialog.ConfirmArchive)?.let { onConfirmArchive(it.categoryId) }
+        },
+        onDismiss = onDismiss,
+    )
+
+    BiyuyoAlertDialog(
+        visible = dialog is CategoriesDialog.SystemBlocked,
+        icon = PhosphorIcons.Regular.LockSimple,
+        title = (dialog as? CategoriesDialog.SystemBlocked)
+            ?.let { CategoriesLabels.blockedDialogTitle(it.name) }
+            .orEmpty(),
+        message = CategoriesLabels.BLOCKED_DIALOG_BODY,
+        confirmLabel = CategoriesLabels.BLOCKED_DIALOG_CONFIRM,
+        tone = AlertTone.Neutral,
+        onConfirm = onDismiss,
+        onDismiss = onDismiss,
+    )
+
+    AddChoiceSheet(
+        visible = dialog is CategoriesDialog.AddChoice,
+        onDismiss = onDismiss,
+        onAddRoot = onAddRoot,
+        onAddChild = onAddChild,
+    )
+}
+
+@Composable
+private fun AddChoiceSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    onAddRoot: () -> Unit,
+    onAddChild: () -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val typography = BiyuyoTheme.typography
+    val spacing = BiyuyoTheme.spacing
+
+    BiyuyoBottomSheet(visible = visible, onDismiss = onDismiss) {
+        BasicText(
+            text = CategoriesLabels.ADD_SHEET_TITLE,
+            modifier = Modifier.padding(bottom = spacing.xs),
+            style = typography.body.copy(
+                color = colors.onSurface,
+                fontWeight = FontWeight.Bold,
+            ),
+        )
+        SheetOptionRow(
+            icon = PhosphorIcons.Regular.TreeStructure,
+            title = CategoriesLabels.ADD_ROOT_TITLE,
+            description = CategoriesLabels.ADD_ROOT_BODY,
+            trailingIcon = PhosphorIcons.Regular.CaretRight,
+            onClick = onAddRoot,
+        )
+        SheetOptionRow(
+            icon = PhosphorIcons.Regular.ArrowElbowDownRight,
+            title = CategoriesLabels.ADD_CHILD_TITLE,
+            description = CategoriesLabels.ADD_CHILD_BODY,
+            trailingIcon = PhosphorIcons.Regular.CaretRight,
+            onClick = onAddChild,
+        )
+        TextButton(
+            label = CategoriesLabels.CANCEL,
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -246,7 +407,7 @@ private fun CategoryIdentity(
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
-    val swatch = entitySwatchFor(row.colorKey.orEmpty()) ?: entitySwatchFor("green")!!
+    val swatch = entitySwatchOrFallback(row.colorKey)
 
     Row(
         modifier = modifier,
@@ -316,12 +477,11 @@ private fun RowAction(
         }
     }
 
-    BiyuyoIcon(
+    IconActionButton(
         icon = icon,
         contentDescription = "$description ${row.name}",
-        tint = BiyuyoTheme.colors.onSurface3,
+        onClick = onClick,
         size = rowActionIconSize,
-        modifier = Modifier.clickable(onClick = onClick),
     )
 }
 

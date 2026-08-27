@@ -34,14 +34,16 @@ sealed interface StartupState {
  * account has nothing for the dock's destinations to show, and a wizard reachable
  * from a tab can be skipped and then re-entered halfway.
  *
- * Both collaborators arrive as suspending functions rather than as their use-case
- * classes. The gate needs "ask whether setup is done" and "apply the saved base
- * currency"; depending on the concrete classes would put `:shared:onboarding`'s
- * whole graph — a Room database included — into every test of this decision.
+ * The collaborators arrive as suspending functions rather than as their use-case
+ * classes. The gate needs "ask whether setup is done", "apply the saved base
+ * currency" and "repair the seeded categories"; depending on the concrete classes
+ * would put `:shared:onboarding`'s whole graph — a Room database included — into
+ * every test of this decision.
  */
 class StartupViewModel(
     private val hasCompletedSetup: suspend () -> Boolean,
     private val hydrateBaseCurrency: suspend () -> Unit,
+    private val reconcileSystemCategories: suspend () -> Unit = {},
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<StartupState>(StartupState.Loading)
@@ -68,8 +70,10 @@ class StartupViewModel(
         viewModelScope.launch {
             try {
                 hydrateBaseCurrency()
+                val completed = hasCompletedSetup()
+                if (completed) repairSeededCategories()
                 _state.value =
-                    if (hasCompletedSetup()) StartupState.Ready else StartupState.FirstRun
+                    if (completed) StartupState.Ready else StartupState.FirstRun
             } catch (cancellation: CancellationException) {
                 // Cancellation is not a startup failure — it is this scope being
                 // torn down. Swallowing it would report a broken database on
@@ -78,6 +82,28 @@ class StartupViewModel(
             } catch (failure: Throwable) {
                 _state.value = StartupState.Failed
             }
+        }
+    }
+
+    /**
+     * Repairs the display copy and styling of categories seeded by an older
+     * version — only ever for an install that already finished setup, since a
+     * first run writes a correct tree moments later anyway.
+     *
+     * It swallows its own failures ON PURPOSE, unlike the two collaborators
+     * around it. Those are load-bearing: without the base currency the app
+     * misreads money, and without the setup flag it cannot choose a screen. This
+     * one is cosmetic — the app works perfectly with the old names — so letting
+     * it reach the outer catch would mean a repair that cannot run keeps the user
+     * out of their own data. Wrong names are a far smaller harm than no app.
+     */
+    private suspend fun repairSeededCategories() {
+        try {
+            reconcileSystemCategories()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (ignored: Throwable) {
+            // Deliberately continues to Ready. See this function's own note.
         }
     }
 }

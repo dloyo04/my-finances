@@ -7,11 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.smallestPhoneViewport
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.money.CurrencyCode
 import com.myfinances.money.Money
@@ -29,13 +29,6 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Instant
 
 /**
- * A calibration, not a token — see `feature/onboarding`'s `OnboardingScreenshotTest`
- * for the same reasoning: it approximates the smallest phone this app targets, and
- * bounds the capture by a VIEWPORT rather than by its own content.
- */
-private val phoneViewport = DpSize(width = 360.dp, height = 640.dp)
-
-/**
  * A duplicate of `core/ui`'s `ScreenshotFrame` / `feature/onboarding`'s
  * `OnboardingFrame` rather than a reuse of either: test source sets are not
  * published, so a consumer module cannot import another module's test code.
@@ -48,7 +41,7 @@ private fun DashboardFrame(darkTheme: Boolean = false, content: @Composable () -
     BiyuyoTheme(darkTheme = darkTheme) {
         Box(
             modifier = Modifier
-                .size(phoneViewport)
+                .size(smallestPhoneViewport)
                 .background(BiyuyoTheme.colors.background),
         ) {
             content()

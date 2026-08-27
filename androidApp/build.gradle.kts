@@ -143,6 +143,7 @@ dependencies {
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:ledger"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:categories"))
 
     implementation(compose.runtime)
     implementation(compose.foundation)

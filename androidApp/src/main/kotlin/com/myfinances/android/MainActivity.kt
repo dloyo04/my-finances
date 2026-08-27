@@ -30,6 +30,7 @@ import com.myfinances.feature.ledger.EditTransactionRoute
 import com.myfinances.feature.ledger.TransactionDetailRoute
 import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
+import com.myfinances.feature.categories.CategoriesRoute
 import com.myfinances.feature.settings.SettingsRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.ui.button.FilledButton
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
                                     TransactionsListRoute(onEntryClick = onEntryClick, onBack = onBack)
                                 },
                                 settings = { SettingsRoute() },
+                                categories = { CategoriesRoute() },
                                 transactionDetail = { entryId, onBack, onEdit ->
                                     TransactionDetailRoute(entryId = entryId, onBack = onBack, onEdit = onEdit)
                                 },

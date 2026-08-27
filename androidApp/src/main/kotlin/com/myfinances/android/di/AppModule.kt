@@ -1,7 +1,9 @@
 package com.myfinances.android.di
 
 import com.myfinances.android.startup.StartupViewModel
+import com.myfinances.categorization.domain.CategoryTreeSeeder
 import com.myfinances.android.BuildConfig
+import com.myfinances.feature.categories.di.categoriesFeatureModule
 import com.myfinances.feature.ledger.di.ledgerFeatureModule
 import com.myfinances.feature.settings.di.settingsFeatureModule
 import com.myfinances.feature.onboarding.di.onboardingFeatureModule
@@ -22,9 +24,11 @@ val appModule = module {
     viewModel {
         val hasCompletedSetup: HasCompletedSetupUseCase = get()
         val hydrateBaseCurrency: HydrateBaseCurrencyUseCase = get()
+        val categoryTreeSeeder: CategoryTreeSeeder = get()
         StartupViewModel(
             hasCompletedSetup = { hasCompletedSetup() },
             hydrateBaseCurrency = { hydrateBaseCurrency() },
+            reconcileSystemCategories = { categoryTreeSeeder.reconcileSystemCategories() },
         )
     }
 }
@@ -41,6 +45,7 @@ val appModules: List<Module> = listOf(
     appModule,
     onboardingFeatureModule,
     ledgerFeatureModule,
+    categoriesFeatureModule(),
     // The version string comes from the composition root's own BuildConfig
     // because `:feature:settings` also builds for iOS, where it does not exist.
     settingsFeatureModule(appVersion = BuildConfig.VERSION_NAME),

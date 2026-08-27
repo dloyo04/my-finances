@@ -7,19 +7,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.smallestPhoneViewport
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-
-/** Same calibration every other feature's screenshot frame uses: the smallest phone targeted. */
-private val phoneViewport = DpSize(width = 360.dp, height = 640.dp)
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.Bank
+import com.adamglin.phosphoricons.regular.ChartBar
+import com.adamglin.phosphoricons.regular.House
+import com.adamglin.phosphoricons.regular.SquaresFour
+import com.myfinances.ui.dock.BiyuyoDock
+import com.myfinances.ui.dock.DockItem
 
 /**
  * A duplicate of the frames in `core/ui` and the other features rather than a
@@ -32,7 +43,7 @@ private fun CategoriesFrame(darkTheme: Boolean = false, content: @Composable () 
     BiyuyoTheme(darkTheme = darkTheme) {
         Box(
             modifier = Modifier
-                .size(phoneViewport)
+                .size(smallestPhoneViewport)
                 .background(BiyuyoTheme.colors.background),
         ) {
             content()
@@ -120,6 +131,10 @@ private fun Screen(state: CategoriesUiState) {
         onRowClick = {},
         onArchiveClick = {},
         onAddClick = {},
+        onDismissDialog = {},
+        onConfirmArchive = {},
+        onAddRoot = {},
+        onAddChild = {},
     )
 }
 
@@ -152,6 +167,43 @@ class CategoriesScreenshotTest {
         composeTestRule.onRoot().captureRoboImage()
     }
 
+    /**
+     * The three overlays get one golden each, and each one is captured OVER the
+     * tree rather than alone. A dialog rendered on an empty ground proves it
+     * draws; a dialog rendered over the list is the only way to see that the
+     * scrim actually separates it from what it interrupts.
+     */
+    @Test
+    fun `the archive question renders over the list`() {
+        val state = activeState.copy(
+            dialog = CategoriesDialog.ConfirmArchive(
+                categoryId = "cat-pets",
+                name = "Mascotas",
+            ),
+        )
+        composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(state) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `the system refusal renders over the list`() {
+        val state = activeState.copy(
+            dialog = CategoriesDialog.SystemBlocked(name = "Alimentación"),
+        )
+        composeTestRule.setContent { CategoriesFrame(darkTheme = true) { Screen(state) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `the add sheet renders over the list`() {
+        val state = activeState.copy(dialog = CategoriesDialog.AddChoice)
+        composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(state) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
     @Test
     fun `the empty archive renders its own copy`() {
         val empty = CategoriesUiState(
@@ -159,6 +211,55 @@ class CategoriesScreenshotTest {
             emptyReason = CategoriesEmptyReason.NothingArchived,
         )
         composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(empty) } }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    /**
+     * The list captured UNDER the dock that floats over it.
+     *
+     * This is the frame the first pass did not have, and the defect it exists to
+     * catch shipped because of that: the dock reserves no layout space, so a
+     * golden without it shows a list whose last row is perfectly readable and a
+     * device that renders the same row underneath the navigation. A screenshot of
+     * a scrolling surface without the chrome floating over it proves nothing
+     * about the bottom of the list.
+     *
+     * Scrolled to the end on purpose — the bug is invisible from the top.
+     */
+    @Test
+    fun `the last row of the list clears the dock`() {
+        val many = activeState.copy(
+            collapsedIds = emptySet(),
+            groups = activeState.groups + (1..6).map { index ->
+                CategoryGroupUiState(
+                    root = row("cat-extra-$index", "Categoría $index", "tag", "purple", isSystem = false),
+                )
+            },
+        )
+        composeTestRule.setContent {
+            CategoriesFrame(darkTheme = false) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Screen(many)
+                    BiyuyoDock(
+                        items = listOf(
+                            DockItem("Inicio", PhosphorIcons.Regular.House),
+                            DockItem("Cuentas", PhosphorIcons.Regular.Bank),
+                            DockItem("Reportes", PhosphorIcons.Regular.ChartBar),
+                            DockItem("Más", PhosphorIcons.Regular.SquaresFour),
+                        ),
+                        selectedIndex = 3,
+                        onSelect = {},
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(BiyuyoTheme.spacing.md),
+                    )
+                }
+            }
+        }
+        // A LazyColumn never composed the last row, so it cannot be found and then
+        // scrolled to — the scroll has to be what brings it into existence.
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Categoría 6"))
 
         composeTestRule.onRoot().captureRoboImage()
     }
