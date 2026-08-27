@@ -83,6 +83,16 @@ fun BiyuyoTextField(
      * the box becomes unreachable to anything that cannot see that heading.
      */
     showLabel: Boolean = true,
+    /**
+     * Whether the field REFUSES input, rather than merely discarding it.
+     *
+     * A locked field that still takes focus and still shows a caret invites
+     * the user to type and then silently throws the typing away, which reads
+     * as the app being broken rather than as the field being locked. It stays
+     * focusable and readable — a value you cannot select is a value you cannot
+     * copy — it just does not change.
+     */
+    readOnly: Boolean = false,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
@@ -142,6 +152,7 @@ fun BiyuyoTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .semantics { contentDescription = label },
+                readOnly = readOnly,
                 textStyle = typography.body.copy(color = colors.onSurface),
                 singleLine = true,
                 cursorBrush = SolidColor(colors.primary),
