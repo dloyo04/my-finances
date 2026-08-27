@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Same reason as core/ui's and feature/onboarding's: this module ships no
+  application, and Robolectric needs a resolvable component for the launch
+  intent that androidx.compose.ui.test.junit4.createComposeRule() fires to
+  host the content under test. Without it every host test that calls
+  setContent { ... } dies with an activity-resolution RuntimeException before
+  reaching a single assertion.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="androidx.activity.ComponentActivity"
+            android:exported="false" />
+    </application>
+</manifest>
