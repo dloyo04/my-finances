@@ -8,6 +8,7 @@ import com.myfinances.sources.repository.SourcesBackupWriter
 import com.myfinances.sources.usecase.ArchiveIncomeSourceUseCase
 import com.myfinances.sources.usecase.CreateIncomeSourceUseCase
 import com.myfinances.sources.usecase.EditIncomeSourceUseCase
+import com.myfinances.sources.usecase.UnarchiveIncomeSourceUseCase
 import org.koin.dsl.module
 
 /**
@@ -26,4 +27,5 @@ val sourcesModule = module {
     factory { CreateIncomeSourceUseCase(get()) }
     factory { EditIncomeSourceUseCase(get()) }
     factory { ArchiveIncomeSourceUseCase(get()) }
+    factory { UnarchiveIncomeSourceUseCase(get()) }
 }
