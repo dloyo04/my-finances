@@ -28,7 +28,11 @@
 # Validated with 3 consecutive real `gga run --no-cache` calls, STRICT_MODE
 # on: PASSED, PASSED, FAILED — all three a real parsed verdict, zero
 # "Could not determine review status".
-PROVIDER="kiro"
+#
+# Switched to claude on 2026-09-29 by the repo owner: kiro-cli lost its login
+# and every commit stalled on "Not logged in". The kiro notes above stay because
+# the local providers.sh fixes are still what makes kiro usable if it returns.
+PROVIDER="claude"
 
 # File patterns to include in review (comma-separated)
 # Kotlin Multiplatform project: review production Kotlin source only.
