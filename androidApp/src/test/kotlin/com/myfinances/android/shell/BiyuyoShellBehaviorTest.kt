@@ -65,6 +65,7 @@ class BiyuyoShellBehaviorTest {
     private val dashboardFakeEntryId = "dash-entry-1"
     private val movementsFakeEntryId = "mov-entry-1"
     private val categoriesFakeCategoryId = "cat-pets"
+    private val sourcesFakeSourceId = "src-salary"
 
     /** Names the create branch the shell routed to, so the two are told apart by what is drawn. */
     private fun creationKindLabel(creationKind: CategoryCreationKind?): String = when (creationKind) {
@@ -128,6 +129,15 @@ class BiyuyoShellBehaviorTest {
                             BasicText(
                                 "crear subcategoría",
                                 modifier = Modifier.clickable { onCreateCategory(CategoryCreationKind.Nested) },
+                            )
+                        }
+                    },
+                    sources = { onAddClick, onEditSource ->
+                        Column {
+                            BasicText("fuentes", modifier = Modifier.clickable(onClick = onAddClick))
+                            BasicText(
+                                "editar fuente",
+                                modifier = Modifier.clickable { onEditSource(sourcesFakeSourceId) },
                             )
                         }
                     },
@@ -592,6 +602,17 @@ class BiyuyoShellBehaviorTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("categorías").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the menu's Fuentes tile reaches the real income sources destination`() {
+        shell()
+        tap(shellDestinations.last())
+
+        composeTestRule.onNodeWithText(MoreMenuLabels.INCOME_SOURCES).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
     }
 
     /** Opens the categories tab, which the three tests below all start from. */
