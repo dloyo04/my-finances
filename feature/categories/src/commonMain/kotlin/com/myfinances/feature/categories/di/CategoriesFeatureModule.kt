@@ -2,8 +2,12 @@ package com.myfinances.feature.categories.di
 
 import com.myfinances.categorization.repository.CategoryRepository
 import com.myfinances.categorization.usecase.ArchiveCategoryUseCase
+import com.myfinances.categorization.usecase.CreateCategoryUseCase
+import com.myfinances.categorization.usecase.EditCategoryUseCase
 import com.myfinances.categorization.usecase.UnarchiveCategoryUseCase
 import com.myfinances.feature.categories.CategoriesViewModel
+import com.myfinances.feature.categories.CategoryCreationKind
+import com.myfinances.feature.categories.CategoryEditViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -27,6 +31,30 @@ fun categoriesFeatureModule(): Module = module {
             observeCategories = { repository.getAll() },
             archiveCategory = { id -> archive(id) },
             unarchiveCategory = { id -> unarchive(id) },
+        )
+    }
+    viewModel { (categoryId: String?, creationKind: CategoryCreationKind?) ->
+        val repository: CategoryRepository = get()
+        val create: CreateCategoryUseCase = get()
+        val edit: EditCategoryUseCase = get()
+
+        CategoryEditViewModel(
+            categoryId = categoryId,
+            creationKind = creationKind,
+            observeCategories = { repository.getAll() },
+            createCategory = { id, name, parentId, kind, icon, color ->
+                create(id = id, name = name, parentId = parentId, kind = kind, icon = icon, color = color)
+            },
+            editCategory = { categoryEditId, name, parentId, kind, icon, color ->
+                edit(
+                    categoryId = categoryEditId,
+                    name = name,
+                    parentId = parentId,
+                    kind = kind,
+                    icon = icon,
+                    color = color,
+                )
+            },
         )
     }
 }

@@ -12,12 +12,10 @@ import org.koin.compose.viewmodel.koinViewModel
  * module in this repo uses.
  *
  * [onEditCategory] and [onCreateCategory] are hoisted to the caller rather than
- * handled here, because only the shell knows how to push a destination. They
- * are supplied with no-op defaults for exactly as long as the edit screen does
- * not exist: the alternative is a route that cannot be composed at all until an
- * unrelated slice lands, which would make the tree untestable on a device for
- * no reason. The sheet still closes on either choice, so a tap is never
- * swallowed silently.
+ * handled here, because only the shell knows how to push a destination. Neither
+ * has a default: the sheet closes on a choice either way, so a no-op would let
+ * a user pick "categoría raíz", watch the sheet disappear, and land nowhere —
+ * a swallowed tap wearing the animation of a handled one.
  *
  * [onCreateCategory] carries WHICH kind was chosen rather than a parent id,
  * because at this point there is no parent yet — picking one is a field on the
@@ -26,9 +24,9 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 @Composable
 fun CategoriesRoute(
+    onEditCategory: (String) -> Unit,
+    onCreateCategory: (CategoryCreationKind) -> Unit,
     modifier: Modifier = Modifier,
-    onEditCategory: (String) -> Unit = {},
-    onCreateCategory: (CategoryCreationKind) -> Unit = {},
     viewModel: CategoriesViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -42,10 +40,12 @@ fun CategoriesRoute(
         onAddClick = viewModel::onAddClick,
         onDismissDialog = viewModel::onDismissDialog,
         onConfirmArchive = viewModel::onConfirmArchive,
-        onAddRoot = {
-            viewModel.onDismissDialog()
-            onCreateCategory(CategoryCreationKind.Root)
+        onAddRootChosen = viewModel::onAddRootChosen,
+        onRootKindChosen = { kind ->
+            viewModel.onRootKindChosen()
+            onCreateCategory(CategoryCreationKind.Root(kind))
         },
+        onBackToAddChoice = viewModel::onBackToAddChoice,
         onAddChild = {
             viewModel.onDismissDialog()
             onCreateCategory(CategoryCreationKind.Nested)

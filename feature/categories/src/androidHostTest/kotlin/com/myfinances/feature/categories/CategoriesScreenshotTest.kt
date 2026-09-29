@@ -2,9 +2,23 @@ package com.myfinances.feature.categories
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.Bank
+import com.adamglin.phosphoricons.regular.ChartBar
+import com.adamglin.phosphoricons.regular.House
+import com.adamglin.phosphoricons.regular.SquaresFour
+import com.myfinances.ui.dock.BiyuyoDock
+import com.myfinances.ui.dock.DockItem
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -17,20 +31,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.Bank
-import com.adamglin.phosphoricons.regular.ChartBar
-import com.adamglin.phosphoricons.regular.House
-import com.adamglin.phosphoricons.regular.SquaresFour
-import com.myfinances.ui.dock.BiyuyoDock
-import com.myfinances.ui.dock.DockItem
 
 /**
  * A duplicate of the frames in `core/ui` and the other features rather than a
@@ -58,6 +58,7 @@ private fun row(
     colorKey: String,
     isSystem: Boolean = true,
     breadcrumb: String? = null,
+    depth: Int = 0,
 ) = CategoryRowUiState(
     id = id,
     name = name,
@@ -65,6 +66,7 @@ private fun row(
     colorKey = colorKey,
     isSystem = isSystem,
     breadcrumb = breadcrumb,
+    depth = depth,
 )
 
 /**
@@ -81,14 +83,18 @@ private val activeState = CategoriesUiState(
     groups = listOf(
         CategoryGroupUiState(
             root = row("cat-food", "Alimentación", "fork-knife", "green"),
-            children = listOf(
-                row("cat-food-groceries", "Supermercado", "shopping-cart", "green"),
-                row("cat-food-restaurants", "Restaurantes", "bowl-food", "green"),
+            descendants = listOf(
+                row("cat-food-groceries", "Supermercado", "shopping-cart", "green", depth = 1),
+                // The third level, in the same frame as the second: the whole
+                // point of the indent is the STEP between them, and a capture
+                // holding one depth alone looks correct at any indent at all.
+                row("cat-food-fruit", "Frutas", "bowl-food", "green", depth = 2),
+                row("cat-food-restaurants", "Restaurantes", "bowl-food", "green", depth = 1),
             ),
         ),
         CategoryGroupUiState(
             root = row("cat-transportation", "Transporte", "car", "blue"),
-            children = listOf(row("cat-transportation-fuel", "Gasolina", "gas-pump", "blue")),
+            descendants = listOf(row("cat-transportation-fuel", "Gasolina", "gas-pump", "blue", depth = 1)),
         ),
         CategoryGroupUiState(
             root = row("cat-pets", "Mascotas", "paw-print", "teal", isSystem = false),
@@ -133,7 +139,9 @@ private fun Screen(state: CategoriesUiState) {
         onAddClick = {},
         onDismissDialog = {},
         onConfirmArchive = {},
-        onAddRoot = {},
+        onAddRootChosen = {},
+        onRootKindChosen = {},
+        onBackToAddChoice = {},
         onAddChild = {},
     )
 }
@@ -204,17 +212,6 @@ class CategoriesScreenshotTest {
         composeTestRule.onRoot().captureRoboImage()
     }
 
-    @Test
-    fun `the empty archive renders its own copy`() {
-        val empty = CategoriesUiState(
-            tab = CategoriesTab.Archived,
-            emptyReason = CategoriesEmptyReason.NothingArchived,
-        )
-        composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(empty) } }
-
-        composeTestRule.onRoot().captureRoboImage()
-    }
-
     /**
      * The list captured UNDER the dock that floats over it.
      *
@@ -260,6 +257,17 @@ class CategoriesScreenshotTest {
         // A LazyColumn never composed the last row, so it cannot be found and then
         // scrolled to — the scroll has to be what brings it into existence.
         composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Categoría 6"))
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `the empty archive renders its own copy`() {
+        val empty = CategoriesUiState(
+            tab = CategoriesTab.Archived,
+            emptyReason = CategoriesEmptyReason.NothingArchived,
+        )
+        composeTestRule.setContent { CategoriesFrame(darkTheme = false) { Screen(empty) } }
 
         composeTestRule.onRoot().captureRoboImage()
     }

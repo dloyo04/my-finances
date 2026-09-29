@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.designsystem.BiyuyoTheme
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -25,7 +26,9 @@ class CategoriesDialogBehaviorTest {
         dialog: CategoriesDialog?,
         onDismissDialog: () -> Unit = {},
         onConfirmArchive: (String) -> Unit = {},
-        onAddRoot: () -> Unit = {},
+        onAddRootChosen: () -> Unit = {},
+        onRootKindChosen: (CategoryKind) -> Unit = {},
+        onBackToAddChoice: () -> Unit = {},
         onAddChild: () -> Unit = {},
     ) {
         BiyuyoTheme {
@@ -41,7 +44,9 @@ class CategoriesDialogBehaviorTest {
                 onAddClick = {},
                 onDismissDialog = onDismissDialog,
                 onConfirmArchive = onConfirmArchive,
-                onAddRoot = onAddRoot,
+                onAddRootChosen = onAddRootChosen,
+                onRootKindChosen = onRootKindChosen,
+                onBackToAddChoice = onBackToAddChoice,
                 onAddChild = onAddChild,
             )
         }
@@ -143,40 +148,113 @@ class CategoriesDialogBehaviorTest {
         composeTestRule.onNodeWithText(CategoriesLabels.BLOCKED_DIALOG_BODY).assertIsDisplayed()
     }
 
+    /**
+     * The screen's own half: the row reports the choice. Where the sheet goes
+     * next is the ViewModel's, and its own test walks the whole chain rather
+     * than trusting a callback here to line up with a pre-built state there.
+     */
     @Test
-    fun `choosing a root category reports that choice`() {
-        var chose: String? = null
+    fun `the root row reports its choice`() {
+        var rootChosen = false
         composeTestRule.setContent {
-            Screen(
-                dialog = CategoriesDialog.AddChoice,
-                onAddRoot = { chose = "root" },
-                onAddChild = { chose = "child" },
-            )
+            Screen(dialog = CategoriesDialog.AddChoice, onAddRootChosen = { rootChosen = true })
         }
 
         composeTestRule.onNodeWithText(CategoriesLabels.ADD_ROOT_TITLE).performClick()
 
-        assertEquals("root", chose)
+        assertEquals(true, rootChosen)
     }
 
     /**
-     * The counterpart, and the one that catches a copy-paste: two options wired
-     * to one handler pass the root test and fail here.
+     * The kind step replaces the first step ON the same sheet: its own title
+     * takes the place of the first one rather than stacking under it, which is
+     * what the second assertion is for.
      */
     @Test
-    fun `choosing a subcategory reports that choice`() {
-        var chose: String? = null
+    fun `the kind step renders while the sheet is still up`() {
         composeTestRule.setContent {
-            Screen(
-                dialog = CategoriesDialog.AddChoice,
-                onAddRoot = { chose = "root" },
-                onAddChild = { chose = "child" },
-            )
+            Screen(dialog = CategoriesDialog.AddRootKind)
+        }
+
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_KIND_STEP_TITLE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_SHEET_TITLE).assertDoesNotExist()
+    }
+
+    /**
+     * The falsifier for a kind step that renders but reports nothing usable: an
+     * implementation that shows two rows wired to one handler passes the income
+     * half of this pair and fails the expense half below.
+     */
+    @Test
+    fun `choosing income reports the root kind`() {
+        var chosen: CategoryKind? = null
+        composeTestRule.setContent {
+            Screen(dialog = CategoriesDialog.AddRootKind, onRootKindChosen = { chosen = it })
+        }
+
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_KIND_INCOME_TITLE).performClick()
+
+        assertEquals(CategoryKind.INCOME, chosen)
+    }
+
+    @Test
+    fun `choosing expense reports the root kind`() {
+        var chosen: CategoryKind? = null
+        composeTestRule.setContent {
+            Screen(dialog = CategoriesDialog.AddRootKind, onRootKindChosen = { chosen = it })
+        }
+
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_KIND_EXPENSE_TITLE).performClick()
+
+        assertEquals(CategoryKind.EXPENSE, chosen)
+    }
+
+    /**
+     * The counterpart of the root branch, and the one that catches a
+     * copy-paste: two options wired to one handler pass the root test and fail
+     * here. Nested never sees a kind step at all.
+     */
+    @Test
+    fun `choosing a subcategory reports that choice with no kind step`() {
+        var childChosen = false
+        composeTestRule.setContent {
+            Screen(dialog = CategoriesDialog.AddChoice, onAddChild = { childChosen = true })
         }
 
         composeTestRule.onNodeWithText(CategoriesLabels.ADD_CHILD_TITLE).performClick()
 
-        assertEquals("child", chose)
+        assertEquals(true, childChosen)
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_KIND_STEP_TITLE).assertDoesNotExist()
+    }
+
+    /** The screen's own half again: the back row reports. The state it lands in is the ViewModel's. */
+    @Test
+    fun `the back row reports going back`() {
+        var wentBack = false
+        composeTestRule.setContent {
+            Screen(dialog = CategoriesDialog.AddRootKind, onBackToAddChoice = { wentBack = true })
+        }
+
+        composeTestRule.onNodeWithText(CategoriesLabels.BACK).performClick()
+
+        assertEquals(true, wentBack)
+    }
+
+    /** The first step draws only itself — the kind step is never sitting in the tree behind it. */
+    @Test
+    fun `the first choice step has no kind step left in it`() {
+        composeTestRule.setContent { Screen(dialog = CategoriesDialog.AddChoice) }
+
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_KIND_STEP_TITLE).assertDoesNotExist()
+    }
+
+    /** With no dialog in the state, neither sheet step is drawn — not even underneath. */
+    @Test
+    fun `no step of the add sheet is drawn without a dialog`() {
+        composeTestRule.setContent { Screen(dialog = null) }
+
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_KIND_STEP_TITLE).assertDoesNotExist()
+        composeTestRule.onNodeWithText(CategoriesLabels.ADD_SHEET_TITLE).assertDoesNotExist()
     }
 
     /**

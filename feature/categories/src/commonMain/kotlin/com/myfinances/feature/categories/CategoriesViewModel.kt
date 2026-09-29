@@ -109,6 +109,25 @@ class CategoriesViewModel(
         _state.value = _state.value.copy(dialog = CategoriesDialog.AddChoice)
     }
 
+    /** Choosing a root category does not commit yet — it still needs a kind. */
+    fun onAddRootChosen() {
+        _state.value = _state.value.copy(dialog = CategoriesDialog.AddRootKind)
+    }
+
+    /** Returns from the kind step to the first choice, losing nothing but the step. */
+    fun onBackToAddChoice() {
+        _state.value = _state.value.copy(dialog = CategoriesDialog.AddChoice)
+    }
+
+    /**
+     * Picking a kind is the sheet's last question — nothing is left for it to
+     * hold open. What happens with the answer is the caller's own concern, the
+     * same split [onAddClick]'s sheet already draws for the nested branch.
+     */
+    fun onRootKindChosen() {
+        _state.value = _state.value.copy(dialog = null)
+    }
+
     fun onDismissDialog() {
         _state.value = _state.value.copy(dialog = null)
     }
@@ -131,18 +150,37 @@ class CategoriesViewModel(
         return copy(groups = groups, emptyReason = emptyReason)
     }
 
+    /**
+     * Every level the domain allows, not only the first two.
+     *
+     * `CategoryTreeService.MAX_DEPTH` is 3 — root, child, grandchild — and a
+     * group that stopped at direct children made a legal grandchild vanish
+     * from the screen while it still existed and still collected entries.
+     *
+     * The descendants arrive FLAT, in draw order, each carrying its own depth.
+     * A nested structure would model the tree more faithfully and buy nothing:
+     * the collapse belongs to the root, so a per-level one is a control the
+     * reference screen does not have and nobody asked for.
+     */
     private fun activeGroups(): List<CategoryGroupUiState> {
         val active = categories.filter { it.archivedAt == null }
-        return active
-            .filter { it.parentId == null }
+        val childrenByParent = active.groupBy { it.parentId }
+
+        fun descendantsOf(parentId: String, depth: Int): List<CategoryRowUiState> =
+            childrenByParent[parentId]
+                .orEmpty()
+                .sortedBy { it.sortOrder }
+                .flatMap { child ->
+                    listOf(child.toRow(depth = depth)) + descendantsOf(child.id, depth + 1)
+                }
+
+        return childrenByParent[null]
+            .orEmpty()
             .sortedBy { it.sortOrder }
             .map { root ->
                 CategoryGroupUiState(
                     root = root.toRow(),
-                    children = active
-                        .filter { it.parentId == root.id }
-                        .sortedBy { it.sortOrder }
-                        .map { it.toRow() },
+                    descendants = descendantsOf(root.id, depth = 1),
                 )
             }
     }
@@ -152,32 +190,51 @@ class CategoriesViewModel(
      * has nowhere to nest, and one whose parent is also archived would hide
      * under a collapsed row — so the archived tab spells out each row's place
      * instead of drawing it.
+     *
+     * The breadcrumb names the WHOLE ancestry, outermost first. One parent
+     * name stopped being enough the moment three levels became possible: an
+     * archived grandchild labelled only with its parent reads as though it
+     * hung directly off that parent's parent.
      */
     private fun archivedGroups(): List<CategoryGroupUiState> {
-        val namesById = categories.associate { it.id to it.name }
         return categories
             .filter { it.archivedAt != null }
             .sortedBy { it.sortOrder }
             .map { archived ->
-                val parentName = archived.parentId?.let { namesById[it] }
                 CategoryGroupUiState(
-                    root = archived.toRow(
-                        breadcrumb = if (parentName == null) {
-                            CategoriesLabels.BREADCRUMB_ROOT
-                        } else {
-                            parentName + CategoriesLabels.BREADCRUMB_CHILD_SUFFIX
-                        },
-                    ),
+                    root = archived.toRow(breadcrumb = CategoriesLabels.breadcrumb(ancestorNames(archived))),
                 )
             }
     }
 
-    private fun Category.toRow(breadcrumb: String? = null) = CategoryRowUiState(
+    /**
+     * Every ancestor of [category], outermost first.
+     *
+     * Walks the whole chain rather than reading one parent: an archived
+     * grandchild named after its parent alone reads as though it hung directly
+     * off that parent's parent. Guarded against a cycle the domain forbids but
+     * a corrupt row could still hold — a breadcrumb is not the place to hang
+     * the app.
+     */
+    private fun ancestorNames(category: Category): List<String> {
+        val byId = categories.associateBy { it.id }
+        val names = mutableListOf<String>()
+        val seen = mutableSetOf(category.id)
+        var parent = category.parentId?.let { byId[it] }
+        while (parent != null && seen.add(parent.id)) {
+            names += parent.name
+            parent = parent.parentId?.let { byId[it] }
+        }
+        return names.asReversed()
+    }
+
+    private fun Category.toRow(breadcrumb: String? = null, depth: Int = 0) = CategoryRowUiState(
         id = id,
         name = name,
         iconKey = icon,
         colorKey = color,
         isSystem = isSystemDefault,
         breadcrumb = breadcrumb,
+        depth = depth,
     )
 }

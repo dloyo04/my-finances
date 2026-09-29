@@ -46,7 +46,7 @@ class CategoriesScreenBehaviorTest {
     private val activeState = CategoriesUiState(
         tab = CategoriesTab.Active,
         groups = listOf(
-            CategoryGroupUiState(root = food, children = listOf(groceries)),
+            CategoryGroupUiState(root = food, descendants = listOf(groceries)),
             CategoryGroupUiState(root = pets),
         ),
     )
@@ -60,7 +60,9 @@ class CategoriesScreenBehaviorTest {
         onArchiveClick: (String) -> Unit = {},
         onDismissDialog: () -> Unit = {},
         onConfirmArchive: (String) -> Unit = {},
-        onAddRoot: () -> Unit = {},
+        onAddRootChosen: () -> Unit = {},
+        onRootKindChosen: (com.myfinances.categorization.domain.CategoryKind) -> Unit = {},
+        onBackToAddChoice: () -> Unit = {},
         onAddChild: () -> Unit = {},
     ) {
         BiyuyoTheme {
@@ -73,7 +75,9 @@ class CategoriesScreenBehaviorTest {
                 onAddClick = {},
                 onDismissDialog = onDismissDialog,
                 onConfirmArchive = onConfirmArchive,
-                onAddRoot = onAddRoot,
+                onAddRootChosen = onAddRootChosen,
+                onRootKindChosen = onRootKindChosen,
+                onBackToAddChoice = onBackToAddChoice,
                 onAddChild = onAddChild,
             )
         }

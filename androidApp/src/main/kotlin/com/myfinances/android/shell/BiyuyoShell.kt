@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,9 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Plus
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.barActionIconSize
+import com.myfinances.feature.categories.CategoryCreationKind
+import com.myfinances.ui.button.FilledIconButton
 import com.myfinances.ui.dock.BiyuyoDock
 import com.myfinances.ui.dock.DockItem
 import com.myfinances.ui.icon.BiyuyoIcon
@@ -58,6 +60,24 @@ data object TransactionsSeeAllRoute
 
 @Serializable
 data object CategoriesRoute
+
+/** The category create/edit form, in edit mode for an existing category. */
+@Serializable
+data class CategoryEditRoute(val categoryId: String)
+
+/**
+ * The category create form for a ROOT category — its [kindName] is
+ * the category kind's name as a plain string, never the domain enum itself, so
+ * no `kotlinx.serialization` annotation ever reaches a shared domain type. What
+ * the string meant is read back by the categories feature, which owns that
+ * vocabulary — this file only knows it has one to hand over.
+ */
+@Serializable
+data class CategoryCreateRootRoute(val kindName: String)
+
+/** The category create form for a NESTED category — no kind to carry; it inherits its parent's. */
+@Serializable
+data object CategoryCreateNestedRoute
 
 @Serializable
 data object SettingsRoute
@@ -175,7 +195,7 @@ private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
  *
  * [dashboard] and [movements] each receive an `onEntryClick: (String) -> Unit`
  * callback rather than the caller supplying one — the shell owns navigate
- * (design D4): it is the only thing that knows [navController], so it
+ * it is the only thing that knows [navController], so it
  * constructs the callback that pushes [TransactionDetailRoute] and hands it
  * down, keeping the tabs' own feature modules free of any navigation
  * dependency. [dashboard] also receives an `onSeeAllTransactions: () -> Unit`
@@ -197,7 +217,13 @@ fun BiyuyoShell(
     dashboard: @Composable (onEntryClick: (String) -> Unit, onSeeAllTransactions: () -> Unit) -> Unit,
     movements: @Composable (onEntryClick: (String) -> Unit, onBack: (() -> Unit)?) -> Unit,
     settings: @Composable () -> Unit,
-    categories: @Composable () -> Unit,
+    categories: @Composable (onEditCategory: (String) -> Unit, onCreateCategory: (CategoryCreationKind) -> Unit) -> Unit,
+    categoryForm: @Composable (
+        categoryId: String?,
+        creationKind: CategoryCreationKind?,
+        onClose: () -> Unit,
+        onSaved: () -> Unit,
+    ) -> Unit,
     transactionDetail: @Composable (entryId: String, onBack: () -> Unit, onEdit: (String) -> Unit) -> Unit,
     editTransaction: @Composable (entryId: String, onBack: () -> Unit, onSaved: () -> Unit) -> Unit,
     navController: NavHostController = rememberNavController(),
@@ -221,9 +247,16 @@ fun BiyuyoShell(
     val onEditEntry: (String) -> Unit = { entryId ->
         navController.navigate(EditTransactionRoute(entryId)) { launchSingleTop = true }
     }
-    // D8: hidden ONLY on the edit form, not on the detail screen above it — the
+    // Hidden ONLY on the edit form, not on the detail screen above it — the
     // dock branch below stays reversed from this specifically, everywhere else.
-    val isEditRoute = backStackEntry?.destination?.hasRoute(EditTransactionRoute::class) == true
+    // Every category form route joins it for the same reason: each is a modal
+    // creation-shaped flow, not a screen pushed deeper within a tab.
+    val isEditRoute = backStackEntry?.destination?.let { destination ->
+        destination.hasRoute(EditTransactionRoute::class) ||
+            destination.hasRoute(CategoryEditRoute::class) ||
+            destination.hasRoute(CategoryCreateRootRoute::class) ||
+            destination.hasRoute(CategoryCreateNestedRoute::class)
+    } == true
 
     Box(modifier = modifier.fillMaxSize()) {
         NavHost(
@@ -237,7 +270,40 @@ fun BiyuyoShell(
             composable<MovementsRoute> { movements(onEntryClick, null) }
             composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
             composable<SettingsRoute> { settings() }
-            composable<CategoriesRoute> { categories() }
+            composable<CategoriesRoute> {
+                categories(
+                    { categoryId ->
+                        navController.navigate(CategoryEditRoute(categoryId)) { launchSingleTop = true }
+                    },
+                    { creationKind ->
+                        when (creationKind) {
+                            is CategoryCreationKind.Root -> navController.navigate(
+                                CategoryCreateRootRoute(kindName = creationKind.kind.name),
+                            ) { launchSingleTop = true }
+                            CategoryCreationKind.Nested -> navController.navigate(CategoryCreateNestedRoute) {
+                                launchSingleTop = true
+                            }
+                        }
+                    },
+                )
+            }
+            composable<CategoryEditRoute> { categoryEditBackStackEntry ->
+                val route = categoryEditBackStackEntry.toRoute<CategoryEditRoute>()
+                categoryForm(route.categoryId, null, { navController.popBackStack() }, { navController.popBackStack() })
+            }
+            composable<CategoryCreateRootRoute> { categoryCreateBackStackEntry ->
+                val route = categoryCreateBackStackEntry.toRoute<CategoryCreateRootRoute>()
+                val creationKind = CategoryCreationKind.rootOf(route.kindName)
+                categoryForm(null, creationKind, { navController.popBackStack() }, { navController.popBackStack() })
+            }
+            composable<CategoryCreateNestedRoute> {
+                categoryForm(
+                    null,
+                    CategoryCreationKind.Nested,
+                    { navController.popBackStack() },
+                    { navController.popBackStack() },
+                )
+            }
             composable<ComingSoonRoute> { comingSoonBackStackEntry ->
                 val route = comingSoonBackStackEntry.toRoute<ComingSoonRoute>()
                 ComingSoonScreen(
@@ -256,8 +322,8 @@ fun BiyuyoShell(
             }
         }
 
-        // Renders on every route EXCEPT EditTransactionRoute (D8, reversed from
-        // Slice 5's own D7 for this one destination): detail stays a screen
+        // Renders on every route EXCEPT the edit form — reversed for that one
+        // destination and no other: detail stays a screen
         // pushed deeper within a tab, following the list screen's precedent of
         // keeping the dock visible — but the edit form is a modal creation-shaped
         // flow, same as AddEntry, and a visible tab bar over a dirty form is a
@@ -277,7 +343,14 @@ fun BiyuyoShell(
                         moreMenuOpen = true
                     } else {
                         moreMenuOpen = false
-                        navController.openTab(route)
+                        // Cuentas and Reportes share ONE destination, so the
+                        // tab switch's save/restore — filed under that
+                        // destination's id — would hand whichever is visited
+                        // second the first one's key.
+                        when (route) {
+                            is ComingSoonRoute -> navController.openPlaceholder(route.key)
+                            else -> navController.openTab(route)
+                        }
                     }
                 },
                 center = { BiyuyoFabSlot(onClick = {}) },
@@ -301,7 +374,7 @@ fun BiyuyoShell(
                 when (key) {
                     ShellDestinationKey.SETTINGS -> navController.openTab(SettingsRoute)
                     ShellDestinationKey.CATEGORIES -> navController.openTab(CategoriesRoute)
-                    else -> navController.navigate(ComingSoonRoute(key)) { launchSingleTop = true }
+                    else -> navController.openPlaceholder(key)
                 }
             },
             onOpenSettings = {
@@ -325,21 +398,17 @@ fun BiyuyoShell(
  */
 @Composable
 private fun BiyuyoFabSlot(onClick: () -> Unit) {
-    val colors = BiyuyoTheme.colors
-    Box(
-        modifier = Modifier
-            .size(fabSlotSize)
-            .background(colors.primary, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        BiyuyoIcon(
-            icon = PhosphorIcons.Regular.Plus,
-            contentDescription = ShellLabels.ADD_ENTRY_CONTENT_DESCRIPTION,
-            tint = onColorFor(colors.primary),
-            size = fabGlyphSize,
-        )
-    }
+    // The kit's own filled icon button at the centre slot's figures, rather
+    // than a circle painted here: it already carries the press flourish, the
+    // button role and the contrast-correct tint, and a second hand-rolled
+    // version of it would drift from the one every list header uses.
+    FilledIconButton(
+        icon = PhosphorIcons.Regular.Plus,
+        contentDescription = ShellLabels.ADD_ENTRY_CONTENT_DESCRIPTION,
+        onClick = onClick,
+        size = fabSlotSize,
+        glyphSize = fabGlyphSize,
+    )
 }
 
 /**
@@ -349,7 +418,26 @@ private fun BiyuyoFabSlot(onClick: () -> Unit) {
  * button that lost its icon.
  */
 private val fabSlotSize: Dp = 52.dp
-private val fabGlyphSize: Dp = 26.dp
+private val fabGlyphSize: Dp = barActionIconSize
+
+/**
+ * Opens a slot that has no screen behind it yet.
+ *
+ * Everything [openTab] does except restore: Cuentas and Reportes are both a
+ * [ComingSoonRoute], and saved state is filed under a DESTINATION's id, not
+ * under its arguments — so restoring would hand the second slot the first
+ * one's key and leave the user looking at the screen they just left.
+ *
+ * Nothing is lost by skipping it. These slots hold a placeholder with no state
+ * to carry, which is exactly why they are still placeholders.
+ */
+private fun NavHostController.openPlaceholder(key: ShellDestinationKey) {
+    navigate(ComingSoonRoute(key)) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = false
+    }
+}
 
 /**
  * Switches top-level tabs, which is NOT the same as pushing a screen.
