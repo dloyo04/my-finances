@@ -71,6 +71,16 @@ val emptyStateIconSize: Dp = 48.dp
 val collapseCaretIconSize: Dp = 19.dp
 
 /**
+ * The glyph in a list row's trailing action (archive, restore), one step down
+ * from the row's own swatch tile so the action never competes with it.
+ *
+ * Promoted when a second list screen wanted the same value (AGENTS.md Design
+ * Tokens clause 3). It is tied to the row tile it sits beside: if that tile
+ * changes size, this should be re-measured with it.
+ */
+val rowActionIconSize: Dp = 17.dp
+
+/**
  * A glyph that stands alone as a bar's action — the close cross on an edit
  * form's top bar, the shell's own centre affordance.
  *
