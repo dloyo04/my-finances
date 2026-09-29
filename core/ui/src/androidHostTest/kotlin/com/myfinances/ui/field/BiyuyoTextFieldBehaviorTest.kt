@@ -1,5 +1,8 @@
 package com.myfinances.ui.field
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -49,17 +52,31 @@ class BiyuyoTextFieldBehaviorTest {
     }
 
     @Test
-    fun `typing reports every change`() {
-        var typed = ""
+    fun `typing reports every change and not only the last one`() {
+        // Asserting the final value alone would pass against a field that
+        // reported nothing until it lost focus, so the whole sequence is
+        // recorded. Two inputs rather than one: a single call commits the
+        // string in one go and could never tell the two apart.
+        val reported = mutableListOf<String>()
+        var typed by mutableStateOf("")
         composeTestRule.setContent {
             BiyuyoTheme {
-                BiyuyoTextField(value = typed, onValueChange = { typed = it }, label = "Cuenta")
+                BiyuyoTextField(
+                    value = typed,
+                    onValueChange = {
+                        typed = it
+                        reported += it
+                    },
+                    label = "Cuenta",
+                )
             }
         }
 
         // Targets the FIELD by its accessible name, not the label sibling.
-        composeTestRule.onNodeWithContentDescription("Cuenta").performTextInput("Ahorro")
+        composeTestRule.onNodeWithContentDescription("Cuenta").performTextInput("Aho")
+        composeTestRule.onNodeWithContentDescription("Cuenta").performTextInput("rro")
 
+        assertEquals(listOf("Aho", "Ahorro"), reported)
         assertEquals("Ahorro", typed)
     }
 
@@ -131,6 +148,27 @@ class BiyuyoTextFieldBehaviorTest {
         composeTestRule.onNodeWithContentDescription("Saldo").performTextReplacement("1000")
 
         assertEquals("1000", typed)
+    }
+
+    @Test
+    fun `showLabel false hides the visible label but keeps it as the field's accessible name`() {
+        // The falsifier this scenario exists for: a caller drawing its own
+        // heading above the field must not leave the box itself unreachable
+        // to a screen reader, so the label stays the accessible name either
+        // way — only the drawn text goes away.
+        composeTestRule.setContent {
+            BiyuyoTheme {
+                BiyuyoTextField(
+                    value = "",
+                    onValueChange = {},
+                    label = "Nombre de la categoría",
+                    showLabel = false,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Nombre de la categoría").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Nombre de la categoría").assertIsDisplayed()
     }
 
     @Test

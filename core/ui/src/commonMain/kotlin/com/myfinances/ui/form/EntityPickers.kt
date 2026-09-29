@@ -1,8 +1,11 @@
 package com.myfinances.ui.form
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -12,10 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -24,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.EntitySwatch
 import com.myfinances.designsystem.color.tint
+import com.myfinances.designsystem.icon.EntityIcon
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Check
@@ -54,6 +63,13 @@ private val swatchSlotSize: Dp = swatchCircleSize + (swatchRingGap + swatchRingW
 /**
  * The grid a user picks an entity's icon from.
  *
+ * Reports the chosen [EntityIcon] itself, never a list position: [selectedKey]
+ * and the key on the tapped [EntityIcon] passed to [onSelect] are both stable
+ * persisted keys, so reordering [icons] can never leave a stale selection
+ * pointing at the wrong glyph. Mirrors [SwatchPickerRow]'s key-based contract
+ * exactly — the two pickers sit side by side and only one of them could
+ * previously report identity rather than a position.
+ *
  * [selectedTint] is the CHOSEN COLOUR, not a fixed accent: the selected cell
  * previews the icon and the colour together, so the grid answers "what will
  * this look like" rather than only "which one is selected".
@@ -66,17 +82,19 @@ private val swatchSlotSize: Dp = swatchCircleSize + (swatchRingGap + swatchRingW
  */
 @Composable
 fun IconPickerGrid(
-    icons: List<ImageVector>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
+    icons: List<EntityIcon>,
+    selectedKey: String,
+    onSelect: (EntityIcon) -> Unit,
     selectedTint: EntitySwatch,
-    nameFor: (Int) -> String,
+    nameFor: (EntityIcon) -> String,
     modifier: Modifier = Modifier,
     columns: Int = iconPickerColumns,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
+    val motion = BiyuyoTheme.motion
     val tint = selectedTint.tint()
+    val selectionSpec = tween<Color>(motion.quick, easing = motion.enter)
 
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -84,8 +102,18 @@ fun IconPickerGrid(
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
         maxItemsInEachRow = columns,
     ) {
-        icons.forEachIndexed { index, icon ->
-            val selected = index == selectedIndex
+        icons.forEach { entityIcon ->
+            val selected = entityIcon.key == selectedKey
+            val interactionSource = remember(entityIcon.key) { MutableInteractionSource() }
+            val cellFill by animateColorAsState(if (selected) tint else colors.surfaceVariant, selectionSpec)
+            val cellBorderWidth by animateDpAsState(
+                if (selected) pickerBorderWidth else 0.dp,
+                tween(motion.quick, easing = motion.enter),
+            )
+            val glyphTint by animateColorAsState(
+                if (selected) selectedTint.swatch else colors.onSurfaceVariant,
+                selectionSpec,
+            )
             Box(
                 modifier = Modifier
                     // Weight rather than a fixed cell size: the reference lays
@@ -94,26 +122,45 @@ fun IconPickerGrid(
                     .weight(1f)
                     .aspectRatio(1f)
                     .background(
-                        color = if (selected) tint else colors.surfaceVariant,
+                        color = cellFill,
                         shape = RoundedCornerShape(iconCellRadius),
                     )
-                    .border(
-                        width = pickerBorderWidth,
-                        color = if (selected) selectedTint.swatch else Color.Transparent,
-                        shape = RoundedCornerShape(iconCellRadius),
+                    // The border GROWS in rather than fading from a substitute
+                    // colour, the same way the swatch ring does: at zero there
+                    // is nothing to draw, so an unselected cell needs no
+                    // stand-in colour and its corners stay untouched.
+                    .then(
+                        if (cellBorderWidth > 0.dp) {
+                            Modifier.border(
+                                width = cellBorderWidth,
+                                color = selectedTint.swatch,
+                                shape = RoundedCornerShape(iconCellRadius),
+                            )
+                        } else {
+                            Modifier
+                        },
                     )
-                    .clickable(role = Role.RadioButton) { onSelect(index) }
+                    // `selectable`, not `clickable`: the reorder scenario needs
+                    // to observe WHICH cell carries the selected semantics, and
+                    // only `selectable` publishes that state for a test to read.
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onSelect(entityIcon) },
+                    )
                     // Named for the same reason the swatches are: a grid of
                     // unlabelled glyphs is unreachable to anything that cannot
                     // see them, and a picker nobody can operate is worse than
                     // no picker.
-                    .semantics { contentDescription = nameFor(index) },
+                    .semantics { contentDescription = nameFor(entityIcon) },
                 contentAlignment = Alignment.Center,
             ) {
                 BiyuyoIcon(
-                    icon = icon,
+                    icon = entityIcon.icon,
                     contentDescription = null,
-                    tint = if (selected) selectedTint.swatch else colors.onSurfaceVariant,
+                    tint = glyphTint,
                     size = iconCellGlyphSize,
                 )
             }
@@ -153,6 +200,8 @@ fun SwatchPickerRow(
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
+    val motion = BiyuyoTheme.motion
+    val selectionSpec = tween<Dp>(motion.quick, easing = motion.enter)
 
     FlowRow(
         modifier = modifier.fillMaxWidth(),
@@ -161,21 +210,44 @@ fun SwatchPickerRow(
     ) {
         swatches.forEach { swatch ->
             val selected = swatch.key == selectedKey
+            val interactionSource = remember(swatch.key) { MutableInteractionSource() }
+            val ringWidth by animateDpAsState(if (selected) swatchRingWidth else 0.dp, selectionSpec)
+            val checkProgress by animateFloatAsState(
+                targetValue = if (selected) 1f else 0f,
+                animationSpec = tween(motion.quick, easing = if (selected) motion.enter else motion.exit),
+            )
             Box(
                 modifier = Modifier
                     .size(swatchSlotSize)
+                    // Outermost first so it draws BEHIND the circle. The
+                    // first attempt put the borders before the background in
+                    // the chain, which paints the fill over them and leaves the
+                    // selection invisible.
+                    //
+                    // The ring GROWS in rather than appearing: its width is what
+                    // animates, so an unselected swatch needs no substitute
+                    // colour to fade from — at zero there is nothing drawn.
+                    // Guarded rather than applied unconditionally: `border` at
+                    // zero width still strokes a hairline, which put a faint
+                    // ring on all eight circles and marked nothing.
                     .then(
-                        // Outermost first so it draws BEHIND the circle. The
-                        // first attempt put the borders before the background
-                        // in the chain, which paints the fill over them and
-                        // leaves the selection invisible.
-                        if (selected) {
-                            Modifier.border(swatchRingWidth, swatch.swatch, CircleShape)
+                        if (ringWidth > 0.dp) {
+                            Modifier.border(ringWidth, swatch.swatch, CircleShape)
                         } else {
                             Modifier
                         },
                     )
-                    .clickable(role = Role.RadioButton) { onSelect(swatch) }
+                    // `selectable`, not `clickable`: a radio-button role alone
+                    // says an option exists, not which one is taken, so anything
+                    // reading semantics could not tell the chosen colour from
+                    // the rest — and colour is the only thing separating them.
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = { onSelect(swatch) },
+                    )
                     // Named by the CALLER, deliberately without a default.
                     // Colour is the only thing telling these circles apart, so
                     // anything that cannot see it has nothing at all — and the
@@ -190,14 +262,19 @@ fun SwatchPickerRow(
                         .background(swatch.swatch, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (selected) {
-                        BiyuyoIcon(
-                            icon = PhosphorIcons.Regular.Check,
-                            contentDescription = null,
-                            tint = colors.switchKnob,
-                            size = swatchCheckSize,
-                        )
-                    }
+                    // Faded and scaled rather than added and removed: the check
+                    // sits inside a fixed circle, so keeping it in the tree at
+                    // zero alpha costs no layout and lets the mark grow into
+                    // place instead of blinking on.
+                    BiyuyoIcon(
+                        icon = PhosphorIcons.Regular.Check,
+                        contentDescription = null,
+                        tint = colors.switchKnob,
+                        size = swatchCheckSize,
+                        modifier = Modifier
+                            .alpha(checkProgress)
+                            .scale(checkProgress),
+                    )
                 }
             }
         }

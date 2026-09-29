@@ -4,25 +4,34 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.AirplaneTilt
+import com.adamglin.phosphoricons.regular.Bank
 import com.adamglin.phosphoricons.regular.BowlFood
 import com.adamglin.phosphoricons.regular.Briefcase
+import com.adamglin.phosphoricons.regular.Buildings
 import com.adamglin.phosphoricons.regular.Bus
 import com.adamglin.phosphoricons.regular.Car
 import com.adamglin.phosphoricons.regular.ChartLineUp
+import com.adamglin.phosphoricons.regular.Coins
 import com.adamglin.phosphoricons.regular.Confetti
+import com.adamglin.phosphoricons.regular.CurrencyCircleDollar
 import com.adamglin.phosphoricons.regular.DeviceMobile
 import com.adamglin.phosphoricons.regular.FirstAidKit
 import com.adamglin.phosphoricons.regular.ForkKnife
 import com.adamglin.phosphoricons.regular.GasPump
 import com.adamglin.phosphoricons.regular.Gift
 import com.adamglin.phosphoricons.regular.GraduationCap
+import com.adamglin.phosphoricons.regular.HandCoins
+import com.adamglin.phosphoricons.regular.HandHeart
+import com.adamglin.phosphoricons.regular.Handshake
 import com.adamglin.phosphoricons.regular.House
+import com.adamglin.phosphoricons.regular.HouseLine
 import com.adamglin.phosphoricons.regular.Laptop
 import com.adamglin.phosphoricons.regular.Lightning
 import com.adamglin.phosphoricons.regular.Money
 import com.adamglin.phosphoricons.regular.Moped
 import com.adamglin.phosphoricons.regular.PawPrint
 import com.adamglin.phosphoricons.regular.Percent
+import com.adamglin.phosphoricons.regular.PiggyBank
 import com.adamglin.phosphoricons.regular.Pill
 import com.adamglin.phosphoricons.regular.Receipt
 import com.adamglin.phosphoricons.regular.ShoppingBag
@@ -32,6 +41,7 @@ import com.adamglin.phosphoricons.regular.Storefront
 import com.adamglin.phosphoricons.regular.TShirt
 import com.adamglin.phosphoricons.regular.Tag
 import com.adamglin.phosphoricons.regular.TelevisionSimple
+import com.adamglin.phosphoricons.regular.Wallet
 
 /**
  * One glyph a user can pin to a category or an income source, addressed by the
@@ -96,6 +106,23 @@ val entityIcons: List<EntityIcon> = listOf(
     EntityIcon("gift", PhosphorIcons.Regular.Gift),
     EntityIcon("percent", PhosphorIcons.Regular.Percent),
     EntityIcon("tag", PhosphorIcons.Regular.Tag),
+    // Added for the income source picker: a piggy-bank, a building, a
+    // handshake, a currency circle and the rest below were never in this
+    // catalog because nothing before it needed them. Everything here so far
+    // dresses a category, and a category is something you spend on.
+    EntityIcon("piggy-bank", PhosphorIcons.Regular.PiggyBank),
+    EntityIcon("buildings", PhosphorIcons.Regular.Buildings),
+    EntityIcon("handshake", PhosphorIcons.Regular.Handshake),
+    EntityIcon("currency-circle-dollar", PhosphorIcons.Regular.CurrencyCircleDollar),
+    EntityIcon("house-line", PhosphorIcons.Regular.HouseLine),
+    EntityIcon("hand-heart", PhosphorIcons.Regular.HandHeart),
+    // The reference's own list of sixteen collapses to fewer once its Material
+    // names are translated — two pairs land on the same glyph, so filling the
+    // grid needs four more that mean "money arriving" rather than money going.
+    EntityIcon("bank", PhosphorIcons.Regular.Bank),
+    EntityIcon("wallet", PhosphorIcons.Regular.Wallet),
+    EntityIcon("coins", PhosphorIcons.Regular.Coins),
+    EntityIcon("hand-coins", PhosphorIcons.Regular.HandCoins),
 )
 
 /**
@@ -108,13 +135,82 @@ const val entityIconFallbackKey: String = "tag"
  * Resolves a persisted key to the glyph it names, falling back rather than
  * returning null.
  *
- * Deliberately asymmetric with `entitySwatchFor`, which does return null. A
- * swatch is a set of four colours a caller already has to unpack, so a missing
- * one has an obvious substitute at the call site; an icon has no such seam.
- * There is no state in the design where a category row renders without a glyph,
- * so every call site would immediately write the same fallback — and one of
- * them would eventually write a different one.
+ * The mirror of `entitySwatchOrFallback`, and for the same reason: there is no
+ * state in the design where a row renders without a glyph or without a colour,
+ * so leaving the substitute to the call site only means every call site writes
+ * it — and one of them eventually writes a different one.
  */
 fun entityIconFor(key: String?): ImageVector =
     entityIcons.firstOrNull { it.key == key }?.icon
         ?: entityIcons.first { it.key == entityIconFallbackKey }.icon
+
+/**
+ * Builds a curated subset of [entityIcons] by key, in the given order.
+ *
+ * Fails loudly on an unknown key rather than dropping it silently — a
+ * dropped entry would shrink a picker's grid by one cell and nobody would
+ * notice, while an unresolved reference here fails the very first test run.
+ */
+private fun subsetOf(vararg keys: String): List<EntityIcon> =
+    keys.map { key ->
+        entityIcons.firstOrNull { it.key == key }
+            ?: error("EntityIcons.subsetOf: no catalog entry for key \"$key\"")
+    }
+
+/**
+ * The category picker's own curated list, transcribed from the reference
+ * screen in its order.
+ */
+val categoryPickerIcons: List<EntityIcon> = subsetOf(
+    "fork-knife",
+    "shopping-cart",
+    "moped",
+    "car",
+    "gas-pump",
+    "bus",
+    "house",
+    "receipt",
+    "lightning",
+    "first-aid-kit",
+    "confetti",
+    "television-simple",
+    "money",
+    "briefcase",
+    "paw-print",
+    "shopping-bag",
+    "airplane-tilt",
+    "graduation-cap",
+)
+
+/**
+ * The income source picker's curated list. The reference screen
+ * (`FuenteIngresoEdit.dc.html`) names sixteen glyphs, but several of its
+ * literals were never translated from Material to Phosphor, and two pairs of
+ * the ones that were collapse onto a single glyph — its gift and its redeem
+ * are both a gift, its work and its business case are both a briefcase. So
+ * this is the nearest verified Phosphor equivalent of that intent rather than
+ * a glyph-for-glyph transcription.
+ *
+ * The four that fill the gap were chosen to mean money ARRIVING. Padding the
+ * grid from the category catalog was tried first and read wrong: a shopping
+ * bag or a fuel pump offered as the face of an income source tells the user
+ * the opposite of what the source is.
+ */
+val incomeSourcePickerIcons: List<EntityIcon> = subsetOf(
+    "money",
+    "piggy-bank",
+    "chart-line-up",
+    "briefcase",
+    "handshake",
+    "currency-circle-dollar",
+    "house-line",
+    "buildings",
+    "hand-heart",
+    "gift",
+    "laptop",
+    "storefront",
+    "bank",
+    "wallet",
+    "coins",
+    "hand-coins",
+)

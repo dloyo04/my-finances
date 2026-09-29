@@ -55,4 +55,37 @@ class EntityIconsTest {
             assertTrue(kebabCase.matches(entry.key), entry.key)
         }
     }
+
+    @Test
+    fun `piggy bank resolves to a real glyph rather than the fallback`() {
+        val fallback = entityIcons.first { it.key == entityIconFallbackKey }.icon
+
+        assertTrue(entityIconFor("piggy-bank") !== fallback)
+    }
+
+    @Test
+    fun `the category picker offers exactly eighteen icons`() {
+        assertEquals(18, categoryPickerIcons.size)
+    }
+
+    @Test
+    fun `the income source picker offers exactly sixteen icons`() {
+        assertEquals(16, incomeSourcePickerIcons.size)
+    }
+
+    /**
+     * The direct falsifier of two independent catalogs (one per feature): a key
+     * that lives only in the source picker's subset must still resolve through
+     * the single shared resolver, because a category could persist any key at
+     * all if it were ever reparented into existence from seed data.
+     */
+    @Test
+    fun `a key present only in the income source subset still resolves via the shared resolver`() {
+        val incomeOnlyKey = incomeSourcePickerIcons
+            .map { it.key }
+            .first { key -> categoryPickerIcons.none { it.key == key } }
+        val fallback = entityIcons.first { it.key == entityIconFallbackKey }.icon
+
+        assertTrue(entityIconFor(incomeOnlyKey) !== fallback)
+    }
 }
