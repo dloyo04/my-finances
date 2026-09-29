@@ -79,6 +79,14 @@ data class CategoryCreateRootRoute(val kindName: String)
 @Serializable
 data object CategoryCreateNestedRoute
 
+/**
+ * The income sources tab. A `data object` like [CategoriesRoute] — there is
+ * no per-instance data to carry, and it renders through the More menu rather
+ * than the dock, same as [SettingsRoute].
+ */
+@Serializable
+data object SourcesRoute
+
 @Serializable
 data object SettingsRoute
 
@@ -218,6 +226,7 @@ fun BiyuyoShell(
     movements: @Composable (onEntryClick: (String) -> Unit, onBack: (() -> Unit)?) -> Unit,
     settings: @Composable () -> Unit,
     categories: @Composable (onEditCategory: (String) -> Unit, onCreateCategory: (CategoryCreationKind) -> Unit) -> Unit,
+    sources: @Composable (onAddClick: () -> Unit, onEditSource: (String) -> Unit) -> Unit,
     categoryForm: @Composable (
         categoryId: String?,
         creationKind: CategoryCreationKind?,
@@ -270,6 +279,13 @@ fun BiyuyoShell(
             composable<MovementsRoute> { movements(onEntryClick, null) }
             composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
             composable<SettingsRoute> { settings() }
+            composable<SourcesRoute> {
+                // Both slots are hoisted even though neither destination
+                // exists yet: the list is what OWNS the two affordances, and a
+                // route that quietly dropped them would be a screen whose add
+                // button and whose rows do nothing at all.
+                sources({}, {})
+            }
             composable<CategoriesRoute> {
                 categories(
                     { categoryId ->
@@ -374,6 +390,7 @@ fun BiyuyoShell(
                 when (key) {
                     ShellDestinationKey.SETTINGS -> navController.openTab(SettingsRoute)
                     ShellDestinationKey.CATEGORIES -> navController.openTab(CategoriesRoute)
+                    ShellDestinationKey.INCOME_SOURCES -> navController.openTab(SourcesRoute)
                     else -> navController.openPlaceholder(key)
                 }
             },

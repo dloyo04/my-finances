@@ -144,6 +144,7 @@ dependencies {
     implementation(project(":feature:ledger"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:categories"))
+    implementation(project(":feature:sources"))
 
     implementation(compose.runtime)
     implementation(compose.foundation)

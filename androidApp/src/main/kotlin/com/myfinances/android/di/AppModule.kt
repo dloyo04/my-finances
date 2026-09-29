@@ -6,6 +6,7 @@ import com.myfinances.android.BuildConfig
 import com.myfinances.feature.categories.di.categoriesFeatureModule
 import com.myfinances.feature.ledger.di.ledgerFeatureModule
 import com.myfinances.feature.settings.di.settingsFeatureModule
+import com.myfinances.feature.sources.di.sourcesFeatureModule
 import com.myfinances.feature.onboarding.di.onboardingFeatureModule
 import com.myfinances.onboarding.usecase.HasCompletedSetupUseCase
 import com.myfinances.onboarding.usecase.HydrateBaseCurrencyUseCase
@@ -46,6 +47,7 @@ val appModules: List<Module> = listOf(
     onboardingFeatureModule,
     ledgerFeatureModule,
     categoriesFeatureModule(),
+    sourcesFeatureModule(),
     // The version string comes from the composition root's own BuildConfig
     // because `:feature:settings` also builds for iOS, where it does not exist.
     settingsFeatureModule(appVersion = BuildConfig.VERSION_NAME),

@@ -47,6 +47,7 @@ import com.myfinances.designsystem.color.entitySwatchOrFallback
 import com.myfinances.designsystem.dimension.collapseCaretIconSize
 import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.dimension.emptyStateIconSize
+import com.myfinances.designsystem.dimension.rowActionIconSize
 import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
 import com.myfinances.designsystem.icon.entityIconFor
 import com.myfinances.ui.button.FilledIconButton
@@ -74,15 +75,6 @@ import com.myfinances.ui.toggle.SegmentedToggle
  * means something here.
  */
 private val leaderColumnWidth: Dp = 18.dp
-
-/**
-  * The glyph in a row's trailing action, one step down from the row's own tile.
-  *
-  * A calibration rather than a token: it is defined by the tile beside it, so
-  * it has to move if that tile does, and an icon-size token would hide that
-  * dependency behind a shared name.
-  */
-private val rowActionIconSize: Dp = 17.dp
 
 /**
   * How far a child row is inset past its parent's tile.

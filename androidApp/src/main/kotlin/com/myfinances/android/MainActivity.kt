@@ -34,6 +34,7 @@ import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
 import com.myfinances.feature.categories.CategoriesRoute
 import com.myfinances.feature.categories.CategoryEditRoute
+import com.myfinances.feature.sources.SourcesRoute as SourcesFeatureRoute
 import com.myfinances.feature.settings.SettingsRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
 import com.myfinances.ui.button.FilledButton
@@ -180,7 +181,10 @@ class MainActivity : ComponentActivity() {
                                             onCreateCategory = onCreateCategory,
                                         )
                                     },
-                                    categoryForm = { categoryId, creationKind, onClose, onSaved ->
+                                    sources = { onAddClick, onEditSource ->
+                                    SourcesFeatureRoute(onAddClick = onAddClick, onEditSource = onEditSource)
+                                },
+                                categoryForm = { categoryId, creationKind, onClose, onSaved ->
                                         CategoryEditRoute(
                                             categoryId = categoryId,
                                             creationKind = creationKind,
