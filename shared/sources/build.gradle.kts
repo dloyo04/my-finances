@@ -39,6 +39,12 @@ kotlin {
             implementation(libs.sqlite.bundled)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.koin.core)
+
+            // `implementation`, never `api`: HasIncomeSourceMovementsUseCase takes a ledger
+            // port in its constructor, but only this module's own Koin wiring ever builds it,
+            // and what it hands out is a plain Boolean — so no `:shared:ledger` type crosses
+            // into `:feature:sources`.
+            implementation(project(":shared:ledger"))
         }
 
         commonTest.dependencies {
