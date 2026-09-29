@@ -38,4 +38,7 @@ class FakeLedgerEntryRepository(
         flowOf(entries.values.filter { entry -> entry.postings.any { it.accountId == accountId } })
 
     override fun getAll(): Flow<List<LedgerEntry>> = flowOf(entries.values.toList())
+
+    override suspend fun hasActiveEntriesForIncomeSource(incomeSourceId: String): Boolean =
+        entries.values.any { it.incomeSourceId == incomeSourceId && it.archivedAt == null }
 }

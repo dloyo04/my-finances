@@ -33,4 +33,12 @@ interface LedgerEntryRepository {
 
     /** Reactive stream of every entry, newest first. */
     fun getAll(): Flow<List<LedgerEntry>>
+
+    /**
+     * Whether any non-archived entry is attributed to [incomeSourceId].
+     *
+     * A soft-deleted entry (`archivedAt != null`) never counts: its history was archived on
+     * purpose, and it should not keep a source pinned to a re-merge warning it no longer earns.
+     */
+    suspend fun hasActiveEntriesForIncomeSource(incomeSourceId: String): Boolean
 }

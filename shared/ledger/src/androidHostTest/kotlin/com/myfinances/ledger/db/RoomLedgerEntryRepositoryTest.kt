@@ -22,6 +22,7 @@ import org.robolectric.annotation.Config
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -357,5 +358,31 @@ class RoomLedgerEntryRepositoryTest {
 
         assertEquals(setOf("entry-good-1", "entry-corrupt", "entry-good-2"), forAccount.map { it.id }.toSet())
         assertNull(forAccount.single { it.id == "entry-corrupt" }.debtInfo)
+    }
+
+    private fun stubIncomeForSource(id: String, incomeSourceId: String?) = stubIncome(id).copy(
+        incomeSourceId = incomeSourceId,
+    )
+
+    @Test
+    fun `hasActiveEntriesForIncomeSource is true when an active entry is attributed to it`() = runTest {
+        repository.saveEntry(stubIncomeForSource("entry-1", incomeSourceId = "source-1"))
+
+        assertTrue(repository.hasActiveEntriesForIncomeSource("source-1"))
+    }
+
+    @Test
+    fun `hasActiveEntriesForIncomeSource is false when every attributed entry is soft deleted`() = runTest {
+        repository.saveEntry(stubIncomeForSource("entry-1", incomeSourceId = "source-1"))
+        repository.softDelete("entry-1")
+
+        assertFalse(repository.hasActiveEntriesForIncomeSource("source-1"))
+    }
+
+    @Test
+    fun `hasActiveEntriesForIncomeSource is false when the source has no entries at all`() = runTest {
+        repository.saveEntry(stubIncomeForSource("entry-1", incomeSourceId = "source-1"))
+
+        assertFalse(repository.hasActiveEntriesForIncomeSource("source-unrelated"))
     }
 }

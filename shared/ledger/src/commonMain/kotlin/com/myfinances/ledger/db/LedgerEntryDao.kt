@@ -55,4 +55,16 @@ interface LedgerEntryDao {
         """
     )
     fun getByAccountWithPostings(accountId: String): Flow<List<LedgerEntryWithPostings>>
+
+    // Indexed existence probe against the income_source_id index already declared on this
+    // table — a soft-deleted entry (archived_at IS NOT NULL) never counts.
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM ledger_entries
+            WHERE income_source_id = :incomeSourceId AND archived_at IS NULL
+        )
+        """
+    )
+    suspend fun hasActiveEntriesForIncomeSource(incomeSourceId: String): Boolean
 }

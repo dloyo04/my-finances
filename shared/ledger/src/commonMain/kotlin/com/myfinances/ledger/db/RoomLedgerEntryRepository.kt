@@ -89,6 +89,9 @@ class RoomLedgerEntryRepository(
                 )
             }
         }
+
+    override suspend fun hasActiveEntriesForIncomeSource(incomeSourceId: String): Boolean =
+        ledgerEntryDao.hasActiveEntriesForIncomeSource(incomeSourceId)
 }
 
 @OptIn(ExperimentalUuidApi::class)
