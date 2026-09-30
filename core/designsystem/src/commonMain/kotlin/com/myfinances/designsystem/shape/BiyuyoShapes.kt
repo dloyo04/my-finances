@@ -1,6 +1,7 @@
 package com.myfinances.designsystem.shape
 
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kyant.shapes.Capsule
 import com.kyant.shapes.RoundedCornerStyle
@@ -65,6 +66,19 @@ data class BiyuyoShapes(
      */
     val sheet: Shape,
 )
+
+/**
+ * A continuous-curvature shape for a radius that has no token yet: a value
+ * measured from a reference screen with a single call site, which the token
+ * rules keep as a private named constant until a second caller wants it.
+ *
+ * Exists so such a surface still gets the same corner curve as every token
+ * shape — without it, the only shape a feature could build from a bare radius
+ * is Compose's circular-arc `RoundedCornerShape`, which this file's own KDoc
+ * explains is wrong for the glass tier. The moment the radius gains a second
+ * caller, it belongs in [BiyuyoRadii] and [BiyuyoShapes] instead.
+ */
+fun continuousRoundedShape(radius: Dp): Shape = RoundedRectangle(radius, RoundedCornerStyle.Continuous)
 
 /** Builds the [BiyuyoShapes] set from a radius token set. */
 fun biyuyoShapes(radii: BiyuyoRadii = biyuyoRadii): BiyuyoShapes = BiyuyoShapes(
