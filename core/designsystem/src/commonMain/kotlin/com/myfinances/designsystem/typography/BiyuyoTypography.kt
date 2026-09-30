@@ -12,6 +12,7 @@ data class BiyuyoTypography(
     val headline: TextStyle,
     val title: TextStyle,
     val body: TextStyle,
+    val bodyStrong: TextStyle,
     val label: TextStyle,
     val caption: TextStyle,
 )
@@ -71,6 +72,16 @@ fun biyuyoTypography(
         color = contentColor,
         fontSize = 15.sp,
         fontWeight = FontWeight.Medium,
+    ),
+    // Body text one step heavier, for a value or a row title that sits among
+    // labels that only describe: a form field's chosen value, a toggle row's
+    // title. Promoted once two edit forms each carried a private SemiBold copy.
+    // `label` has the weight but not the size (13 against 15).
+    bodyStrong = TextStyle(
+        fontFamily = hanken,
+        color = contentColor,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
     ),
     label = TextStyle(
         fontFamily = hanken,
