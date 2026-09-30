@@ -37,6 +37,19 @@ class BiyuyoTypographyTest {
         )
     }
 
+    /**
+     * The entry form's figure is the display face drawn larger, not a new face:
+     * a copy that dropped the tabular tag or the weight would let the figure
+     * jitter or thin out as digits are typed.
+     */
+    @Test
+    fun `the amount input style is the display face at the entry form size`() {
+        val typography = biyuyoTypography(hanken, mono, contentColor = Color.Unspecified)
+
+        assertEquals(46.sp, typography.amountInput.fontSize)
+        assertEquals(typography.display.copy(fontSize = 46.sp), typography.amountInput)
+    }
+
     @Test
     fun `only the display style pins the CSS-conformant quoted tabular figures tag`() {
         val typography = biyuyoTypography(hanken, mono, contentColor = Color.Unspecified)
@@ -81,6 +94,7 @@ class BiyuyoTypographyTest {
 
         for ((name, style) in listOf(
             "display" to typography.display,
+            "amountInput" to typography.amountInput,
             "headline" to typography.headline,
             "title" to typography.title,
             "body" to typography.body,
