@@ -3,8 +3,13 @@ package com.myfinances.designsystem.motion
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 
 /**
  * The motion scale. `quick` and `standard` are not calibrated in the abstract —
@@ -39,6 +44,24 @@ data class BiyuyoMotion(
      * different scales on the same screen read as a bug rather than a style.
      */
     val modalEnterScale: Float = 0.92f,
+
+    /**
+     * The blinking caret of an amount being typed: alpha pulses out and back in
+     * for as long as the field is on screen.
+     *
+     * This is the one motion nobody triggers and nobody can dismiss — a caret is
+     * how a keypad-driven amount says "I am waiting for the next digit", so it
+     * runs without a user action and still belongs in the scale rather than at
+     * the call site. A reversing tween rather than a hard on/off step so the
+     * blink reads as a soft pulse next to a large figure, and linear because
+     * there is no direction of travel for an ease to favour. 530ms per half
+     * cycle sits at the platform text-caret cadence of roughly one blink a
+     * second.
+     */
+    val caretBlink: InfiniteRepeatableSpec<Float> = infiniteRepeatable(
+        animation = tween(durationMillis = 530, easing = LinearEasing),
+        repeatMode = RepeatMode.Reverse,
+    ),
 )
 
 val biyuyoMotion = BiyuyoMotion()
