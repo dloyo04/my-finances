@@ -87,6 +87,18 @@ data object CategoryCreateNestedRoute
 @Serializable
 data object SourcesRoute
 
+/** The income source create/edit form, in edit mode for an existing source. */
+@Serializable
+data class SourceEditRoute(val sourceId: String)
+
+/**
+ * The income source create form. A `data object`, unlike the category create
+ * routes: a new source has no kind or parent to choose, so there is nothing to
+ * carry.
+ */
+@Serializable
+data object SourceCreateRoute
+
 @Serializable
 data object SettingsRoute
 
@@ -188,10 +200,10 @@ private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
  * The app shell: a [NavHost] of top-level destinations with the glass dock
  * floating over it.
  *
- * The tabs arrive as slots rather than being built here. Slice 3 wires
- * navigation, and the feature modules that fill these tabs do not exist yet —
- * taking them as parameters means the shell never grows a temporary placeholder
- * screen that would then need finding and deleting later.
+ * The tabs arrive as slots rather than being built here. The shell wires
+ * navigation and nothing else — taking each screen as a parameter keeps the
+ * feature modules out of this file, and lets its tests stand a fake in for any
+ * of them.
  *
  * (Written "feature modules", not with a glob: Kotlin block comments NEST, so a
  * `/` followed by `*` inside a KDoc opens a comment level that never closes and
@@ -233,6 +245,7 @@ fun BiyuyoShell(
         onClose: () -> Unit,
         onSaved: () -> Unit,
     ) -> Unit,
+    sourceForm: @Composable (sourceId: String?, onClose: () -> Unit, onSaved: () -> Unit) -> Unit,
     transactionDetail: @Composable (entryId: String, onBack: () -> Unit, onEdit: (String) -> Unit) -> Unit,
     editTransaction: @Composable (entryId: String, onBack: () -> Unit, onSaved: () -> Unit) -> Unit,
     navController: NavHostController = rememberNavController(),
@@ -258,13 +271,16 @@ fun BiyuyoShell(
     }
     // Hidden ONLY on the edit form, not on the detail screen above it — the
     // dock branch below stays reversed from this specifically, everywhere else.
-    // Every category form route joins it for the same reason: each is a modal
-    // creation-shaped flow, not a screen pushed deeper within a tab.
+    // Every category and income source form route joins it for the same
+    // reason: each is a modal creation-shaped flow, not a screen pushed deeper
+    // within a tab.
     val isEditRoute = backStackEntry?.destination?.let { destination ->
         destination.hasRoute(EditTransactionRoute::class) ||
             destination.hasRoute(CategoryEditRoute::class) ||
             destination.hasRoute(CategoryCreateRootRoute::class) ||
-            destination.hasRoute(CategoryCreateNestedRoute::class)
+            destination.hasRoute(CategoryCreateNestedRoute::class) ||
+            destination.hasRoute(SourceEditRoute::class) ||
+            destination.hasRoute(SourceCreateRoute::class)
     } == true
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -280,11 +296,17 @@ fun BiyuyoShell(
             composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
             composable<SettingsRoute> { settings() }
             composable<SourcesRoute> {
-                // Both slots are hoisted even though neither destination
-                // exists yet: the list is what OWNS the two affordances, and a
-                // route that quietly dropped them would be a screen whose add
-                // button and whose rows do nothing at all.
-                sources({}, {})
+                sources(
+                    { navController.navigate(SourceCreateRoute) { launchSingleTop = true } },
+                    { sourceId -> navController.navigate(SourceEditRoute(sourceId)) { launchSingleTop = true } },
+                )
+            }
+            composable<SourceEditRoute> { sourceEditBackStackEntry ->
+                val route = sourceEditBackStackEntry.toRoute<SourceEditRoute>()
+                sourceForm(route.sourceId, { navController.popBackStack() }, { navController.popBackStack() })
+            }
+            composable<SourceCreateRoute> {
+                sourceForm(null, { navController.popBackStack() }, { navController.popBackStack() })
             }
             composable<CategoriesRoute> {
                 categories(
