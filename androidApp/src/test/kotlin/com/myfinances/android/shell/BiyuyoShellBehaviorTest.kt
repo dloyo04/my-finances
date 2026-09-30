@@ -147,6 +147,18 @@ class BiyuyoShellBehaviorTest {
                             modifier = Modifier.clickable(onClick = onSaved),
                         )
                     },
+                    // Both exits get their own node so each one can be driven on
+                    // its own: a single text wired to both would let a shell that
+                    // broke either one pass the test written for the other.
+                    sourceForm = { sourceId, onClose, onSaved ->
+                        Column {
+                            BasicText(
+                                "formulario de fuente ${sourceId ?: "nueva"}",
+                                modifier = Modifier.clickable(onClick = onSaved),
+                            )
+                            BasicText("cerrar fuente", modifier = Modifier.clickable(onClick = onClose))
+                        }
+                    },
                     transactionDetail = { entryId, _, onEdit ->
                         BasicText(
                             "detalle $entryId",
@@ -672,6 +684,133 @@ class BiyuyoShellBehaviorTest {
         for (destination in shellDestinations) {
             composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
         }
+    }
+
+    /** Opens the income sources tab, which the source form tests below all start from. */
+    private fun openSourcesTab() {
+        tap(shellDestinations.last())
+        composeTestRule.onNodeWithText(MoreMenuLabels.INCOME_SOURCES).performClick()
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun `tapping add on the income sources list reaches the create form`() {
+        shell()
+        openSourcesTab()
+
+        composeTestRule.onNodeWithText("fuentes").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("formulario de fuente nueva").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping an income source reaches the edit form for that same source`() {
+        shell()
+        openSourcesTab()
+
+        composeTestRule.onNodeWithText("editar fuente").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("formulario de fuente $sourcesFakeSourceId").assertIsDisplayed()
+    }
+
+    /**
+     * Create and edit are two routes, so each gets its own test: one test
+     * covering only the edit form would pass with the create route missing
+     * from the dock-hiding check, leaving the dock over a dirty create form.
+     */
+    @Test
+    fun `the dock hides while the source create form is on top`() {
+        shell()
+        openSourcesTab()
+
+        composeTestRule.onNodeWithText("fuentes").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("formulario de fuente nueva").assertIsDisplayed()
+        for (destination in shellDestinations) {
+            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `the dock hides while the source edit form is on top`() {
+        shell()
+        openSourcesTab()
+
+        composeTestRule.onNodeWithText("editar fuente").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("formulario de fuente $sourcesFakeSourceId").assertIsDisplayed()
+        for (destination in shellDestinations) {
+            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+        }
+    }
+
+    /**
+     * Save and close are each tested from BOTH forms: create and edit are two
+     * routes with their own `composable` blocks, so a single pairing would let
+     * one route's broken `onSaved` or `onClose` pass unnoticed.
+     */
+    @Test
+    fun `saving a new source returns to the income sources list`() {
+        shell()
+        openSourcesTab()
+        val depthAtList = backStackDepth()
+
+        composeTestRule.onNodeWithText("fuentes").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("formulario de fuente nueva").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtList, backStackDepth(), "save did not land back on the income sources list")
+        composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `closing an edited source returns to the income sources list`() {
+        shell()
+        openSourcesTab()
+        val depthAtList = backStackDepth()
+
+        composeTestRule.onNodeWithText("editar fuente").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("cerrar fuente").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtList, backStackDepth(), "close did not land back on the income sources list")
+        composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `saving an edited source returns to the income sources list`() {
+        shell()
+        openSourcesTab()
+        val depthAtList = backStackDepth()
+
+        composeTestRule.onNodeWithText("editar fuente").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("formulario de fuente $sourcesFakeSourceId").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtList, backStackDepth(), "save did not land back on the income sources list")
+        composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `closing a new source returns to the income sources list`() {
+        shell()
+        openSourcesTab()
+        val depthAtList = backStackDepth()
+
+        composeTestRule.onNodeWithText("fuentes").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("cerrar fuente").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtList, backStackDepth(), "close did not land back on the income sources list")
+        composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
     }
 
     @Test

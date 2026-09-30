@@ -8,12 +8,14 @@ import com.myfinances.di.sharedModules
 import com.myfinances.feature.ledger.DashboardViewModel
 import com.myfinances.feature.ledger.TransactionsListViewModel
 import com.myfinances.feature.onboarding.OnboardingViewModel
+import com.myfinances.feature.sources.SourceEditViewModel
 import com.myfinances.android.startup.StartupViewModel
 import com.myfinances.ledger.db.AppDatabase
 import com.myfinances.ledger.db.createAppDatabase
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.android.ext.koin.androidContext
+import org.koin.core.parameter.parametersOf
 import org.koin.dsl.koinApplication
 import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
@@ -65,6 +67,24 @@ class AppGraphTest {
         assertNotNull(app.koin.get<OnboardingViewModel>())
         assertNotNull(app.koin.get<DashboardViewModel>())
         assertNotNull(app.koin.get<TransactionsListViewModel>())
+
+        app.close()
+    }
+
+    /**
+     * The income source form takes its id as a Koin parameter, so a plain
+     * `get()` in the test above could never reach it. Resolved in create mode:
+     * an edit-mode id would launch the form's one-time lookup against the
+     * database, and what is guarded here is the graph, not that query.
+     */
+    @Test
+    fun `the composition root can resolve the income source form view model`() {
+        val app = koinApplication {
+            androidContext(ApplicationProvider.getApplicationContext())
+            modules(sharedModules + sharedAndroidModules + appModules + hostSqliteDriver)
+        }
+
+        assertNotNull(app.koin.get<SourceEditViewModel> { parametersOf(null) })
 
         app.close()
     }

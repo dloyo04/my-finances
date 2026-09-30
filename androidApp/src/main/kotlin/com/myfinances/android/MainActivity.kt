@@ -34,6 +34,7 @@ import com.myfinances.feature.ledger.TransactionsListRoute
 import com.myfinances.feature.onboarding.OnboardingRoute
 import com.myfinances.feature.categories.CategoriesRoute
 import com.myfinances.feature.categories.CategoryEditRoute
+import com.myfinances.feature.sources.SourceEditRoute as SourceEditFeatureRoute
 import com.myfinances.feature.sources.SourcesRoute as SourcesFeatureRoute
 import com.myfinances.feature.settings.SettingsRoute
 import com.myfinances.feature.onboarding.OnboardingViewModel
@@ -182,15 +183,18 @@ class MainActivity : ComponentActivity() {
                                         )
                                     },
                                     sources = { onAddClick, onEditSource ->
-                                    SourcesFeatureRoute(onAddClick = onAddClick, onEditSource = onEditSource)
-                                },
-                                categoryForm = { categoryId, creationKind, onClose, onSaved ->
+                                        SourcesFeatureRoute(onAddClick = onAddClick, onEditSource = onEditSource)
+                                    },
+                                    categoryForm = { categoryId, creationKind, onClose, onSaved ->
                                         CategoryEditRoute(
                                             categoryId = categoryId,
                                             creationKind = creationKind,
                                             onClose = onClose,
                                             onSaved = onSaved,
                                         )
+                                    },
+                                    sourceForm = { sourceId, onClose, onSaved ->
+                                        SourceEditFeatureRoute(sourceId = sourceId, onClose = onClose, onSaved = onSaved)
                                     },
                                     transactionDetail = { entryId, onBack, onEdit ->
                                         TransactionDetailRoute(entryId = entryId, onBack = onBack, onEdit = onEdit)

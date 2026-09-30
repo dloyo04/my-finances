@@ -54,16 +54,7 @@ import com.myfinances.ui.modal.BiyuyoBottomSheet
 import com.myfinances.ui.field.BiyuyoTextField
 
 /**
- * The parent field reads a step heavier than the body text around it: it is a
- * VALUE the user chose, sitting in a box among labels that only describe. No
- * token carries this — `typography.label` is the right weight at the wrong
- * size (13 against body's 15), and taking the size from one token and the
- * weight from another is what a calibration is.
- */
-private val parentValueWeight: FontWeight = FontWeight.SemiBold
-
-/**
- * The parent sheet's own heading, one step heavier again so it separates from
+ * The parent sheet's own heading, one step heavier than `bodyStrong` so it separates from
  * the options under it without taking `typography.title`'s 20sp, which in a
  * sheet this short reads as a second screen title.
  */
@@ -286,7 +277,7 @@ private fun ParentSelectorRow(
             BasicText(
                 text = label,
                 modifier = Modifier.weight(1f),
-                style = typography.body.copy(color = colors.onSurface, fontWeight = parentValueWeight),
+                style = typography.bodyStrong.copy(color = colors.onSurface),
             )
             BiyuyoIcon(
                 icon = if (isSystem) PhosphorIcons.Regular.LockSimple else PhosphorIcons.Regular.CaretRight,
