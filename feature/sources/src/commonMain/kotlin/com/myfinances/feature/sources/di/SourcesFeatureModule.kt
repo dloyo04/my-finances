@@ -1,8 +1,12 @@
 package com.myfinances.feature.sources.di
 
+import com.myfinances.feature.sources.SourceEditViewModel
 import com.myfinances.feature.sources.SourcesViewModel
 import com.myfinances.sources.repository.IncomeSourceRepository
 import com.myfinances.sources.usecase.ArchiveIncomeSourceUseCase
+import com.myfinances.sources.usecase.CreateIncomeSourceUseCase
+import com.myfinances.sources.usecase.EditIncomeSourceUseCase
+import com.myfinances.sources.usecase.HasIncomeSourceMovementsUseCase
 import com.myfinances.sources.usecase.UnarchiveIncomeSourceUseCase
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -27,6 +31,37 @@ fun sourcesFeatureModule(): Module = module {
             observeIncomeSources = { repository.getAll() },
             archiveIncomeSource = { id -> archive(id) },
             unarchiveIncomeSource = { id -> unarchive(id) },
+        )
+    }
+    viewModel { (sourceId: String?) ->
+        val repository: IncomeSourceRepository = get()
+        val hasMovements: HasIncomeSourceMovementsUseCase = get()
+        val create: CreateIncomeSourceUseCase = get()
+        val edit: EditIncomeSourceUseCase = get()
+
+        SourceEditViewModel(
+            sourceId = sourceId,
+            getIncomeSource = { id -> repository.getById(id) },
+            hasIncomeSourceMovements = { id -> hasMovements(id) },
+            createIncomeSource = { id, name, isSeparateContext, sortOrder, icon, color ->
+                create(
+                    id = id,
+                    name = name,
+                    isSeparateContext = isSeparateContext,
+                    sortOrder = sortOrder,
+                    icon = icon,
+                    color = color,
+                )
+            },
+            editIncomeSource = { incomeSourceId, name, isSeparateContext, icon, color ->
+                edit(
+                    incomeSourceId = incomeSourceId,
+                    name = name,
+                    isSeparateContext = isSeparateContext,
+                    icon = icon,
+                    color = color,
+                )
+            },
         )
     }
 }
