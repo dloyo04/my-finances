@@ -209,6 +209,10 @@ private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
  * `/` followed by `*` inside a KDoc opens a comment level that never closes and
  * swallows the rest of the file.)
  *
+ * [sources] and [sourceForm] follow the category pair: the list hands back its
+ * add and row taps, which only the shell can turn into navigation, and the form
+ * receives `onClose` and `onSaved`, both of which pop back to the list.
+ *
  * The dock is drawn INSIDE the same [Box] as the content, not in a Scaffold
  * slot, because it is glass: it has to sit over the content it refracts. A
  * bottom bar that reserves layout space would leave nothing behind it to bend.
@@ -360,8 +364,9 @@ fun BiyuyoShell(
             }
         }
 
-        // Renders on every route EXCEPT the edit form — reversed for that one
-        // destination and no other: detail stays a screen
+        // Renders on every route EXCEPT the form routes `isEditRoute` names —
+        // the transaction edit form and every category and income source form:
+        // detail stays a screen
         // pushed deeper within a tab, following the list screen's precedent of
         // keeping the dock visible — but the edit form is a modal creation-shaped
         // flow, same as AddEntry, and a visible tab bar over a dirty form is a

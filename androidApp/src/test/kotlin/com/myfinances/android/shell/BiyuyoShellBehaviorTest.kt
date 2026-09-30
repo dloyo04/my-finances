@@ -748,8 +748,43 @@ class BiyuyoShellBehaviorTest {
         }
     }
 
+    /**
+     * Save and close are each tested from BOTH forms: create and edit are two
+     * routes with their own `composable` blocks, so a single pairing would let
+     * one route's broken `onSaved` or `onClose` pass unnoticed.
+     */
     @Test
-    fun `saving a source form returns to the income sources list`() {
+    fun `saving a new source returns to the income sources list`() {
+        shell()
+        openSourcesTab()
+        val depthAtList = backStackDepth()
+
+        composeTestRule.onNodeWithText("fuentes").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("formulario de fuente nueva").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtList, backStackDepth(), "save did not land back on the income sources list")
+        composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `closing an edited source returns to the income sources list`() {
+        shell()
+        openSourcesTab()
+        val depthAtList = backStackDepth()
+
+        composeTestRule.onNodeWithText("editar fuente").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("cerrar fuente").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(depthAtList, backStackDepth(), "close did not land back on the income sources list")
+        composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `saving an edited source returns to the income sources list`() {
         shell()
         openSourcesTab()
         val depthAtList = backStackDepth()
@@ -764,7 +799,7 @@ class BiyuyoShellBehaviorTest {
     }
 
     @Test
-    fun `closing a source form returns to the income sources list`() {
+    fun `closing a new source returns to the income sources list`() {
         shell()
         openSourcesTab()
         val depthAtList = backStackDepth()
