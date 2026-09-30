@@ -54,7 +54,7 @@ import com.myfinances.ui.modal.BiyuyoBottomSheet
 import com.myfinances.ui.field.BiyuyoTextField
 
 /**
- * The parent sheet's own heading, one step heavier again so it separates from
+ * The parent sheet's own heading, one step heavier than `bodyStrong` so it separates from
  * the options under it without taking `typography.title`'s 20sp, which in a
  * sheet this short reads as a second screen title.
  */
