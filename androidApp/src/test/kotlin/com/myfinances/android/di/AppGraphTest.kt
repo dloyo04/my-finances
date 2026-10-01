@@ -5,6 +5,8 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import com.myfinances.di.sharedAndroidModules
 import com.myfinances.di.sharedModules
+import com.myfinances.feature.ledger.AddEntryMode
+import com.myfinances.feature.ledger.AddEntryViewModel
 import com.myfinances.feature.ledger.DashboardViewModel
 import com.myfinances.feature.ledger.TransactionsListViewModel
 import com.myfinances.feature.onboarding.OnboardingViewModel
@@ -85,6 +87,23 @@ class AppGraphTest {
         }
 
         assertNotNull(app.koin.get<SourceEditViewModel> { parametersOf(null) })
+
+        app.close()
+    }
+
+    /**
+     * The add-entry form takes how it was opened as a Koin parameter, so a plain `get()` could
+     * never reach it either. Resolving it walks its two seams (the form query and the create
+     * use case) back through reporting and ledger to Room.
+     */
+    @Test
+    fun `the composition root can resolve the add entry form view model`() {
+        val app = koinApplication {
+            androidContext(ApplicationProvider.getApplicationContext())
+            modules(sharedModules + sharedAndroidModules + appModules + hostSqliteDriver)
+        }
+
+        assertNotNull(app.koin.get<AddEntryViewModel> { parametersOf(AddEntryMode.Create) })
 
         app.close()
     }

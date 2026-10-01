@@ -1,12 +1,16 @@
 package com.myfinances.feature.ledger.di
 
+import com.myfinances.feature.ledger.AddEntryMode
+import com.myfinances.feature.ledger.AddEntryViewModel
 import com.myfinances.feature.ledger.DashboardViewModel
 import com.myfinances.feature.ledger.EditTransactionViewModel
 import com.myfinances.feature.ledger.TransactionDetailViewModel
 import com.myfinances.feature.ledger.TransactionsListViewModel
+import com.myfinances.ledger.usecase.CreateTransactionUseCase
 import com.myfinances.ledger.usecase.EditTransactionUseCase
 import com.myfinances.ledger.usecase.EditTransferUseCase
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
+import com.myfinances.reporting.usecase.GetEntryFormUseCase
 import com.myfinances.reporting.usecase.GetTransactionDetailUseCase
 import com.myfinances.reporting.usecase.GetTransactionEditFormUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
@@ -36,6 +40,11 @@ import org.koin.dsl.module
  * [EditTransactionViewModel]'s two save seams are adapted from [EditTransactionUseCase] and
  * [EditTransferUseCase] the same way [GetDashboardHomeUseCase] is adapted above — the ViewModel
  * depends on two plain suspend function types, not on either use case's own constructor shape.
+ *
+ * [AddEntryViewModel] is parameterised the same way, by how the form was opened: callers pass an
+ * [AddEntryMode] (`koinViewModel { parametersOf(AddEntryMode.Create) }`) rather than a nullable id,
+ * which Koin cannot carry as a parameter without ambiguity. Its two seams adapt
+ * [GetEntryFormUseCase] and [CreateTransactionUseCase] exactly as above.
  */
 val ledgerFeatureModule = module {
     viewModel {
@@ -59,6 +68,15 @@ val ledgerFeatureModule = module {
             loadTransactionEditForm = { getTransactionEditForm(it) },
             saveTransactionEdit = { editTransaction(it) },
             saveTransferEdit = { editTransfer(it) },
+        )
+    }
+    viewModel { (mode: AddEntryMode) ->
+        val getEntryForm: GetEntryFormUseCase = get()
+        val createTransaction: CreateTransactionUseCase = get()
+        AddEntryViewModel(
+            mode = mode,
+            loadEntryForm = { getEntryForm(it) },
+            saveNewTransaction = { createTransaction(it) },
         )
     }
 }
