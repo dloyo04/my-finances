@@ -51,6 +51,16 @@ class DefaultExchangeRateSourcesTest {
     }
 
     @Test
+    fun `the official sources are the two BCV feeds`() {
+        val byName = DefaultExchangeRateSources.all().associateBy { it.name }
+
+        assertEquals(
+            setOf(byName.getValue("BCV").id, byName.getValue("EUR BCV").id),
+            DefaultExchangeRateSources.OFFICIAL_IDS,
+        )
+    }
+
+    @Test
     fun `all default sources are not archived`() {
         val sources = DefaultExchangeRateSources.all()
         assertTrue(sources.all { it.archivedAt == null }, "Default sources must not be archived")

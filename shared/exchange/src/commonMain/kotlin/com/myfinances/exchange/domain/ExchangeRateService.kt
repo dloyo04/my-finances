@@ -19,9 +19,10 @@ class ExchangeRateService {
     companion object {
         /**
          * DecimalMode used for reciprocal (inverse) rate computation.
-         * 12 decimal places, half-even rounding.
+         * 12 decimal places, half-even rounding. Shared with [CrossRate] so a flipped
+         * quote and an inverted lookup agree to the last digit.
          */
-        private val INVERSE_MODE = DecimalMode(
+        internal val INVERSE_MODE = DecimalMode(
             decimalPrecision = 20,
             roundingMode = RoundingMode.ROUND_HALF_TO_EVEN,
             scale = 12L,
@@ -107,4 +108,35 @@ class ExchangeRateService {
         quotes
             .filter { it.sourceId == sourceId && it.baseCurrency == base && it.quoteCurrency == quote }
             .maxByOrNull { it.effectiveDate }
+
+    /**
+     * Returns the newest rate between [a] and [b] published by any of [sourceIds], read
+     * strong-currency-first, together with the day it was published.
+     *
+     * Unlike [latest] and [rateOn] this accepts a quote stored in either direction and
+     * several sources at once: the caller wants "the official rate for this pair", not the
+     * rate of one named feed. A quote stored the other way round is flipped by
+     * [CrossRate.oriented], so a stored VES to USD 0.025 reads as 1 USD = 40 VES.
+     *
+     * Returns `null` when no listed source has a quote for the pair — never a guessed rate.
+     */
+    fun latestCrossRate(
+        quotes: List<ExchangeRateQuote>,
+        sourceIds: Set<String>,
+        a: CurrencyCode,
+        b: CurrencyCode,
+    ): DatedCrossRate? =
+        quotes
+            .filter { quote ->
+                quote.sourceId in sourceIds &&
+                    ((quote.baseCurrency == a && quote.quoteCurrency == b) ||
+                        (quote.baseCurrency == b && quote.quoteCurrency == a))
+            }
+            .maxByOrNull { it.effectiveDate }
+            ?.let { newest ->
+                DatedCrossRate(
+                    rate = CrossRate.oriented(newest.baseCurrency, newest.quoteCurrency, newest.rate),
+                    effectiveDate = newest.effectiveDate,
+                )
+            }
 }
