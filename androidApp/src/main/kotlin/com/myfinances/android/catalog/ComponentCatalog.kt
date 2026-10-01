@@ -54,6 +54,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Bank
 import com.adamglin.phosphoricons.regular.Briefcase
+import com.adamglin.phosphoricons.regular.Check
 import com.adamglin.phosphoricons.regular.CreditCard
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.ShoppingCart
@@ -70,12 +71,16 @@ import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.button.OutlinedButton
 import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.button.TonalButton
+import com.myfinances.ui.chip.AddChip
 import com.myfinances.ui.chip.Chip
 import com.myfinances.ui.entry.AccountCard
 import com.myfinances.ui.entry.EntryRow
+import com.myfinances.ui.form.FormTopBar
 import com.myfinances.ui.keypad.KeypadKey
 import com.myfinances.ui.keypad.NumericKeypad
 import com.myfinances.ui.progress.ProgressBar
+import com.myfinances.ui.toggle.BiyuyoSwitch
+import com.myfinances.ui.toggle.SegmentedOption
 import com.myfinances.ui.toggle.SegmentedToggle
 import com.myfinances.uiglass.BiyuyoBackdrop
 import com.myfinances.uiglass.biyuyoGlassSource
@@ -435,6 +440,86 @@ fun ComponentCatalog(
                         onKey = { key -> typed = catalogKeypadText(typed, key) },
                         backspaceContentDescription = "Borrar",
                     )
+                }
+            }
+
+            Section("Entry form kit — type toggle, tinted controls, add chip") {
+                var typeIndex by remember { mutableIntStateOf(1) }
+                var debtOn by remember { mutableStateOf(true) }
+                val semantic = BiyuyoTheme.semanticColors
+                // One tint drives every control below, the way the entry form
+                // lets the type being saved colour its whole screen.
+                val typeTint = when (typeIndex) {
+                    0 -> semantic.income.fg
+                    2 -> semantic.transfer.fg
+                    else -> semantic.expense.fg
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    FormTopBar(
+                        title = "Salió biyuyo",
+                        onClose = {},
+                        closeContentDescription = "Cerrar",
+                        onSave = {},
+                        saveEnabled = true,
+                        saveContentDescription = "Guardar",
+                        saveTint = typeTint,
+                    )
+                    SegmentedToggle(
+                        options = listOf(
+                            SegmentedOption("Ingreso", BiyuyoSemanticIcons.income),
+                            SegmentedOption("Gasto", BiyuyoSemanticIcons.expense),
+                            SegmentedOption("Transferir", BiyuyoSemanticIcons.transfer),
+                        ),
+                        selectedIndex = typeIndex,
+                        onSelect = { typeIndex = it },
+                        tint = typeTint,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    // The locked state the edit form shows: same toggle, taps ignored.
+                    SegmentedToggle(
+                        options = listOf(
+                            SegmentedOption("Ingreso", BiyuyoSemanticIcons.income),
+                            SegmentedOption("Gasto", BiyuyoSemanticIcons.expense),
+                            SegmentedOption("Transferir", BiyuyoSemanticIcons.transfer),
+                        ),
+                        selectedIndex = 1,
+                        onSelect = {},
+                        tint = semantic.expense.fg,
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    FilledButton(
+                        label = "Guardar",
+                        onClick = {},
+                        tint = typeTint,
+                        leadingIcon = PhosphorIcons.Regular.Check,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        label = "Guardar y anotar otra",
+                        onClick = {},
+                        tint = typeTint,
+                        leadingIcon = PhosphorIcons.Regular.Plus,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BiyuyoSwitch(checked = debtOn, onCheckedChange = { debtOn = it }, checkedTint = typeTint)
+                        BasicText(
+                            text = "Marcar como deuda",
+                            style = BiyuyoTheme.typography.body,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Chip(label = "#esencial", onClick = {})
+                        Chip(label = "#mercado", onClick = {})
+                        AddChip(label = "Etiqueta", tint = typeTint, onClick = {})
+                    }
                 }
             }
 
