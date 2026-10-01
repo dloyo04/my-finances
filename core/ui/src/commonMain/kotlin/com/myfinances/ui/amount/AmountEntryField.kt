@@ -1,6 +1,11 @@
 package com.myfinances.ui.amount
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -105,6 +110,7 @@ fun AmountEntryField(
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
+    val motion = BiyuyoTheme.motion
     val isEmpty = amountText.isEmpty()
 
     Column(
@@ -112,15 +118,32 @@ fun AmountEntryField(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
-        Box(modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(label) }) {
-            BasicText(
-                text = label.uppercase(),
-                style = typography.caption.copy(
-                    fontSize = amountEntryLabelSize,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.onSurface3,
-                ),
-            )
+        // The prompt changes when the user switches the entry type, so it fades between the two
+        // wordings. The figure beside it is not part of this and stays where it is. Centred
+        // inside the transition box, because while both wordings are on screen the box is as wide
+        // as the longer one, and a prompt pinned to its edge would jump once the box shrinks.
+        AnimatedContent(
+            targetState = label,
+            contentAlignment = Alignment.TopCenter,
+            transitionSpec = {
+                ContentTransform(
+                    targetContentEnter = fadeIn(tween(motion.quick, easing = motion.enter)),
+                    initialContentExit = fadeOut(tween(motion.quick, easing = motion.exit)),
+                    sizeTransform = null,
+                )
+            },
+            label = "AmountEntryFieldPrompt",
+        ) { shownLabel ->
+            Box(modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(shownLabel) }) {
+                BasicText(
+                    text = shownLabel.uppercase(),
+                    style = typography.caption.copy(
+                        fontSize = amountEntryLabelSize,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface3,
+                    ),
+                )
+            }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
