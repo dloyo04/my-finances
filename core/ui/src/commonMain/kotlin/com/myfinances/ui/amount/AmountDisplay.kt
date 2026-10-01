@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.sp
 import com.myfinances.designsystem.BiyuyoTheme
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -41,7 +40,7 @@ private const val CURRENCY_SYMBOL_SCALE = 0.5f
  * The design's two readout sizes — the ~42sp dashboard balance and the
  * ~46sp add-entry input — are one component with two [amountStyle] values,
  * not two components: the caller passes [BiyuyoTheme]'s `typography.display`
- * for the former and `display.copy(fontSize = 46.sp)` for the latter. Color
+ * for the former and `typography.amountInput` for the latter. Color
  * is likewise never hardcoded here — both [amountStyle] and [currencyStyle]
  * carry whatever color the caller resolves for the value's semantic role
  * (income green, expense red, or a plain neutral for signless transfers).
@@ -109,8 +108,7 @@ private fun AmountDisplayInputLightPreview() {
             symbol = "$",
             amount = "42.00",
             sign = "−",
-            amountStyle = BiyuyoTheme.typography.display.copy(
-                fontSize = 46.sp,
+            amountStyle = BiyuyoTheme.typography.amountInput.copy(
                 color = BiyuyoTheme.semanticColors.expense.fg,
             ),
         )
@@ -125,8 +123,7 @@ private fun AmountDisplayInputDarkPreview() {
             symbol = "$",
             amount = "42.00",
             sign = "−",
-            amountStyle = BiyuyoTheme.typography.display.copy(
-                fontSize = 46.sp,
+            amountStyle = BiyuyoTheme.typography.amountInput.copy(
                 color = BiyuyoTheme.semanticColors.expense.fg,
             ),
         )

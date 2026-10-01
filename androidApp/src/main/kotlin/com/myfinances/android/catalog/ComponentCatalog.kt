@@ -44,6 +44,7 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,6 +64,7 @@ import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.ui.amount.AmountDisplay
+import com.myfinances.ui.amount.AmountEntryField
 import com.myfinances.ui.badge.StatusBadge
 import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.button.OutlinedButton
@@ -71,6 +73,8 @@ import com.myfinances.ui.button.TonalButton
 import com.myfinances.ui.chip.Chip
 import com.myfinances.ui.entry.AccountCard
 import com.myfinances.ui.entry.EntryRow
+import com.myfinances.ui.keypad.KeypadKey
+import com.myfinances.ui.keypad.NumericKeypad
 import com.myfinances.ui.progress.ProgressBar
 import com.myfinances.ui.toggle.SegmentedToggle
 import com.myfinances.uiglass.BiyuyoBackdrop
@@ -397,6 +401,43 @@ fun ComponentCatalog(
                 }
             }
 
+            Section("AmountEntryField + NumericKeypad — type to see the caret") {
+                var typed by remember { mutableStateOf("") }
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    AmountEntryField(
+                        label = "¿Cuánto salió?",
+                        currencyLabel = "$",
+                        amountText = typed,
+                        placeholder = "0.00",
+                        tint = BiyuyoTheme.semanticColors.expense.fg,
+                        showCaret = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    AmountEntryField(
+                        label = "¿Cuánto entró?",
+                        currencyLabel = "Bs.",
+                        amountText = "640.00",
+                        placeholder = "0.00",
+                        tint = BiyuyoTheme.semanticColors.income.fg,
+                        showCaret = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    AmountEntryField(
+                        label = "¿Cuánto vas a mover?",
+                        currencyLabel = "$",
+                        amountText = "",
+                        placeholder = "0.00",
+                        tint = BiyuyoTheme.semanticColors.transfer.fg,
+                        showCaret = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    NumericKeypad(
+                        onKey = { key -> typed = catalogKeypadText(typed, key) },
+                        backspaceContentDescription = "Borrar",
+                    )
+                }
+            }
+
             Section("EntryRow — ingreso y gasto") {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                     EntryRow(
@@ -593,6 +634,17 @@ private fun Header(
             )
         }
     }
+}
+
+/**
+ * Just enough key handling to make the catalog keypad visibly drive its field.
+ * The real entry rules (decimal precision per currency, digit caps) belong to
+ * the entry form's own input logic, not to a gallery.
+ */
+private fun catalogKeypadText(current: String, key: KeypadKey): String = when (key) {
+    is KeypadKey.Digit -> current + key.value
+    KeypadKey.Decimal -> if ('.' in current) current else if (current.isEmpty()) "0." else "$current."
+    KeypadKey.Backspace -> current.dropLast(1)
 }
 
 @Composable

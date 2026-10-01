@@ -1,8 +1,11 @@
 package com.myfinances.designsystem.motion
 
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -17,6 +20,16 @@ class BiyuyoMotionTest {
     fun `entrances ease out and exits ease in — never the same curve both ways`() {
         assertEquals(LinearOutSlowInEasing, biyuyoMotion.enter)
         assertEquals(FastOutLinearInEasing, biyuyoMotion.exit)
+    }
+
+    @Test
+    fun `caret blink fades out and back in on a half second pulse`() {
+        val blink = biyuyoMotion.caretBlink
+        val pulse = blink.animation as TweenSpec<Float>
+
+        assertEquals(RepeatMode.Reverse, blink.repeatMode)
+        assertEquals(530, pulse.durationMillis)
+        assertEquals(LinearEasing, pulse.easing)
     }
 
     @Test

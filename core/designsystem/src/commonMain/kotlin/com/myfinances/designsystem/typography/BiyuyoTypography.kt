@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.sp
 /** The design's named text styles, built from the two vendored font families. */
 data class BiyuyoTypography(
     val display: TextStyle,
+    val amountInput: TextStyle,
     val headline: TextStyle,
     val title: TextStyle,
     val body: TextStyle,
@@ -47,58 +48,65 @@ fun biyuyoTypography(
     hanken: FontFamily,
     mono: FontFamily,
     contentColor: Color,
-): BiyuyoTypography = BiyuyoTypography(
-    display = TextStyle(
+): BiyuyoTypography {
+    val display = TextStyle(
         fontFamily = mono,
         color = contentColor,
         fontSize = 42.sp,
         fontWeight = FontWeight.Bold,
         fontFeatureSettings = TABULAR_FIGURES,
-    ),
-    headline = TextStyle(
-        fontFamily = hanken,
-        color = contentColor,
-        fontSize = 28.sp,
-        fontWeight = FontWeight.Bold,
-    ),
-    title = TextStyle(
-        fontFamily = hanken,
-        color = contentColor,
-        fontSize = 20.sp,
-        fontWeight = FontWeight.Bold,
-    ),
-    body = TextStyle(
-        fontFamily = hanken,
-        color = contentColor,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.Medium,
-    ),
-    // Body text one step heavier, for a value or a row title that sits among
-    // labels that only describe: a form field's chosen value, a toggle row's
-    // title. Promoted once two edit forms each carried a private SemiBold copy.
-    // `label` has the weight but not the size (13 against 15).
-    bodyStrong = TextStyle(
-        fontFamily = hanken,
-        color = contentColor,
-        fontSize = 15.sp,
-        fontWeight = FontWeight.SemiBold,
-    ),
-    label = TextStyle(
-        fontFamily = hanken,
-        color = contentColor,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-    ),
-    // Promoted from four private `11.sp` constants that had grown independently
-    // in StatusBadge, AccountCard, EntryRow and the dock. Each documented itself
-    // as a one-off calibration, and each was reaching for the same thing: text
-    // that ANNOTATES something already carrying the meaning — a pill on a row, a
-    // provider under a balance, a word under a glyph. At `label`'s 13sp all four
-    // competed with the content they were annotating.
-    caption = TextStyle(
-        fontFamily = hanken,
-        color = contentColor,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-    ),
-)
+    )
+    return BiyuyoTypography(
+        display = display,
+        // The figure being typed on the entry form: the display face drawn at the
+        // reference's 46px. Promoted once a third copy of `display.copy(fontSize =
+        // 46.sp)` appeared — two in AmountDisplay's previews, one in AmountEntryField.
+        amountInput = display.copy(fontSize = 46.sp),
+        headline = TextStyle(
+            fontFamily = hanken,
+            color = contentColor,
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+        ),
+        title = TextStyle(
+            fontFamily = hanken,
+            color = contentColor,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+        ),
+        body = TextStyle(
+            fontFamily = hanken,
+            color = contentColor,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+        ),
+        // Body text one step heavier, for a value or a row title that sits among
+        // labels that only describe: a form field's chosen value, a toggle row's
+        // title. Promoted once two edit forms each carried a private SemiBold copy.
+        // `label` has the weight but not the size (13 against 15).
+        bodyStrong = TextStyle(
+            fontFamily = hanken,
+            color = contentColor,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        label = TextStyle(
+            fontFamily = hanken,
+            color = contentColor,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        // Promoted from four private `11.sp` constants that had grown independently
+        // in StatusBadge, AccountCard, EntryRow and the dock. Each documented itself
+        // as a one-off calibration, and each was reaching for the same thing: text
+        // that ANNOTATES something already carrying the meaning — a pill on a row, a
+        // provider under a balance, a word under a glyph. At `label`'s 13sp all four
+        // competed with the content they were annotating.
+        caption = TextStyle(
+            fontFamily = hanken,
+            color = contentColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+        ),
+    )
+}
