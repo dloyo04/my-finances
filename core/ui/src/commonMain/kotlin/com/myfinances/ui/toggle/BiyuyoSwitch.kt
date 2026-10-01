@@ -13,11 +13,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.alpha
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.color.BiyuyoColors
 import com.myfinances.designsystem.dimension.BiyuyoOpacity
 
 /**
@@ -33,6 +35,14 @@ private val knobSize: Dp = 20.dp
 private val knobInset: Dp = 3.dp
 
 /**
+ * The track colour as a pure function of state, so the mapping is testable
+ * without rendering a frame. Only the ON track takes [checkedTint]; an off
+ * switch is the same quiet grey whatever hue the on state would have.
+ */
+internal fun switchTrackColor(checked: Boolean, colors: BiyuyoColors, checkedTint: Color?): Color =
+    if (checked) checkedTint ?: colors.primary else colors.surface3
+
+/**
  * A two-state switch: on/off, with the knob sliding between the ends.
  *
  * Distinct from [com.myfinances.ui.toggle.SegmentedToggle], which picks ONE OF
@@ -44,6 +54,10 @@ private val knobInset: Dp = 3.dp
  * user-triggered state change, and the travel is what tells the user their tap
  * landed. `motion.quick` matches the reference's own 150ms.
  *
+ * [checkedTint] swaps the brand colour of the ON track for another (the entry
+ * form paints its debt switch in the colour of the type being saved); `null`
+ * keeps primary.
+ *
  * Uses `toggleable` rather than `clickable`, which is what puts the on/off
  * state into the accessibility tree — a switch a screen reader announces as a
  * button, with no state, is a switch nobody can use.
@@ -54,6 +68,7 @@ fun BiyuyoSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    checkedTint: Color? = null,
 ) {
     val colors = BiyuyoTheme.colors
     val motion = BiyuyoTheme.motion
@@ -75,7 +90,7 @@ fun BiyuyoSwitch(
             .alpha(if (enabled) 1f else BiyuyoOpacity.disabled)
             .size(width = trackWidth, height = trackHeight)
             .background(
-                color = if (checked) colors.primary else colors.surface3,
+                color = switchTrackColor(checked, colors, checkedTint),
                 shape = CircleShape,
             )
             .toggleable(

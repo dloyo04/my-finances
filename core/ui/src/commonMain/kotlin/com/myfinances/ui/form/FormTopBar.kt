@@ -45,9 +45,13 @@ private val saveGlyphSize: Dp = 24.dp
  * testable without rendering a frame — see `FormTopBarPaintTest`. The
  * `animateColorAsState` call below only ever animates BETWEEN these two
  * values.
+ *
+ * [saveTint] only replaces the READY colour. An invalid form stays dimmed
+ * whatever the caller asked for, so a tint can never make a form that cannot
+ * be saved yet look as though it can.
  */
-internal fun formTopBarSaveTint(saveEnabled: Boolean, colors: BiyuyoColors): Color =
-    if (saveEnabled) colors.primary else colors.onSurface3
+internal fun formTopBarSaveTint(saveEnabled: Boolean, colors: BiyuyoColors, saveTint: Color? = null): Color =
+    if (saveEnabled) saveTint ?: colors.primary else colors.onSurface3
 
 /**
  * The top bar shared by both entity edit screens:
@@ -69,6 +73,9 @@ internal fun formTopBarSaveTint(saveEnabled: Boolean, colors: BiyuyoColors): Col
  * appears or merely re-tints, and in which colour role it takes; unifying
  * them would restyle a shipped screen blind, inside an unrelated change.
  *
+ * [saveTint] is the colour the check takes once the form is valid, primary when
+ * omitted. The entry form passes the colour of the type being saved.
+ *
  * [closeContentDescription] and [saveContentDescription] have no default, the
  * same convention [SwatchPickerRow.nameFor] and [IconPickerGrid.nameFor] use:
  * only the caller knows what is being closed or saved.
@@ -82,14 +89,15 @@ fun FormTopBar(
     onSave: (() -> Unit)? = null,
     saveEnabled: Boolean = false,
     saveContentDescription: String? = null,
+    saveTint: Color? = null,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
     val motion = BiyuyoTheme.motion
 
-    val saveTint by animateColorAsState(
-        targetValue = formTopBarSaveTint(saveEnabled, colors),
+    val saveGlyphTint by animateColorAsState(
+        targetValue = formTopBarSaveTint(saveEnabled, colors, saveTint),
         animationSpec = tween(motion.quick, easing = motion.enter),
     )
 
@@ -133,7 +141,7 @@ fun FormTopBar(
                 onClick = onSave,
                 size = saveGlyphSize,
                 modifier = Modifier.size(minimumTouchTargetSize),
-                tint = saveTint,
+                tint = saveGlyphTint,
             )
         } else {
             Box(modifier = Modifier.size(minimumTouchTargetSize))

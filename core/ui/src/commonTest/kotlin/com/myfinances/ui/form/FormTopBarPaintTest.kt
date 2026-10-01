@@ -29,4 +29,24 @@ class FormTopBarPaintTest {
             assertEquals(colors.primary, formTopBarSaveTint(saveEnabled = true, colors = colors))
         }
     }
+
+    @Test
+    fun `a valid form tints the save glyph with the tint it was given`() {
+        for (colors in themes) {
+            val tint = colors.surface3
+            assertEquals(tint, formTopBarSaveTint(saveEnabled = true, colors = colors, saveTint = tint))
+        }
+    }
+
+    @Test
+    fun `an invalid form ignores the save tint so it never looks ready`() {
+        // The tint says what kind of entry is being saved; it must not make a
+        // form that cannot be saved yet look as though it can.
+        for (colors in themes) {
+            assertEquals(
+                colors.onSurface3,
+                formTopBarSaveTint(saveEnabled = false, colors = colors, saveTint = colors.surface3),
+            )
+        }
+    }
 }
