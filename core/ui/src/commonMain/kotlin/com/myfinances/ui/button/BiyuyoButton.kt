@@ -3,7 +3,9 @@ package com.myfinances.ui.button
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -16,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.semantics.Role
@@ -26,12 +29,14 @@ import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.color.BiyuyoColors
 import com.myfinances.designsystem.dimension.BiyuyoOpacity
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
+import com.myfinances.designsystem.dimension.compactGlyphIconSize
 import com.myfinances.designsystem.dimension.minimumTouchTargetSize
 import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
 import com.myfinances.designsystem.surface.surfaceBorderWidth
 import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.motion.pressGrowth
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
@@ -69,6 +74,11 @@ internal data class ButtonPaint(val border: Color?, val content: Color)
  * unlike the earlier dedicated, weaker CTA wash (0.18, then 0.75), which was
  * too clear for primary contrast to read and needed [BiyuyoColors.onSurface]
  * as a fallback.
+ *
+ * [tint] is the one colour a caller may bring: it replaces primary as a Filled
+ * button's fill (so the label is read from the tint's own luminance, not
+ * primary's) and becomes a Text button's label colour. The other variants have
+ * a fixed identity and ignore it.
  */
 internal fun buttonPaint(
     variant: ButtonVariant,
@@ -76,9 +86,10 @@ internal fun buttonPaint(
     colors: BiyuyoColors,
     semanticColors: BiyuyoSemanticColors,
     onGlass: Boolean,
+    tint: Color? = null,
 ): ButtonPaint =
     when (variant) {
-        ButtonVariant.Filled -> ButtonPaint(border = null, content = onColorFor(colors.primary))
+        ButtonVariant.Filled -> ButtonPaint(border = null, content = onColorFor(tint ?: colors.primary))
 
         // The one variant that DOES spend a color on its label, because the
         // fill it sits on is not a surface role and `onSurface` would fail
@@ -98,25 +109,27 @@ internal fun buttonPaint(
         // competing for attention the way colored text does.
         ButtonVariant.Tonal -> ButtonPaint(border = null, content = colors.onSurface)
         ButtonVariant.Outlined -> ButtonPaint(border = colors.primary, content = colors.onSurface)
-        ButtonVariant.Text -> ButtonPaint(border = null, content = colors.onSurface)
+        ButtonVariant.Text -> ButtonPaint(border = null, content = tint ?: colors.onSurface)
     }
 
 /**
  * The fill tint [Filled]/[Tonal] hand to [SurfaceStyle.surfaceModifier], or
  * `null` for [Outlined]/[Text] (which have no fill — see [BiyuyoButton]).
- * Filled always passes primary; the selected surface role decides whether it
- * becomes an opaque fill or a glass tint.
+ * Filled always passes primary unless the caller brought a [tint]; the selected
+ * surface role decides whether it becomes an opaque fill or a glass tint.
  */
-@Composable
-private fun fillTint(variant: ButtonVariant): Color? {
-    val colors = BiyuyoTheme.colors
-    return when (variant) {
-        ButtonVariant.Filled -> colors.primary
+internal fun buttonFillTint(
+    variant: ButtonVariant,
+    colors: BiyuyoColors,
+    semanticColors: BiyuyoSemanticColors,
+    tint: Color?,
+): Color? =
+    when (variant) {
+        ButtonVariant.Filled -> tint ?: colors.primary
         ButtonVariant.Tonal -> colors.surfaceVariant
-        ButtonVariant.Destructive -> BiyuyoTheme.semanticColors.destructive.fg
+        ButtonVariant.Destructive -> semanticColors.destructive.fg
         ButtonVariant.Outlined, ButtonVariant.Text -> null
     }
-}
 
 /** Filled, Tonal and Destructive draw a surface fill; Outlined and Text never do. */
 private fun ButtonVariant.hasSurface(): Boolean =
@@ -171,6 +184,8 @@ internal fun BiyuyoButton(
     enabled: Boolean = true,
     style: SurfaceStyle = LocalSurfaceStyle.current,
     role: SurfaceRole = SurfaceRole.Card,
+    tint: Color? = null,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
     val spacing = BiyuyoTheme.spacing
@@ -187,8 +202,9 @@ internal fun BiyuyoButton(
         colors = BiyuyoTheme.colors,
         semanticColors = BiyuyoTheme.semanticColors,
         onGlass = onGlass,
+        tint = tint,
     )
-    val tint = fillTint(variant)
+    val fillTint = buttonFillTint(variant, BiyuyoTheme.colors, BiyuyoTheme.semanticColors, tint)
     val fade = if (enabled) 1f else DISABLED_ALPHA
     val platformViewConfiguration = LocalViewConfiguration.current
     val touchTargetSize = minimumTouchTargetSize
@@ -224,7 +240,7 @@ internal fun BiyuyoButton(
     // the pill is what anchors it visually. On solid, Outlined/Text keep
     // their fill-less design unchanged.
     if (variant.hasSurface() || onGlass) {
-        buttonModifier = buttonModifier.then(style.surfaceModifier(shape, role, tint = tint))
+        buttonModifier = buttonModifier.then(style.surfaceModifier(shape, role, tint = fillTint))
     }
 
     if (paint.border != null) {
@@ -251,24 +267,48 @@ internal fun BiyuyoButton(
     buttonModifier = buttonModifier.padding(horizontal = spacing.lg, vertical = spacing.sm)
 
     CompositionLocalProvider(LocalViewConfiguration provides buttonViewConfiguration) {
-        BasicText(
-            text = label,
-            modifier = buttonModifier,
-            // Centred, because the label IS the button: this is a bare
-            // `BasicText` with the fill and padding on its own modifier, so a
-            // caller that stretches it — `weight(1f)` in a dialog's action row,
-            // `fillMaxWidth` on a form's save button — stretches the TEXT, and
-            // a Start-aligned label then sits against the left padding with
-            // empty fill trailing it. A no-op wherever the button hugs its
-            // content, which is every other call site in the kit.
-            style = typography.body.copy(color = paint.content, textAlign = TextAlign.Center),
-        )
+        if (leadingIcon != null) {
+            // The glyph and the label read as one piece, so they sit in a row on
+            // the button's own modifier. A label-only button keeps the bare
+            // text below, exactly as it always drew.
+            Row(
+                modifier = buttonModifier,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BiyuyoIcon(
+                    icon = leadingIcon,
+                    contentDescription = null,
+                    tint = paint.content,
+                    size = compactGlyphIconSize,
+                )
+                BasicText(text = label, style = typography.body.copy(color = paint.content))
+            }
+        } else {
+            BasicText(
+                text = label,
+                modifier = buttonModifier,
+                // Centred, because the label IS the button: this is a bare
+                // `BasicText` with the fill and padding on its own modifier, so a
+                // caller that stretches it — `weight(1f)` in a dialog's action row,
+                // `fillMaxWidth` on a form's save button — stretches the TEXT, and
+                // a Start-aligned label then sits against the left padding with
+                // empty fill trailing it. A no-op wherever the button hugs its
+                // content, which is every other call site in the kit.
+                style = typography.body.copy(color = paint.content, textAlign = TextAlign.Center),
+            )
+        }
     }
 }
 
 /**
  * Brand fill for ordinary filled actions. The surface role stays [SurfaceRole.Card];
  * primary hero and hand-off actions use [PrimaryCtaButton] instead.
+ *
+ * [tint] swaps the brand fill for another colour, and the label follows that
+ * colour's own contrast rather than primary's. The entry form uses it to paint
+ * its save button in the colour of the type being saved. [leadingIcon] puts a
+ * glyph before the label, in the same colour as the label.
  */
 @Composable
 fun FilledButton(
@@ -276,6 +316,8 @@ fun FilledButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     style: SurfaceStyle = LocalSurfaceStyle.current,
+    tint: Color? = null,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
     BiyuyoButton(
@@ -285,6 +327,8 @@ fun FilledButton(
         enabled = enabled,
         style = style,
         role = SurfaceRole.Card,
+        tint = tint,
+        leadingIcon = leadingIcon,
         modifier = modifier,
     )
 }
@@ -348,16 +392,31 @@ fun OutlinedButton(
 /**
  * No fill, no border — the lowest-emphasis action. No `style` parameter:
  * there is no fill here to switch between surface tiers.
+ *
+ * [tint] colours the label and the [leadingIcon] when the caller wants the
+ * action to carry a hue (the entry form's secondary save takes the type
+ * colour); without it the label stays neutral.
  */
 @Composable
 fun TextButton(
     label: String,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    tint: Color? = null,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
     // Same ambient-following rationale as [OutlinedButton].
-    BiyuyoButton(ButtonVariant.Text, label, onClick, enabled, LocalSurfaceStyle.current, modifier = modifier)
+    BiyuyoButton(
+        variant = ButtonVariant.Text,
+        label = label,
+        onClick = onClick,
+        enabled = enabled,
+        style = LocalSurfaceStyle.current,
+        tint = tint,
+        leadingIcon = leadingIcon,
+        modifier = modifier,
+    )
 }
 
 @Preview

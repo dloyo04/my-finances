@@ -19,6 +19,16 @@ class BiyuyoShapesTest {
     }
 
     @Test
+    fun `the form card shape curves like a continuous rectangle of the form card radius`() {
+        assertEquals(continuousRoundedShape(biyuyoRadii.formCard), biyuyoShapes().formCard)
+    }
+
+    @Test
+    fun `the form card shape is not the larger card shape`() {
+        assertNotEquals(biyuyoShapes().card, biyuyoShapes().formCard)
+    }
+
+    @Test
     fun `a calibrated shape keeps the radius it was given`() {
         assertNotEquals(biyuyoShapes().accountCard, continuousRoundedShape(biyuyoRadii.accountCard + 2.dp))
     }
