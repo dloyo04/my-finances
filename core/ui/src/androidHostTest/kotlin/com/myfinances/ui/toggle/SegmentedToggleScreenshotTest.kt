@@ -1,10 +1,17 @@
 package com.myfinances.ui.toggle
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.smallestPhoneViewport
+import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
+import com.myfinances.designsystem.surface.SolidSurfaceStyle
 import com.myfinances.ui.ScreenshotFrame
 import org.junit.Rule
 import org.junit.Test
@@ -107,6 +114,67 @@ class SegmentedToggleScreenshotTest {
                     )
                 }
             }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    private val iconOptions = listOf(
+        SegmentedOption(label = "Ingreso", icon = BiyuyoSemanticIcons.income),
+        SegmentedOption(label = "Gasto", icon = BiyuyoSemanticIcons.expense),
+        SegmentedOption(label = "Transferir", icon = BiyuyoSemanticIcons.transfer),
+    )
+
+    /**
+     * The toggle the entry form draws: every type selected in turn in its own
+     * colour, then the locked state the edit form shows. The last two rows have
+     * the same selection and differ only in `enabled`, so the fade that marks a
+     * locked toggle is the one thing that separates them in the frame.
+     *
+     * Drawn on the opaque tier: the default tier washes the thumb to about a
+     * third of its strength, which hides whether the label reads on it.
+     */
+    @Composable
+    private fun IconToggleStates(darkTheme: Boolean) {
+        BiyuyoTheme(darkTheme = darkTheme, surfaceStyle = SolidSurfaceStyle) {
+            IconToggleRows()
+        }
+    }
+
+    @Composable
+    private fun IconToggleRows() {
+        val semantic = BiyuyoTheme.semanticColors
+        Column(
+            modifier = Modifier.width(smallestPhoneViewport.width - BiyuyoTheme.spacing.md * 2),
+            verticalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.md),
+        ) {
+            SegmentedToggle(options = iconOptions, selectedIndex = 0, onSelect = {}, tint = semantic.income.fg)
+            SegmentedToggle(options = iconOptions, selectedIndex = 1, onSelect = {}, tint = semantic.expense.fg)
+            SegmentedToggle(options = iconOptions, selectedIndex = 2, onSelect = {}, tint = semantic.transfer.fg)
+            SegmentedToggle(options = iconOptions, selectedIndex = 1, onSelect = {}, tint = semantic.expense.fg)
+            SegmentedToggle(
+                options = iconOptions,
+                selectedIndex = 1,
+                onSelect = {},
+                tint = semantic.expense.fg,
+                enabled = false,
+            )
+        }
+    }
+
+    @Test
+    fun `the icon toggle renders each type tint and a locked state in light theme`() {
+        composeTestRule.setContent {
+            ScreenshotFrame { IconToggleStates(darkTheme = false) }
+        }
+
+        composeTestRule.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun `the icon toggle renders each type tint and a locked state in dark theme`() {
+        composeTestRule.setContent {
+            ScreenshotFrame(darkTheme = true) { IconToggleStates(darkTheme = true) }
         }
 
         composeTestRule.onRoot().captureRoboImage()
