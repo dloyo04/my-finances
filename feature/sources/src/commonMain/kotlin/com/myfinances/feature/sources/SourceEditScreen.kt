@@ -24,8 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowsSplit
@@ -39,7 +37,6 @@ import com.myfinances.designsystem.color.entitySwatches
 import com.myfinances.designsystem.icon.EntityIcon
 import com.myfinances.designsystem.icon.entityIconFor
 import com.myfinances.designsystem.icon.incomeSourcePickerIcons
-import com.myfinances.designsystem.shape.continuousRoundedShape
 import com.myfinances.ui.card.GroupedCard
 import com.myfinances.ui.field.BiyuyoTextField
 import com.myfinances.ui.form.BannerTone
@@ -55,15 +52,6 @@ import com.myfinances.ui.toggle.BiyuyoSwitch
 
 /** Identifies the toggle for a test to find without relying on user-facing text. */
 internal const val separateContextSwitchTestTag = "SourceEditSeparateContextSwitch"
-
-/**
- * The toggle card's corner radius, measured from the reference at 20. Not a
- * token: this card is its only call site, and no radius token is 20, so it
- * stays a private calibrated value until a second surface wants it, the same
- * precedent `BiyuyoRadii.card` set by keeping the reference's 26 rather than
- * rounding to the nearest step. It still curves like every token shape.
- */
-private val separateContextCardRadius: Dp = 20.dp
 
 /**
  * The income source create/edit form — the same skeleton `CategoryEditScreen` draws
@@ -203,7 +191,7 @@ private fun SeparateContextCard(
     val spacing = BiyuyoTheme.spacing
     val motion = BiyuyoTheme.motion
 
-    GroupedCard(shape = continuousRoundedShape(separateContextCardRadius)) {
+    GroupedCard(shape = BiyuyoTheme.shapes.formCard) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

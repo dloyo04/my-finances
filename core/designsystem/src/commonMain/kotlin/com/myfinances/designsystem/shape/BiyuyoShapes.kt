@@ -49,6 +49,9 @@ data class BiyuyoShapes(
     /** The small leading tile behind a row or card icon. */
     val iconTile: Shape,
 
+    /** A grouped card on a create or edit form — see [BiyuyoRadii.formCard]. */
+    val formCard: Shape,
+
     /**
      * A [com.myfinances.designsystem.surface.SurfaceRole.Modal] bottom sheet:
      * [BiyuyoRadii.card] on the top two corners only, square on the bottom —
@@ -90,6 +93,7 @@ fun biyuyoShapes(radii: BiyuyoRadii = biyuyoRadii): BiyuyoShapes = BiyuyoShapes(
     button = RoundedRectangle(radii.button, RoundedCornerStyle.Continuous),
     segment = RoundedRectangle(radii.segment, RoundedCornerStyle.Continuous),
     iconTile = RoundedRectangle(radii.iconTile, RoundedCornerStyle.Continuous),
+    formCard = RoundedRectangle(radii.formCard, RoundedCornerStyle.Continuous),
     sheet = UnevenRoundedRectangle(
         topStart = radii.card,
         topEnd = radii.card,

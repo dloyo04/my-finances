@@ -24,6 +24,14 @@ data class BiyuyoRadii(
      * by a pixel with no reason on record.
      */
     val iconTile: Dp = 11.dp,
+    /**
+     * A grouped card on a create or edit form: the entry form's fields card and
+     * debt card, and the income source form's separate-context card. Promoted
+     * from a private 20 in the source form once the entry form wanted the same
+     * radius twice more. Measured from the reference screens at 20, which is
+     * neither `accountCard` (18) nor `card` (26), so it is its own step.
+     */
+    val formCard: Dp = 20.dp,
 )
 
 val biyuyoRadii = BiyuyoRadii()
