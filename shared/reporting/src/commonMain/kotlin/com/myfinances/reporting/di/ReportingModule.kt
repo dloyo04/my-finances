@@ -8,6 +8,8 @@ import com.myfinances.reporting.domain.TransactionDetailService
 import com.myfinances.reporting.domain.TransactionsListService
 import com.myfinances.reporting.export.ReportExportService
 import com.myfinances.reporting.usecase.GetDashboardHomeUseCase
+import com.myfinances.reporting.usecase.GetEntryFormUseCase
+import com.myfinances.reporting.usecase.GetOfficialCrossRateUseCase
 import com.myfinances.reporting.usecase.GetTransactionDetailUseCase
 import com.myfinances.reporting.usecase.GetTransactionEditFormUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
@@ -69,4 +71,13 @@ val reportingModule = module {
             categoryRepository = get(),
         )
     }
+    single {
+        GetEntryFormUseCase(
+            ledgerEntryRepository = get(),
+            accountRepository = get(),
+            categoryRepository = get(),
+            incomeSourceRepository = get(),
+        )
+    }
+    single { GetOfficialCrossRateUseCase(exchangeRateQuoteRepository = get()) }
 }
