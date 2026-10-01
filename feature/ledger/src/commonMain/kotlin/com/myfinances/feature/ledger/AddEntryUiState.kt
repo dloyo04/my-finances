@@ -1,6 +1,8 @@
 package com.myfinances.feature.ledger
 
+import com.myfinances.categorization.domain.CategoryKind
 import com.myfinances.reporting.domain.EntryForm
+import kotlinx.datetime.LocalDate
 import kotlin.time.Instant
 
 /**
@@ -16,6 +18,12 @@ sealed interface AddEntryMode {
 enum class EntryKind {
     INCOME,
     EXPENSE,
+}
+
+/** The kind of category an entry of this type can be filed under, before the BOTH kind that fits either. */
+internal fun EntryKind.categoryKind(): CategoryKind = when (this) {
+    EntryKind.INCOME -> CategoryKind.INCOME
+    EntryKind.EXPENSE -> CategoryKind.EXPENSE
 }
 
 /**
@@ -62,6 +70,10 @@ sealed interface AddEntryUiState {
      *
      * [validation] always describes the current [draft], so "Guardar" is enabled by reading
      * [AddEntryValidation.isValid] and never by re-deriving anything.
+     *
+     * [today] is the user's current day, refreshed on every change. The screen needs it to word
+     * the date ("Hoy") and to cap the date picker, and reading it from here keeps both on the
+     * same clock the validation already uses.
      */
     data class Editing(
         val mode: AddEntryMode,
@@ -69,6 +81,7 @@ sealed interface AddEntryUiState {
         val draft: EntryDraft,
         val options: EntryForm,
         val validation: AddEntryValidation,
+        val today: LocalDate,
         val isSaving: Boolean = false,
         val saveError: AddEntrySaveError? = null,
     ) : AddEntryUiState

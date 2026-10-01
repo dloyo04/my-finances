@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -446,7 +447,7 @@ class AddEntryViewModelTest {
     }
 
     @Test
-    fun `a cancelled save is rethrown and not reported as a failure`() = runTest(dispatcher) {
+    fun `a cancelled save is not reported as a failure`() = runTest(dispatcher) {
         val vm = readyViewModel(save = { throw CancellationException("cancelled") })
 
         vm.save()
@@ -534,12 +535,56 @@ class AddEntryViewModelTest {
     }
 
     @Test
-    fun `a cancelled options load is rethrown and not reported as Failed`() = runTest(dispatcher) {
+    fun `a cancelled options load is not reported as Failed`() = runTest(dispatcher) {
         val vm = viewModel(loadEntryForm = { throw CancellationException("cancelled") })
 
         advanceUntilIdle()
 
         assertIs<AddEntryUiState.Editing>(vm.state.value)
+    }
+
+    @Test
+    fun `today on the state is the clock day in the user time zone`() {
+        val vm = viewModel()
+
+        assertEquals(LocalDate(2025, 7, 2), vm.editing().today)
+    }
+
+    @Test
+    fun `today moves to the next day for a time zone already past midnight`() {
+        // 15:00 UTC is already 03:00 the next day in Auckland: "today" is the user's day, not UTC's.
+        val vm = AddEntryViewModel(
+            mode = AddEntryMode.Create,
+            loadEntryForm = { form },
+            saveNewTransaction = { saved += it },
+            clock = clock,
+            timeZone = TimeZone.of("Pacific/Auckland"),
+            newId = { "id-${++idCounter}" },
+        )
+
+        assertEquals(LocalDate(2025, 7, 3), vm.editing().today)
+    }
+
+    @Test
+    fun `today is refreshed by the next change after midnight passes`() = runTest(dispatcher) {
+        var current = Instant.parse("2025-07-02T23:59:00Z")
+        val vm = AddEntryViewModel(
+            mode = AddEntryMode.Create,
+            loadEntryForm = { form },
+            saveNewTransaction = { saved += it },
+            clock = object : Clock {
+                override fun now(): Instant = current
+            },
+            timeZone = TimeZone.UTC,
+            newId = { "id-${++idCounter}" },
+        )
+        advanceUntilIdle()
+        assertEquals(LocalDate(2025, 7, 2), vm.editing().today)
+
+        current = Instant.parse("2025-07-03T00:01:00Z")
+        vm.onKey(KeypadKey.Digit(5))
+
+        assertEquals(LocalDate(2025, 7, 3), vm.editing().today)
     }
 
     @Test

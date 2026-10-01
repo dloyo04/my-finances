@@ -1,7 +1,11 @@
 package com.myfinances.ui.form
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -120,11 +124,26 @@ fun FormTopBar(
             tint = colors.onSurfaceVariant,
         )
 
-        BasicText(
-            text = title,
+        // A title can change because the user did something (the entry form retitles itself when
+        // the type is switched), so it fades between the two texts instead of swapping. The slot
+        // keeps its width, so there is no size to animate.
+        AnimatedContent(
+            targetState = title,
             modifier = Modifier.weight(1f),
-            style = typography.title.copy(color = colors.onSurface),
-        )
+            transitionSpec = {
+                ContentTransform(
+                    targetContentEnter = fadeIn(tween(motion.quick, easing = motion.enter)),
+                    initialContentExit = fadeOut(tween(motion.quick, easing = motion.exit)),
+                    sizeTransform = null,
+                )
+            },
+            label = "FormTopBarTitle",
+        ) { shownTitle ->
+            BasicText(
+                text = shownTitle,
+                style = typography.title.copy(color = colors.onSurface),
+            )
+        }
 
         if (onSave != null) {
             // Fails loudly rather than announcing an empty string: a save

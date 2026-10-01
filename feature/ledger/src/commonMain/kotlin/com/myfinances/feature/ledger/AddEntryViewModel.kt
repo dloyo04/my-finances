@@ -114,12 +114,14 @@ class AddEntryViewModel(
 
     private fun initialState(): AddEntryUiState.Editing {
         val draft = EntryDraft(occurredAt = clock.now())
+        val today = today()
         return AddEntryUiState.Editing(
             mode = mode,
             type = EntryKind.EXPENSE,
             draft = draft,
             options = EMPTY_OPTIONS,
-            validation = AddEntryValidation.of(draft, EMPTY_OPTIONS, today(), timeZone),
+            validation = AddEntryValidation.of(draft, EMPTY_OPTIONS, today, timeZone),
+            today = today,
         )
     }
 
@@ -213,19 +215,16 @@ class AddEntryViewModel(
         )
     }
 
-    private fun AddEntryUiState.Editing.revalidated(): AddEntryUiState.Editing =
-        copy(validation = AddEntryValidation.of(draft, options, today(), timeZone))
+    private fun AddEntryUiState.Editing.revalidated(): AddEntryUiState.Editing {
+        val today = today()
+        return copy(validation = AddEntryValidation.of(draft, options, today, timeZone), today = today)
+    }
 
     private fun AddEntryUiState.Editing.selectedDecimalPlaces(): Int? =
         options.accounts.firstOrNull { it.id == draft.accountId }
             ?.let { CurrencyDefinition.forCode(it.currency.value).decimalPlaces }
 
     private fun today() = clock.now().toLocalDateTime(timeZone).date
-
-    private fun EntryKind.categoryKind() = when (this) {
-        EntryKind.INCOME -> CategoryKind.INCOME
-        EntryKind.EXPENSE -> CategoryKind.EXPENSE
-    }
 
     private data class DraftIds(val entryId: String, val postingId: String)
 
