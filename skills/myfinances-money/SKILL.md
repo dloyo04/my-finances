@@ -40,7 +40,7 @@ Load this skill when:
 | Need to sum amounts across currencies | Convert each to base currency via `ExchangeRateService` first, then sum |
 | No rate available for conversion | Let `NoRateAvailableException` propagate — handle at the use-case layer, NOT inside the service |
 | Need to display an amount | Call `money.toDisplayString()` or `money.roundToDisplay()` — never format `BigDecimal` directly |
-| Need to store a rate with a transaction | Freeze `rate` and `sourceId` on the `LedgerEntry` at creation time |
+| Need to store a rate with a transaction | The frozen rate is the pair of transfer posting amounts. Compute the destination amount once at entry time and pass it as `TransferRequest.destinationAmount`; never recompute a saved entry from a later quote. |
 
 ## Execution Steps
 
