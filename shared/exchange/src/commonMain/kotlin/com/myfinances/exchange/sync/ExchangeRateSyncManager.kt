@@ -1,5 +1,6 @@
 package com.myfinances.exchange.sync
 
+import com.myfinances.exchange.domain.ExchangeRateSourceSeeder
 import com.myfinances.exchange.usecase.RecordExchangeRateQuoteUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +35,7 @@ class ExchangeRateSyncManager(
     private val networkPort: ExchangeRateNetworkPort,
     private val recordExchangeRateQuoteUseCase: RecordExchangeRateQuoteUseCase,
     private val idFactory: () -> String = { Uuid.random().toString() },
+    private val sourceSeeder: ExchangeRateSourceSeeder? = null,
 ) {
 
     private val mutex = Mutex()
@@ -70,6 +72,7 @@ class ExchangeRateSyncManager(
     }
 
     private suspend fun performSync(): Result<Unit> = runCatching {
+        sourceSeeder?.seedIfEmpty()
         val fetched = networkPort.fetchQuotes().getOrThrow()
         fetched.forEach { quote ->
             recordExchangeRateQuoteUseCase(

@@ -4,11 +4,17 @@ import com.myfinances.ledger.db.AppDatabase
 import com.myfinances.ledger.db.RoomAccountRepository
 import com.myfinances.ledger.db.RoomLedgerBackupWriter
 import com.myfinances.ledger.db.RoomLedgerEntryRepository
+import com.myfinances.ledger.db.RoomProfileRepository
+import com.myfinances.ledger.domain.ActiveProfileConfig
+import com.myfinances.ledger.domain.BalanceService
+import com.myfinances.ledger.domain.ReconciliationService
 import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.repository.LedgerBackupWriter
 import com.myfinances.ledger.repository.LedgerEntryRepository
+import com.myfinances.ledger.repository.ProfileRepository
 import com.myfinances.ledger.usecase.ArchiveAccountUseCase
 import com.myfinances.ledger.usecase.CreateAccountUseCase
+import com.myfinances.ledger.usecase.EditAccountUseCase
 import com.myfinances.ledger.usecase.CreateTransactionUseCase
 import com.myfinances.ledger.usecase.CreateTransferUseCase
 import com.myfinances.ledger.usecase.DeleteTransactionUseCase
@@ -38,8 +44,13 @@ val ledgerModule = module {
         )
     }
     single<LedgerBackupWriter> { RoomLedgerBackupWriter(get<AppDatabase>().ledgerWriteDao()) }
+    single<ProfileRepository> { RoomProfileRepository(get<AppDatabase>().profileDao()) }
+    single { ActiveProfileConfig() }
+    single { BalanceService() }
+    single { ReconciliationService() }
 
     factory { CreateAccountUseCase(get()) }
+    factory { EditAccountUseCase(get()) }
     factory { ArchiveAccountUseCase(get()) }
     factory { CreateTransactionUseCase(get()) }
     factory { EditTransactionUseCase(get()) }

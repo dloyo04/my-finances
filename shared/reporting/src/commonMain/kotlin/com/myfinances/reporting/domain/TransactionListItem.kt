@@ -28,6 +28,7 @@ data class TransactionListItem(
     val amount: Money,
     val occurredAt: Instant,
     val tagCount: Int,
+    val tags: List<String> = emptyList(),
     val debtInfo: DebtInfo?,
     val reconciliationStatus: ReconciliationStatus,
 )

@@ -64,3 +64,31 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
         )
     }
 }
+
+/**
+ * Adds the `profiles` table (workspaces) and `accounts.profile_id` column, seeding the
+ * default `Personal` profile so every pre-existing account migrates cleanly with zero data loss.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `profiles` (
+                `id` TEXT NOT NULL,
+                `name` TEXT NOT NULL,
+                `icon` TEXT,
+                `default_currency` TEXT NOT NULL DEFAULT 'USD',
+                `is_archived` INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent()
+        )
+        connection.execSQL(
+            "INSERT OR IGNORE INTO `profiles` (`id`, `name`, `icon`, `default_currency`, `is_archived`) " +
+                "VALUES ('profile-personal', 'Personal', NULL, 'USD', 0)"
+        )
+        connection.execSQL(
+            "ALTER TABLE accounts ADD COLUMN profile_id TEXT NOT NULL DEFAULT 'profile-personal'"
+        )
+    }
+}

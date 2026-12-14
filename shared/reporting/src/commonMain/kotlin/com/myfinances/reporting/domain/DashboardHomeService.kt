@@ -44,12 +44,14 @@ class DashboardHomeService {
         summary: DashboardSummary,
         profitAndLoss: ProfitAndLossReport,
         entries: List<LedgerEntry>,
+        accountNamesById: Map<String, String> = emptyMap(),
+        categoryNamesById: Map<String, String> = emptyMap(),
     ): DashboardHome {
         val liveEntries = entries.filter { it.archivedAt == null }
 
         return DashboardHome(
             summary = summary,
-            recentEntries = buildRecentEntries(liveEntries),
+            recentEntries = buildRecentEntries(liveEntries, accountNamesById, categoryNamesById),
             categoryShares = buildCategoryShares(profitAndLoss.expensesByCategory, summary.reportingCurrency),
             incomeShare = buildIncomeShare(summary.totalIncome, summary.totalExpenses),
             // "zero unarchived ledger entries, any period" — a nonzero opening balance never
@@ -58,7 +60,11 @@ class DashboardHomeService {
         )
     }
 
-    private fun buildRecentEntries(liveEntries: List<LedgerEntry>): List<RecentEntry> =
+    private fun buildRecentEntries(
+        liveEntries: List<LedgerEntry>,
+        accountNamesById: Map<String, String>,
+        categoryNamesById: Map<String, String>,
+    ): List<RecentEntry> =
         liveEntries
             .sortedByDescending { it.occurredAt }
             .take(MAX_RECENT_ENTRIES)
@@ -74,6 +80,9 @@ class DashboardHomeService {
                     categoryId = entry.categoryId,
                     amount = Money(posting.amount, posting.currency),
                     occurredAt = entry.occurredAt,
+                    accountName = accountNamesById[posting.accountId],
+                    categoryName = entry.categoryId?.let { categoryNamesById[it] },
+                    note = entry.note,
                 )
             }
 

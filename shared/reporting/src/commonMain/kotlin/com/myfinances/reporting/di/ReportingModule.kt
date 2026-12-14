@@ -44,6 +44,7 @@ val reportingModule = module {
             dashboardService = get(),
             profitAndLossService = get(),
             dashboardHomeService = get(),
+            activeProfileConfig = get(),
         )
     }
     single { TransactionsListService() }
@@ -53,6 +54,7 @@ val reportingModule = module {
             ledgerEntryRepository = get(),
             categoryRepository = get(),
             transactionsListService = get(),
+            activeProfileConfig = get(),
         )
     }
     single { TransactionDetailService() }

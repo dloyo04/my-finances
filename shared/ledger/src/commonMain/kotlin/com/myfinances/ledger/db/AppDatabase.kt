@@ -22,8 +22,9 @@ import androidx.room.RoomDatabaseConstructor
         LedgerEntryEntity::class,
         PostingEntity::class,
         CategoryAllocationEntity::class,
+        ProfileEntity::class,
     ],
-    version = 3,
+    version = 4,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {
@@ -32,6 +33,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun postingDao(): PostingDao
     abstract fun ledgerWriteDao(): LedgerWriteDao
     abstract fun categoryAllocationDao(): CategoryAllocationDao
+    abstract fun profileDao(): ProfileDao
 }
 
 /**

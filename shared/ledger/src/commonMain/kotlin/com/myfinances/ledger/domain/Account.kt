@@ -44,6 +44,8 @@ data class Account(
     val minimumBalance: Money? = null,
     val alertEnabled: Boolean = false,
     val warningThresholdRatio: Double = DEFAULT_WARNING_THRESHOLD_RATIO,
+    // Workspace/profile partitioning
+    val profileId: String = Profile.DEFAULT_PROFILE_ID,
 ) {
     companion object {
         /**

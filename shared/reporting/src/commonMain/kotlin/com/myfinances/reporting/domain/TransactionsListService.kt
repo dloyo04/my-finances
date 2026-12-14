@@ -48,6 +48,7 @@ class TransactionsListService {
             amount = Money(debitPosting.amount, debitPosting.currency),
             occurredAt = entry.occurredAt,
             tagCount = entry.tags.size,
+            tags = entry.tags,
             debtInfo = entry.debtInfo,
             reconciliationStatus = entry.reconciliationStatus,
         )

@@ -57,26 +57,44 @@ internal class KtorExchangeRateNetworkAdapter(
 ) : ExchangeRateNetworkPort {
 
     companion object {
-        private const val BASE_URL = "https://ve.dolarapi.com"
+        private const val DOLAR_API_BASE = "https://ve.dolarapi.com"
+        private const val CRIPTOYA_BINANCE_USDT_VES = "https://criptoya.com/api/binancep2p/usdt/ves/1"
         private val USD = CurrencyCode("USD")
         private val EUR = CurrencyCode("EUR")
+        private val USDT = CurrencyCode("USDT")
         private val VES = CurrencyCode("VES")
     }
 
     override suspend fun fetchQuotes(): Result<List<FetchedQuote>> = runCatching {
-        val bcv = fetch("$BASE_URL/v1/dolares/oficial")
-        val paralelo = fetch("$BASE_URL/v1/dolares/paralelo")
-        val eur = fetch("$BASE_URL/v1/euros/oficial")
+        val bcv = fetchDolarApi("$DOLAR_API_BASE/v1/dolares/oficial")
+        val paralelo = fetchDolarApi("$DOLAR_API_BASE/v1/dolares/paralelo")
+        val eur = fetchDolarApi("$DOLAR_API_BASE/v1/euros/oficial")
+        val usdtRate = fetchCriptoYaUsdtRate() ?: BigDecimal.parseString(paralelo.promedio)
+        val effectiveDate = LocalDate.parse(bcv.fechaActualizacion.substringBefore('T'))
 
         buildList {
             add(bcv.toFetchedQuote(sourceId = "default-bcv", baseCurrency = USD))
             add(paralelo.toFetchedQuote(sourceId = "default-paralelo", baseCurrency = USD))
-            add(paralelo.toFetchedQuote(sourceId = "default-binance-usdt", baseCurrency = USD))
+            add(
+                FetchedQuote(
+                    sourceId = "default-binance-usdt",
+                    baseCurrency = USDT,
+                    quoteCurrency = VES,
+                    rate = usdtRate,
+                    effectiveDate = effectiveDate,
+                ),
+            )
             add(eur.toFetchedQuote(sourceId = "default-eur-bcv", baseCurrency = EUR))
         }
     }
 
-    private suspend fun fetch(url: String): DolarApiQuoteDto = httpClient.get(url).body()
+    private suspend fun fetchDolarApi(url: String): DolarApiQuoteDto = httpClient.get(url).body()
+
+    private suspend fun fetchCriptoYaUsdtRate(): BigDecimal? = runCatching {
+        val dto: CriptoYaQuoteDto = httpClient.get(CRIPTOYA_BINANCE_USDT_VES).body()
+        val raw = dto.totalAsk ?: dto.ask ?: dto.totalBid ?: dto.bid
+        raw?.let { BigDecimal.parseString(it) }?.takeIf { it > BigDecimal.ZERO }
+    }.getOrNull()
 
     private fun DolarApiQuoteDto.toFetchedQuote(sourceId: String, baseCurrency: CurrencyCode) = FetchedQuote(
         sourceId = sourceId,

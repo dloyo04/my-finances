@@ -1,6 +1,7 @@
 package com.myfinances.reporting.usecase
 
 import com.myfinances.categorization.repository.CategoryRepository
+import com.myfinances.ledger.domain.ActiveProfileConfig
 import com.myfinances.ledger.repository.AccountRepository
 import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.reporting.domain.TransactionListItem
@@ -17,13 +18,27 @@ class GetTransactionsListUseCase(
     private val ledgerEntryRepository: LedgerEntryRepository,
     private val categoryRepository: CategoryRepository,
     private val transactionsListService: TransactionsListService = TransactionsListService(),
+    private val activeProfileConfig: ActiveProfileConfig = ActiveProfileConfig(initialProfileId = null),
 ) {
 
     suspend operator fun invoke(): List<TransactionListItem> {
-        val accounts = accountRepository.getAll().first()
-        val entries = ledgerEntryRepository.getAll().first()
+        val allAccounts = accountRepository.getAll().first()
+        val allEntries = ledgerEntryRepository.getAll().first()
         val categories = categoryRepository.getAll().first()
 
-        return transactionsListService.build(entries, accounts, categories)
+        val activeProfileId = activeProfileConfig.activeProfileId
+        val accounts = if (activeProfileId == null) {
+            allAccounts
+        } else {
+            allAccounts.filter { it.profileId == activeProfileId }
+        }
+        val entries = if (activeProfileId == null) {
+            allEntries
+        } else {
+            val allowedIds = accounts.map { it.id }.toSet()
+            allEntries.filter { entry -> entry.postings.any { it.accountId in allowedIds } }
+        }
+
+        return transactionsListService.build(entries, allAccounts, categories)
     }
 }

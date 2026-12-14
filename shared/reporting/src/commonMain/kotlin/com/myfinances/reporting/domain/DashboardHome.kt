@@ -1,9 +1,18 @@
 package com.myfinances.reporting.domain
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.myfinances.ledger.domain.AlertLevel
 import com.myfinances.ledger.domain.EntryType
 import com.myfinances.money.Money
 import kotlin.time.Instant
+
+data class LowBalanceAlert(
+    val accountId: String,
+    val accountName: String,
+    val currentBalance: Money,
+    val minimumBalance: Money,
+    val level: AlertLevel,
+)
 
 /**
  * Everything the Dashboard home screen needs from one query: hero totals and per-account
@@ -21,6 +30,7 @@ data class DashboardHome(
     val categoryShares: List<CategoryShare>,
     val incomeShare: BigDecimal?,
     val hasNoEntries: Boolean,
+    val lowBalanceAlerts: List<LowBalanceAlert> = emptyList(),
 )
 
 /**
@@ -48,4 +58,7 @@ data class RecentEntry(
     val categoryId: String?,
     val amount: Money,
     val occurredAt: Instant,
+    val accountName: String? = null,
+    val categoryName: String? = null,
+    val note: String? = null,
 )

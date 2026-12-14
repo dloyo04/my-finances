@@ -39,7 +39,7 @@ val exchangeModule = module {
     single { ExchangeRateSourceSeeder(get()) }
     single { RateFreshnessPolicy() }
     single { RateComparisonService() }
-    single { ExchangeRateSyncManager(get(), get(), get()) }
+    single { ExchangeRateSyncManager(get(), get(), get(), sourceSeeder = get()) }
 
     factory { CreateExchangeRateSourceUseCase(get()) }
     factory { EditExchangeRateSourceUseCase(get()) }

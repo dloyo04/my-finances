@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.myfinances.ledger.domain.Account
+import com.myfinances.ledger.domain.Profile
 
 /**
  * Room persistence adapter for [com.myfinances.ledger.domain.Account].
@@ -37,4 +38,8 @@ data class AccountEntity(
         name = "warning_threshold_ratio",
         defaultValue = Account.DEFAULT_WARNING_THRESHOLD_RATIO_SQL,
     ) val warningThresholdRatio: Double = Account.DEFAULT_WARNING_THRESHOLD_RATIO,
+    @ColumnInfo(
+        name = "profile_id",
+        defaultValue = "'${Profile.DEFAULT_PROFILE_ID}'",
+    ) val profileId: String = Profile.DEFAULT_PROFILE_ID,
 )

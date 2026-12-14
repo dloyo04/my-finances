@@ -32,3 +32,16 @@ internal data class DolarApiQuoteDto(
     val promedio: String,
     val fechaActualizacion: String,
 )
+
+/**
+ * Wire-format DTO for CriptoYa Binance P2P USDT/VES (`https://criptoya.com/api/binancep2p/usdt/ves/1`).
+ * Prices stay as exact decimal [String]s to avoid IEEE-754 floating-point drift before [com.ionspin.kotlin.bignum.decimal.BigDecimal].
+ */
+@Serializable
+internal data class CriptoYaQuoteDto(
+    val ask: String? = null,
+    val totalAsk: String? = null,
+    val bid: String? = null,
+    val totalBid: String? = null,
+    val time: Long? = null,
+)
