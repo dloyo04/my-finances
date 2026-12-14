@@ -60,5 +60,7 @@ data class RecentEntry(
     val occurredAt: Instant,
     val accountName: String? = null,
     val categoryName: String? = null,
+    val categoryIcon: String? = null,
+    val categoryColor: String? = null,
     val note: String? = null,
 )

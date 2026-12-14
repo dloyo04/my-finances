@@ -38,6 +38,7 @@ class TransactionsListService {
         // only posting; for a transfer, sign — not row order, which Room never guarantees — is
         // what actually identifies which leg is the debit
         val debitPosting = entry.postings.minBy { it.amount }
+        val category = entry.categoryId?.let { categoriesById[it] }
 
         return TransactionListItem(
             id = entry.id,
@@ -51,6 +52,8 @@ class TransactionsListService {
             tags = entry.tags,
             debtInfo = entry.debtInfo,
             reconciliationStatus = entry.reconciliationStatus,
+            categoryIcon = category?.icon,
+            categoryColor = category?.color,
         )
     }
 

@@ -95,6 +95,8 @@ class GetDashboardHomeUseCase(
             entries = entries,
             accountNamesById = allAccounts.associate { it.id to it.name },
             categoryNamesById = categories.associate { it.id to it.name },
+            categoryIconsById = categories.associate { it.id to it.icon },
+            categoryColorsById = categories.associate { it.id to it.color },
         ).copy(lowBalanceAlerts = alerts)
     }
 }

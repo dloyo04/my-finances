@@ -31,6 +31,8 @@ data class TransactionListItem(
     val tags: List<String> = emptyList(),
     val debtInfo: DebtInfo?,
     val reconciliationStatus: ReconciliationStatus,
+    val categoryIcon: String? = null,
+    val categoryColor: String? = null,
 )
 
 /**

@@ -46,12 +46,20 @@ class DashboardHomeService {
         entries: List<LedgerEntry>,
         accountNamesById: Map<String, String> = emptyMap(),
         categoryNamesById: Map<String, String> = emptyMap(),
+        categoryIconsById: Map<String, String?> = emptyMap(),
+        categoryColorsById: Map<String, String?> = emptyMap(),
     ): DashboardHome {
         val liveEntries = entries.filter { it.archivedAt == null }
 
         return DashboardHome(
             summary = summary,
-            recentEntries = buildRecentEntries(liveEntries, accountNamesById, categoryNamesById),
+            recentEntries = buildRecentEntries(
+                liveEntries = liveEntries,
+                accountNamesById = accountNamesById,
+                categoryNamesById = categoryNamesById,
+                categoryIconsById = categoryIconsById,
+                categoryColorsById = categoryColorsById,
+            ),
             categoryShares = buildCategoryShares(profitAndLoss.expensesByCategory, summary.reportingCurrency),
             incomeShare = buildIncomeShare(summary.totalIncome, summary.totalExpenses),
             // "zero unarchived ledger entries, any period" — a nonzero opening balance never
@@ -64,6 +72,8 @@ class DashboardHomeService {
         liveEntries: List<LedgerEntry>,
         accountNamesById: Map<String, String>,
         categoryNamesById: Map<String, String>,
+        categoryIconsById: Map<String, String?>,
+        categoryColorsById: Map<String, String?>,
     ): List<RecentEntry> =
         liveEntries
             .sortedByDescending { it.occurredAt }
@@ -82,6 +92,8 @@ class DashboardHomeService {
                     occurredAt = entry.occurredAt,
                     accountName = accountNamesById[posting.accountId],
                     categoryName = entry.categoryId?.let { categoryNamesById[it] },
+                    categoryIcon = entry.categoryId?.let { categoryIconsById[it] },
+                    categoryColor = entry.categoryId?.let { categoryColorsById[it] },
                     note = entry.note,
                 )
             }
