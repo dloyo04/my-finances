@@ -5,43 +5,78 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.AirplaneTilt
 import com.adamglin.phosphoricons.regular.Bank
+import com.adamglin.phosphoricons.regular.Barbell
+import com.adamglin.phosphoricons.regular.Bed
+import com.adamglin.phosphoricons.regular.Bicycle
+import com.adamglin.phosphoricons.regular.BookOpen
 import com.adamglin.phosphoricons.regular.BowlFood
 import com.adamglin.phosphoricons.regular.Briefcase
 import com.adamglin.phosphoricons.regular.Buildings
 import com.adamglin.phosphoricons.regular.Bus
+import com.adamglin.phosphoricons.regular.Calendar
+import com.adamglin.phosphoricons.regular.Camera
 import com.adamglin.phosphoricons.regular.Car
 import com.adamglin.phosphoricons.regular.ChartLineUp
+import com.adamglin.phosphoricons.regular.Clock
+import com.adamglin.phosphoricons.regular.Coffee
 import com.adamglin.phosphoricons.regular.Coins
 import com.adamglin.phosphoricons.regular.Confetti
+import com.adamglin.phosphoricons.regular.CreditCard
+import com.adamglin.phosphoricons.regular.Crown
+import com.adamglin.phosphoricons.regular.CurrencyBtc
 import com.adamglin.phosphoricons.regular.CurrencyCircleDollar
 import com.adamglin.phosphoricons.regular.DeviceMobile
+import com.adamglin.phosphoricons.regular.FilmSlate
 import com.adamglin.phosphoricons.regular.FirstAidKit
 import com.adamglin.phosphoricons.regular.ForkKnife
+import com.adamglin.phosphoricons.regular.GameController
 import com.adamglin.phosphoricons.regular.GasPump
 import com.adamglin.phosphoricons.regular.Gift
+import com.adamglin.phosphoricons.regular.Globe
 import com.adamglin.phosphoricons.regular.GraduationCap
+import com.adamglin.phosphoricons.regular.Hamburger
 import com.adamglin.phosphoricons.regular.HandCoins
 import com.adamglin.phosphoricons.regular.HandHeart
 import com.adamglin.phosphoricons.regular.Handshake
+import com.adamglin.phosphoricons.regular.Heart
 import com.adamglin.phosphoricons.regular.House
 import com.adamglin.phosphoricons.regular.HouseLine
+import com.adamglin.phosphoricons.regular.Key
 import com.adamglin.phosphoricons.regular.Laptop
 import com.adamglin.phosphoricons.regular.Lightning
+import com.adamglin.phosphoricons.regular.Megaphone
 import com.adamglin.phosphoricons.regular.Money
 import com.adamglin.phosphoricons.regular.Moped
+import com.adamglin.phosphoricons.regular.MusicNotes
+import com.adamglin.phosphoricons.regular.Package
+import com.adamglin.phosphoricons.regular.Palette
 import com.adamglin.phosphoricons.regular.PawPrint
 import com.adamglin.phosphoricons.regular.Percent
 import com.adamglin.phosphoricons.regular.PiggyBank
 import com.adamglin.phosphoricons.regular.Pill
+import com.adamglin.phosphoricons.regular.Pizza
+import com.adamglin.phosphoricons.regular.Plant
 import com.adamglin.phosphoricons.regular.Receipt
+import com.adamglin.phosphoricons.regular.Rocket
+import com.adamglin.phosphoricons.regular.Scissors
+import com.adamglin.phosphoricons.regular.Shield
 import com.adamglin.phosphoricons.regular.ShoppingBag
 import com.adamglin.phosphoricons.regular.ShoppingCart
+import com.adamglin.phosphoricons.regular.Sparkle
+import com.adamglin.phosphoricons.regular.Star
 import com.adamglin.phosphoricons.regular.Stethoscope
 import com.adamglin.phosphoricons.regular.Storefront
 import com.adamglin.phosphoricons.regular.TShirt
 import com.adamglin.phosphoricons.regular.Tag
 import com.adamglin.phosphoricons.regular.TelevisionSimple
+import com.adamglin.phosphoricons.regular.Ticket
+import com.adamglin.phosphoricons.regular.Train
+import com.adamglin.phosphoricons.regular.Trophy
+import com.adamglin.phosphoricons.regular.Umbrella
 import com.adamglin.phosphoricons.regular.Wallet
+import com.adamglin.phosphoricons.regular.WifiHigh
+import com.adamglin.phosphoricons.regular.Wine
+import com.adamglin.phosphoricons.regular.Wrench
 
 /**
  * One glyph a user can pin to a category or an income source, addressed by the
@@ -123,6 +158,42 @@ val entityIcons: List<EntityIcon> = listOf(
     EntityIcon("wallet", PhosphorIcons.Regular.Wallet),
     EntityIcon("coins", PhosphorIcons.Regular.Coins),
     EntityIcon("hand-coins", PhosphorIcons.Regular.HandCoins),
+    // Expanded everyday icons for richer category & source personalization
+    EntityIcon("coffee", PhosphorIcons.Regular.Coffee),
+    EntityIcon("hamburger", PhosphorIcons.Regular.Hamburger),
+    EntityIcon("pizza", PhosphorIcons.Regular.Pizza),
+    EntityIcon("wine", PhosphorIcons.Regular.Wine),
+    EntityIcon("barbell", PhosphorIcons.Regular.Barbell),
+    EntityIcon("music-notes", PhosphorIcons.Regular.MusicNotes),
+    EntityIcon("game-controller", PhosphorIcons.Regular.GameController),
+    EntityIcon("film-slate", PhosphorIcons.Regular.FilmSlate),
+    EntityIcon("book-open", PhosphorIcons.Regular.BookOpen),
+    EntityIcon("heart", PhosphorIcons.Regular.Heart),
+    EntityIcon("wrench", PhosphorIcons.Regular.Wrench),
+    EntityIcon("wifi-high", PhosphorIcons.Regular.WifiHigh),
+    EntityIcon("globe", PhosphorIcons.Regular.Globe),
+    EntityIcon("umbrella", PhosphorIcons.Regular.Umbrella),
+    EntityIcon("bed", PhosphorIcons.Regular.Bed),
+    EntityIcon("credit-card", PhosphorIcons.Regular.CreditCard),
+    EntityIcon("ticket", PhosphorIcons.Regular.Ticket),
+    EntityIcon("scissors", PhosphorIcons.Regular.Scissors),
+    EntityIcon("camera", PhosphorIcons.Regular.Camera),
+    EntityIcon("bicycle", PhosphorIcons.Regular.Bicycle),
+    EntityIcon("train", PhosphorIcons.Regular.Train),
+    EntityIcon("rocket", PhosphorIcons.Regular.Rocket),
+    EntityIcon("plant", PhosphorIcons.Regular.Plant),
+    EntityIcon("star", PhosphorIcons.Regular.Star),
+    EntityIcon("crown", PhosphorIcons.Regular.Crown),
+    EntityIcon("trophy", PhosphorIcons.Regular.Trophy),
+    EntityIcon("shield", PhosphorIcons.Regular.Shield),
+    EntityIcon("key", PhosphorIcons.Regular.Key),
+    EntityIcon("clock", PhosphorIcons.Regular.Clock),
+    EntityIcon("calendar", PhosphorIcons.Regular.Calendar),
+    EntityIcon("currency-btc", PhosphorIcons.Regular.CurrencyBtc),
+    EntityIcon("megaphone", PhosphorIcons.Regular.Megaphone),
+    EntityIcon("package", PhosphorIcons.Regular.Package),
+    EntityIcon("palette", PhosphorIcons.Regular.Palette),
+    EntityIcon("sparkle", PhosphorIcons.Regular.Sparkle),
 )
 
 /**
@@ -163,39 +234,61 @@ private fun subsetOf(vararg keys: String): List<EntityIcon> =
  */
 val categoryPickerIcons: List<EntityIcon> = subsetOf(
     "fork-knife",
+    "coffee",
+    "hamburger",
+    "pizza",
+    "bowl-food",
+    "wine",
     "shopping-cart",
+    "shopping-bag",
+    "t-shirt",
+    "storefront",
+    "package",
     "moped",
     "car",
     "gas-pump",
     "bus",
+    "bicycle",
+    "train",
+    "airplane-tilt",
     "house",
-    "receipt",
+    "bed",
+    "key",
+    "wrench",
     "lightning",
+    "wifi-high",
+    "device-mobile",
+    "laptop",
+    "receipt",
+    "credit-card",
+    "money",
+    "currency-btc",
     "first-aid-kit",
+    "pill",
+    "stethoscope",
+    "barbell",
+    "heart",
+    "scissors",
     "confetti",
     "television-simple",
-    "money",
+    "film-slate",
+    "music-notes",
+    "game-controller",
+    "ticket",
+    "camera",
+    "palette",
+    "graduation-cap",
+    "book-open",
     "briefcase",
     "paw-print",
-    "shopping-bag",
-    "airplane-tilt",
-    "graduation-cap",
+    "plant",
+    "gift",
+    "umbrella",
+    "shield",
+    "star",
+    "tag",
 )
 
-/**
- * The income source picker's curated list. The reference screen
- * (`FuenteIngresoEdit.dc.html`) names sixteen glyphs, but several of its
- * literals were never translated from Material to Phosphor, and two pairs of
- * the ones that were collapse onto a single glyph — its gift and its redeem
- * are both a gift, its work and its business case are both a briefcase. So
- * this is the nearest verified Phosphor equivalent of that intent rather than
- * a glyph-for-glyph transcription.
- *
- * The four that fill the gap were chosen to mean money ARRIVING. Padding the
- * grid from the category catalog was tried first and read wrong: a shopping
- * bag or a fuel pump offered as the face of an income source tells the user
- * the opposite of what the source is.
- */
 val incomeSourcePickerIcons: List<EntityIcon> = subsetOf(
     "money",
     "piggy-bank",
@@ -203,6 +296,7 @@ val incomeSourcePickerIcons: List<EntityIcon> = subsetOf(
     "briefcase",
     "handshake",
     "currency-circle-dollar",
+    "currency-btc",
     "house-line",
     "buildings",
     "hand-heart",
@@ -213,4 +307,11 @@ val incomeSourcePickerIcons: List<EntityIcon> = subsetOf(
     "wallet",
     "coins",
     "hand-coins",
+    "rocket",
+    "globe",
+    "megaphone",
+    "trophy",
+    "crown",
+    "sparkle",
+    "percent",
 )

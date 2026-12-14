@@ -26,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
+import com.myfinances.designsystem.background.nothingDotMatrixBackground
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.designsystem.surface.SurfaceStyle
 
@@ -102,7 +104,8 @@ fun BiyuyoBottomSheet(
                 modifier = Modifier
                     .testTag(BiyuyoBottomSheetTestTag)
                     .fillMaxWidth()
-                    .then(style.surfaceModifier(BiyuyoTheme.shapes.sheet, SurfaceRole.Modal))
+                    .clip(BiyuyoTheme.shapes.sheet)
+                    .nothingDotMatrixBackground(BiyuyoTheme.isDark)
                     .draggable(
                         orientation = Orientation.Vertical,
                         state = rememberDraggableState { delta ->
