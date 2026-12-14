@@ -13,6 +13,7 @@ data class SourceRowUiState(
     val iconKey: String?,
     val colorKey: String?,
     val isSeparateContext: Boolean,
+    val monthlySummary: String? = null,
 )
 
 /**

@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -82,7 +85,13 @@ fun SourceEditScreen(
         SourceEditMode.Edit -> SourceEditLabels.TITLE_EDIT
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+    ) {
         FormTopBar(
             title = title,
             onClose = onClose,
@@ -96,9 +105,9 @@ fun SourceEditScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = spacing.lg)
-                .padding(top = spacing.xs, bottom = spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg),
+                .padding(horizontal = spacing.xl)
+                .padding(top = spacing.md, bottom = spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(spacing.xl),
         ) {
             EntityPreviewRow(
                 icon = entityIconFor(state.iconKey),

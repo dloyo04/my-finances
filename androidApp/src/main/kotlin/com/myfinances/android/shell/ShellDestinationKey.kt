@@ -53,6 +53,7 @@ enum class ShellDestinationKey {
 object ShellIcons {
     val home: ImageVector get() = PhosphorIcons.Regular.House
     val accounts: ImageVector get() = PhosphorIcons.Regular.Bank
+    val converter: ImageVector get() = PhosphorIcons.Regular.CurrencyCircleDollar
     val reports: ImageVector get() = PhosphorIcons.Regular.ChartBar
     val more: ImageVector get() = PhosphorIcons.Regular.SquaresFour
     val settings: ImageVector get() = PhosphorIcons.Regular.Gear
@@ -75,6 +76,7 @@ object ShellIcons {
 object ShellLabels {
     const val HOME = "Inicio"
     const val ACCOUNTS = "Cuentas"
+    const val CONVERTER = "Conversor"
     const val REPORTS = "Reportes"
     const val MORE = "Más"
     const val ADD_ENTRY_CONTENT_DESCRIPTION = "Anotar movimiento"

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -102,6 +103,36 @@ data object SourceCreateRoute
 @Serializable
 data object SettingsRoute
 
+@Serializable
+data object ConverterRoute
+
+@Serializable
+data object AccountsRoute
+
+@Serializable
+data object BackupRoute
+
+@Serializable
+data object BudgetsRoute
+
+@Serializable
+data object ReportsRoute
+
+@Serializable
+data object RecurringRoute
+
+@Serializable
+data object GoalsRoute
+
+@Serializable
+data class QuickEntryNavRoute(
+    val mode: String = "EXPENSE",
+    val amount: String = "",
+    val currency: String = "USD",
+    val categoryName: String? = null,
+    val accountName: String? = null,
+)
+
 /**
  * The read-only transaction detail screen, pushed on top of whichever tab an
  * entry was tapped from. Deliberately NOT in [shellDestinations] — it is not
@@ -154,8 +185,8 @@ data class ShellDestination(val label: String, val icon: ImageVector, val route:
  */
 val shellDestinations: List<ShellDestination> = listOf(
     ShellDestination(ShellLabels.HOME, ShellIcons.home, DashboardRoute),
-    ShellDestination(ShellLabels.ACCOUNTS, ShellIcons.accounts, ComingSoonRoute(ShellDestinationKey.ACCOUNTS)),
-    ShellDestination(ShellLabels.REPORTS, ShellIcons.reports, ComingSoonRoute(ShellDestinationKey.REPORTS)),
+    ShellDestination(ShellLabels.ACCOUNTS, ShellIcons.accounts, AccountsRoute),
+    ShellDestination(ShellLabels.CONVERTER, ShellIcons.converter, ConverterRoute),
     ShellDestination(ShellLabels.MORE, ShellIcons.more, route = null),
 )
 
@@ -238,7 +269,12 @@ private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
  */
 @Composable
 fun BiyuyoShell(
-    dashboard: @Composable (onEntryClick: (String) -> Unit, onSeeAllTransactions: () -> Unit) -> Unit,
+    dashboard: @Composable (
+        onAddEntry: () -> Unit,
+        onEntryClick: (String) -> Unit,
+        onSeeAllTransactions: () -> Unit,
+        onOpenConverter: () -> Unit,
+    ) -> Unit,
     movements: @Composable (onEntryClick: (String) -> Unit, onBack: (() -> Unit)?) -> Unit,
     settings: @Composable () -> Unit,
     categories: @Composable (onEditCategory: (String) -> Unit, onCreateCategory: (CategoryCreationKind) -> Unit) -> Unit,
@@ -252,6 +288,19 @@ fun BiyuyoShell(
     sourceForm: @Composable (sourceId: String?, onClose: () -> Unit, onSaved: () -> Unit) -> Unit,
     transactionDetail: @Composable (entryId: String, onBack: () -> Unit, onEdit: (String) -> Unit) -> Unit,
     editTransaction: @Composable (entryId: String, onBack: () -> Unit, onSaved: () -> Unit) -> Unit,
+    converter: @Composable (onLogAmount: (String, String) -> Unit) -> Unit = {},
+    accounts: @Composable () -> Unit = {},
+    backup: @Composable (onBack: () -> Unit) -> Unit = {},
+    budgets: @Composable (onBack: () -> Unit) -> Unit = {},
+    reports: @Composable (onBack: () -> Unit) -> Unit = {},
+    recurring: @Composable (onBack: () -> Unit) -> Unit = {},
+    goals: @Composable (onBack: () -> Unit) -> Unit = {},
+    quickEntry: @Composable (
+        route: QuickEntryNavRoute,
+        onClose: () -> Unit,
+        onSaved: () -> Unit,
+    ) -> Unit = { _, _, _ -> },
+    initialLaunchAction: Any? = null,
     navController: NavHostController = rememberNavController(),
     modifier: Modifier = Modifier,
 ) {
@@ -280,12 +329,21 @@ fun BiyuyoShell(
     // within a tab.
     val isEditRoute = backStackEntry?.destination?.let { destination ->
         destination.hasRoute(EditTransactionRoute::class) ||
+            destination.hasRoute(QuickEntryNavRoute::class) ||
             destination.hasRoute(CategoryEditRoute::class) ||
             destination.hasRoute(CategoryCreateRootRoute::class) ||
             destination.hasRoute(CategoryCreateNestedRoute::class) ||
             destination.hasRoute(SourceEditRoute::class) ||
             destination.hasRoute(SourceCreateRoute::class)
     } == true
+
+    androidx.compose.runtime.LaunchedEffect(initialLaunchAction) {
+        when (initialLaunchAction) {
+            is QuickEntryNavRoute -> navController.navigate(initialLaunchAction) { launchSingleTop = true }
+            ConverterRoute -> navController.openTab(ConverterRoute)
+            AccountsRoute -> navController.openTab(AccountsRoute)
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         NavHost(
@@ -294,7 +352,33 @@ fun BiyuyoShell(
             modifier = Modifier.fillMaxSize(),
         ) {
             composable<DashboardRoute> {
-                dashboard(onEntryClick) { navController.navigate(TransactionsSeeAllRoute) { launchSingleTop = true } }
+                dashboard(
+                    { navController.navigate(QuickEntryNavRoute()) { launchSingleTop = true } },
+                    onEntryClick,
+                    { navController.navigate(TransactionsSeeAllRoute) { launchSingleTop = true } },
+                    { navController.openTab(ConverterRoute) },
+                )
+            }
+            composable<AccountsRoute> { accounts() }
+            composable<BackupRoute> { backup { navController.popBackStack() } }
+            composable<BudgetsRoute> { budgets { navController.popBackStack() } }
+            composable<ReportsRoute> { reports { navController.popBackStack() } }
+            composable<RecurringRoute> { recurring { navController.popBackStack() } }
+            composable<GoalsRoute> { goals { navController.popBackStack() } }
+            composable<ConverterRoute> {
+                converter { amount, currency ->
+                    navController.navigate(
+                        QuickEntryNavRoute(mode = "EXPENSE", amount = amount, currency = currency),
+                    ) { launchSingleTop = true }
+                }
+            }
+            composable<QuickEntryNavRoute> { entry ->
+                val route = entry.toRoute<QuickEntryNavRoute>()
+                quickEntry(
+                    route,
+                    { navController.popBackStack() },
+                    { navController.popBackStack() },
+                )
             }
             composable<MovementsRoute> { movements(onEntryClick, null) }
             composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
@@ -396,10 +480,18 @@ fun BiyuyoShell(
                         }
                     }
                 },
-                center = { BiyuyoFabSlot(onClick = {}) },
+                center = {
+                    BiyuyoFabSlot(
+                        onClick = {
+                            moreMenuOpen = false
+                            navController.navigate(QuickEntryNavRoute()) { launchSingleTop = true }
+                        },
+                    )
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = spacing.md, vertical = spacing.md),
+                    .navigationBarsPadding()
+                    .padding(horizontal = spacing.lg, vertical = spacing.md),
             )
         }
 
@@ -418,7 +510,13 @@ fun BiyuyoShell(
                     ShellDestinationKey.SETTINGS -> navController.openTab(SettingsRoute)
                     ShellDestinationKey.CATEGORIES -> navController.openTab(CategoriesRoute)
                     ShellDestinationKey.INCOME_SOURCES -> navController.openTab(SourcesRoute)
-                    else -> navController.openPlaceholder(key)
+                    ShellDestinationKey.EXCHANGE_RATES -> navController.openTab(ConverterRoute)
+                    ShellDestinationKey.ACCOUNTS -> navController.openTab(AccountsRoute)
+                    ShellDestinationKey.BACKUP -> navController.navigate(BackupRoute) { launchSingleTop = true }
+                    ShellDestinationKey.BUDGETS -> navController.navigate(BudgetsRoute) { launchSingleTop = true }
+                    ShellDestinationKey.REPORTS -> navController.navigate(ReportsRoute) { launchSingleTop = true }
+                    ShellDestinationKey.RECURRING -> navController.navigate(RecurringRoute) { launchSingleTop = true }
+                    ShellDestinationKey.GOALS -> navController.navigate(GoalsRoute) { launchSingleTop = true }
                 }
             },
             onOpenSettings = {
@@ -442,14 +540,13 @@ fun BiyuyoShell(
  */
 @Composable
 private fun BiyuyoFabSlot(onClick: () -> Unit) {
-    // The kit's own filled icon button at the centre slot's figures, rather
-    // than a circle painted here: it already carries the press flourish, the
-    // button role and the contrast-correct tint, and a second hand-rolled
-    // version of it would drift from the one every list header uses.
+    // Neutral elevated circle matching the Nothing OS mockup (`.dock-fab`), so
+    // Signal Red stays reserved exclusively for the active navigation circle.
     FilledIconButton(
         icon = PhosphorIcons.Regular.Plus,
         contentDescription = ShellLabels.ADD_ENTRY_CONTENT_DESCRIPTION,
         onClick = onClick,
+        containerColor = BiyuyoTheme.colors.surface3,
         size = fabSlotSize,
         glyphSize = fabGlyphSize,
     )

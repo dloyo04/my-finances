@@ -22,14 +22,14 @@ object TransactionsListLabels {
     const val TITLE = "Movimientos"
     const val BACK_CONTENT_DESCRIPTION = "Volver"
 
-    const val EMPTY_NO_DATA_TITLE = "Aún no hay movimientos"
-    const val EMPTY_NO_DATA_CTA = "Anotar mi primer movimiento"
+    const val EMPTY_NO_DATA_TITLE = "Sin movimientos"
+    const val EMPTY_NO_DATA_CTA = "Registrar movimiento"
 
-    const val EMPTY_SEARCH_TITLE = "Nada por aquí con esos filtros"
+    const val EMPTY_SEARCH_TITLE = "Sin resultados para estos filtros"
     const val EMPTY_SEARCH_CTA = "Limpiar filtros"
 
-    const val FAILED_TITLE = "No pudimos abrir tus movimientos"
-    const val FAILED_MESSAGE = "Probá de nuevo. Si sigue fallando, reiniciá la aplicación."
+    const val FAILED_TITLE = "No se pudieron cargar los movimientos"
+    const val FAILED_MESSAGE = "Intenta de nuevo. Si el problema persiste, reinicia la aplicación."
 
     const val SEARCH_LABEL = "Buscar"
     const val SEARCH_PLACEHOLDER = "Comercio o nota"
@@ -56,8 +56,8 @@ object TransactionsListLabels {
     /** The debt badge text (R4) — direction first, then a settled qualifier once [DebtInfo.status] resolves. */
     fun debtLabel(debtInfo: DebtInfo): String {
         val direction = when (debtInfo.direction) {
-            DebtDirection.OWE -> "Debés"
-            DebtDirection.OWED_TO_ME -> "Te deben"
+            DebtDirection.OWE -> "Por pagar"
+            DebtDirection.OWED_TO_ME -> "Por cobrar"
         }
         return if (debtInfo.status == DebtStatus.SETTLED) "$direction (saldado)" else direction
     }

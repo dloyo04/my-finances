@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,7 +27,7 @@ import com.myfinances.ui.icon.BiyuyoIcon
  */
 object ComingSoonLabels {
     const val BACK_CONTENT_DESCRIPTION = "Volver"
-    const val MESSAGE = "Todavía estamos construyendo esta sección. Pronto vas a poder usarla acá."
+    const val MESSAGE = "Esta sección estará disponible próximamente."
 }
 
 /**
@@ -50,11 +51,11 @@ fun ComingSoonScreen(
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.xl, vertical = spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             BiyuyoIcon(
                 icon = PhosphorIcons.Regular.ArrowLeft,

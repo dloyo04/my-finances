@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
@@ -150,14 +152,16 @@ private fun CategoriesContent(
     val spacing = BiyuyoTheme.spacing
 
     Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = spacing.lg)
-                .padding(top = spacing.sm),
+                .padding(horizontal = spacing.xl)
+                .padding(top = spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -176,7 +180,7 @@ private fun CategoriesContent(
             options = listOf(CategoriesLabels.TAB_ACTIVE, CategoriesLabels.TAB_ARCHIVED),
             selectedIndex = CategoriesTab.entries.indexOf(state.tab),
             onSelect = { index -> onTabSelect(CategoriesTab.entries[index]) },
-            modifier = Modifier.padding(horizontal = spacing.lg),
+            modifier = Modifier.padding(horizontal = spacing.xl),
         )
 
         if (state.emptyReason != null) {
@@ -188,11 +192,11 @@ private fun CategoriesContent(
                 // measured, but only one of them says so.
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
-                    start = spacing.lg,
-                    end = spacing.lg,
-                    bottom = dockClearance,
+                    start = spacing.xl,
+                    end = spacing.xl,
+                    bottom = dockClearance + spacing.xxl,
                 ),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 items(items = state.groups, key = { group -> group.root.id }) { group ->
                     val expanded = group.root.id !in state.collapsedIds
@@ -324,12 +328,13 @@ private fun AddChoiceSheet(
                 }
             },
         ) { showKindStep ->
-            Column {
+            Column(modifier = Modifier.padding(horizontal = BiyuyoTheme.spacing.lg)) {
                 if (showKindStep) {
                     AddKindStep(onRootKindChosen = onRootKindChosen, onBack = onBackToAddChoice)
                 } else {
                     AddChoiceStep(onAddRootChosen = onAddRootChosen, onAddChild = onAddChild, onDismiss = onDismiss)
                 }
+                Spacer(modifier = Modifier.height(dockClearance))
             }
         }
     }
@@ -534,12 +539,6 @@ private fun CategoryIdentity(
                     text = breadcrumb,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = typography.caption.copy(color = colors.onSurface3),
-                )
-            }
-            if (row.isSystem) {
-                BasicText(
-                    text = CategoriesLabels.SYSTEM_ROW_NOTE,
                     style = typography.caption.copy(color = colors.onSurface3),
                 )
             }

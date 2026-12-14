@@ -51,6 +51,7 @@ fun TransactionDetailRoute(
         onRetry = viewModel::retry,
         onBack = onBack,
         onEdit = { onEdit(entryId) },
+        onToggleDebtSettled = viewModel::onToggleDebtSettled,
         modifier = modifier,
     )
 }

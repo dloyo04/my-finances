@@ -16,24 +16,12 @@ import kotlinx.coroutines.launch
  * an id", not the use case's three repository collaborators.
  */
 typealias LoadTransactionDetail = suspend (String) -> TransactionDetail?
+typealias ToggleDebtSettled = suspend (String) -> Unit
 
-/**
- * State holder for the Transaction Detail screen (design "ViewModel state machine").
- *
- * [entryId] is fixed for this ViewModel's lifetime — restored from the route argument alone
- * (design "Navigation contract"), never from retained instance state — and [load] re-derives
- * [state] from it on both `init` and [retry].
- *
- * `null` from [loadTransactionDetail] (no such entry) and a thrown [Throwable] both reach
- * [TransactionDetailUiState.Failed] — the spec's single "not found or errored" outcome, distinct
- * from an archived entry, which still reaches [TransactionDetailUiState.Populated] with
- * [TransactionDetail.archivedAt] set. A thrown [CancellationException] is rethrown rather than
- * turned into [TransactionDetailUiState.Failed] — same rule [TransactionsListViewModel] already
- * follows.
- */
 class TransactionDetailViewModel(
     private val entryId: String,
     private val loadTransactionDetail: LoadTransactionDetail,
+    private val toggleDebtSettled: ToggleDebtSettled = {},
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<TransactionDetailUiState>(TransactionDetailUiState.Loading)
@@ -45,6 +33,13 @@ class TransactionDetailViewModel(
 
     fun retry() {
         load()
+    }
+
+    fun onToggleDebtSettled() {
+        viewModelScope.launch {
+            runCatching { toggleDebtSettled(entryId) }
+            load()
+        }
     }
 
     private fun load() {

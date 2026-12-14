@@ -27,7 +27,7 @@ object EditTransactionLabels {
     const val UNKNOWN_ACCOUNT_VALUE = "-"
 
     const val DISCARD_TITLE = "¿Descartar cambios?"
-    const val DISCARD_MESSAGE = "Vas a perder las modificaciones que hiciste en este movimiento."
+    const val DISCARD_MESSAGE = "Se perderán las modificaciones realizadas en este movimiento."
     const val DISCARD_CONFIRM = "Descartar"
     const val DISCARD_CANCEL = "Seguir editando"
 
@@ -39,7 +39,7 @@ object EditTransactionLabels {
     /** Shown in an allocation row's category picker before the user has chosen one — every
      * allocation needs a real category ([AllocationProblem.NoCategory]), so unlike the
      * single-category picker there is no "uncategorized" option to fall back to. */
-    const val ALLOCATION_CATEGORY_PLACEHOLDER = "Elegí una categoría"
+    const val ALLOCATION_CATEGORY_PLACEHOLDER = "Selecciona una categoría"
 
     const val REMAINING_LABEL = "Restante"
 
@@ -64,25 +64,25 @@ object EditTransactionLabels {
     }
 
     fun amountProblemMessage(problem: AmountProblem): String = when (problem) {
-        AmountProblem.NotANumber -> "Escribí un número válido."
-        AmountProblem.Ambiguous -> "Usá un solo separador decimal, por ejemplo 1234.56."
+        AmountProblem.NotANumber -> "Ingresa un número válido."
+        AmountProblem.Ambiguous -> "Usa un solo separador decimal, por ejemplo 1234.56."
         AmountProblem.NotPositive -> "El monto debe ser mayor a cero."
     }
 
     fun allocationProblemMessage(problem: AllocationProblem): String = when (problem) {
         is AllocationProblem.SumMismatch -> "Los montos no suman el total del movimiento."
-        AllocationProblem.EmptySlice -> "Cada categoría necesita un monto mayor a cero."
-        AllocationProblem.NoCategory -> "Elegí una categoría para cada línea."
+        AllocationProblem.EmptySlice -> "Cada categoría requiere un monto mayor a cero."
+        AllocationProblem.NoCategory -> "Selecciona una categoría para cada línea."
     }
 
     fun saveErrorMessage(error: SaveError): String = when (error) {
-        SaveError.CannotEditReconciliationAdjustment -> "No podés editar un ajuste de conciliación."
-        SaveError.EntryNotFound -> "No encontramos este movimiento."
-        SaveError.CannotChangeEntryType -> "No podés cambiar el tipo de movimiento."
-        SaveError.CannotEditArchivedEntry -> "No podés editar un movimiento archivado."
-        SaveError.NotATransfer -> "Este movimiento ya no es una transferencia."
+        SaveError.CannotEditReconciliationAdjustment -> "No se puede editar un ajuste de conciliación."
+        SaveError.EntryNotFound -> "No se encontró este movimiento."
+        SaveError.CannotChangeEntryType -> "No se puede cambiar el tipo de movimiento."
+        SaveError.CannotEditArchivedEntry -> "No se puede editar un movimiento archivado."
+        SaveError.NotATransfer -> "Este movimiento no es una transferencia."
         SaveError.InvalidAmount -> "El monto debe ser mayor a cero."
-        SaveError.MissingConversionInfo -> "Necesitamos una tasa de cambio para guardar este monto."
-        SaveError.FormInvalid -> "Revisá los datos del formulario."
+        SaveError.MissingConversionInfo -> "Se requiere una tasa de cambio para guardar este monto."
+        SaveError.FormInvalid -> "Revisa los datos del formulario."
     }
 }

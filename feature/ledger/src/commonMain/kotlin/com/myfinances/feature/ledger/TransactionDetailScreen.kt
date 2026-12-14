@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -38,6 +40,7 @@ import com.myfinances.reporting.domain.TransactionDetail
 import com.myfinances.ui.amount.AmountDisplay
 import com.myfinances.ui.badge.StatusBadge
 import com.myfinances.ui.button.FilledButton
+import com.myfinances.ui.button.TonalButton
 import com.myfinances.ui.chip.Chip
 import com.myfinances.ui.detail.DetailRow
 import com.myfinances.ui.icon.BiyuyoIcon
@@ -57,10 +60,11 @@ fun TransactionDetailScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onToggleDebtSettled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val detail = (state as? TransactionDetailUiState.Populated)?.detail
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         TransactionDetailTopBar(
             onBack = onBack,
             onEdit = onEdit,
@@ -76,6 +80,7 @@ fun TransactionDetailScreen(
             TransactionDetailUiState.Loading -> Box(modifier = Modifier.weight(1f).fillMaxWidth())
             is TransactionDetailUiState.Populated -> TransactionDetailPopulatedState(
                 detail = state.detail,
+                onToggleDebtSettled = onToggleDebtSettled,
                 modifier = Modifier.weight(1f),
             )
             TransactionDetailUiState.Failed -> TransactionDetailFailedState(
@@ -160,7 +165,11 @@ private fun TransactionDetailFailedState(onRetry: () -> Unit, modifier: Modifier
  * `performScrollTo()` needs a surface that actually scrolls.
  */
 @Composable
-private fun TransactionDetailPopulatedState(detail: TransactionDetail, modifier: Modifier = Modifier) {
+private fun TransactionDetailPopulatedState(
+    detail: TransactionDetail,
+    onToggleDebtSettled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val spacing = BiyuyoTheme.spacing
     val semanticColors = BiyuyoTheme.semanticColors
 
@@ -178,7 +187,10 @@ private fun TransactionDetailPopulatedState(detail: TransactionDetail, modifier:
             TransactionDetailTagsRow(tags = detail.tags)
         }
         if (detail.debtInfo != null || detail.reconciliationStatus != ReconciliationStatus.UNRECONCILED) {
-            TransactionDetailStatusCard(detail = detail)
+            TransactionDetailStatusCard(
+                detail = detail,
+                onToggleDebtSettled = onToggleDebtSettled,
+            )
         }
     }
 }
@@ -352,7 +364,11 @@ private fun TransactionDetailTagsRow(tags: List<String>, modifier: Modifier = Mo
  * [TransactionDetail.reconciliationStatus] is not [ReconciliationStatus.UNRECONCILED].
  */
 @Composable
-private fun TransactionDetailStatusCard(detail: TransactionDetail, modifier: Modifier = Modifier) {
+private fun TransactionDetailStatusCard(
+    detail: TransactionDetail,
+    onToggleDebtSettled: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val style = LocalSurfaceStyle.current
     val shape = BiyuyoTheme.shapes.card
     val spacing = BiyuyoTheme.spacing
@@ -371,6 +387,13 @@ private fun TransactionDetailStatusCard(detail: TransactionDetail, modifier: Mod
         val debtInfo = detail.debtInfo
         if (debtInfo != null) {
             TransactionDetailDebtRow(debtInfo = debtInfo, semanticColors = semanticColors, neutralColors = neutralColors)
+            if (detail.archivedAt == null) {
+                TonalButton(
+                    label = if (debtInfo.status == DebtStatus.OPEN) "Marcar como saldada" else "Reabrir deuda",
+                    onClick = onToggleDebtSettled,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
         if (detail.reconciliationStatus != ReconciliationStatus.UNRECONCILED) {
             StatusBadge(

@@ -2,6 +2,7 @@ package com.myfinances.feature.sources.di
 
 import com.myfinances.feature.sources.SourceEditViewModel
 import com.myfinances.feature.sources.SourcesViewModel
+import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.sources.repository.IncomeSourceRepository
 import com.myfinances.sources.usecase.ArchiveIncomeSourceUseCase
 import com.myfinances.sources.usecase.CreateIncomeSourceUseCase
@@ -24,6 +25,7 @@ import org.koin.dsl.module
 fun sourcesFeatureModule(): Module = module {
     viewModel {
         val repository: IncomeSourceRepository = get()
+        val ledgerRepository: LedgerEntryRepository = get()
         val archive: ArchiveIncomeSourceUseCase = get()
         val unarchive: UnarchiveIncomeSourceUseCase = get()
 
@@ -31,9 +33,11 @@ fun sourcesFeatureModule(): Module = module {
             observeIncomeSources = { repository.getAll() },
             archiveIncomeSource = { id -> archive(id) },
             unarchiveIncomeSource = { id -> unarchive(id) },
+            observeLedgerEntries = { ledgerRepository.getAll() },
         )
     }
-    viewModel { (sourceId: String?) ->
+    viewModel { params ->
+        val sourceId: String? = params.values.getOrNull(0) as? String
         val repository: IncomeSourceRepository = get()
         val hasMovements: HasIncomeSourceMovementsUseCase = get()
         val create: CreateIncomeSourceUseCase = get()

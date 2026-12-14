@@ -24,13 +24,6 @@ kotlin {
         }
     }
 
-    // iOS targets land here because everything below this feature declares them:
-    // `:shared:sources` rests on `:shared:ledger` and `:shared:money`, which are
-    // pure KMP, and `:core:designsystem` and `:core:ui` declare them too. Nothing
-    // in this graph is Android-only.
-    iosArm64()
-    iosSimulatorArm64()
-
     jvmToolchain(21)
 
     sourceSets {
@@ -47,6 +40,8 @@ kotlin {
             // `implementation` because IncomeSource appears in this module's own
             // public seams — the ObserveIncomeSources type a caller has to satisfy.
             api(project(":shared:sources"))
+            implementation(project(":shared:ledger"))
+            implementation(project(":shared:money"))
 
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)

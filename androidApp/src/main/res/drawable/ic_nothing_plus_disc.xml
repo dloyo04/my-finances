@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="30dp"
+    android:viewportWidth="30"
+    android:viewportHeight="30">
+    <!-- Signal Red hardware disc -->
+    <path
+        android:fillColor="#C8151D"
+        android:pathData="M15,1 A14,14 0 1,0 15,29 A14,14 0 1,0 15,1 Z" />
+    <!-- Crisp geometric plus -->
+    <path
+        android:pathData="M15,9.5 V20.5 M9.5,15 H20.5"
+        android:strokeWidth="1.9"
+        android:strokeColor="#ECECEA"
+        android:strokeLineCap="round" />
+</vector>

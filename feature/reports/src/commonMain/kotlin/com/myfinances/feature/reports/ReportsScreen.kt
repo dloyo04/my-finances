@@ -1,0 +1,965 @@
+package com.myfinances.feature.reports
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.CaretLeft
+import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.ChartBar
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.dockClearance
+import com.myfinances.ledger.domain.DebtFilter
+import com.myfinances.money.CurrencyCode
+import com.myfinances.money.Money
+import com.myfinances.money.MoneyDisplayFormatter
+import com.myfinances.money.MoneySign
+import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.icon.BiyuyoIcon
+import com.myfinances.ui.modal.BiyuyoBottomSheet
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.number
+import org.koin.compose.viewmodel.koinViewModel
+
+/** Internal padding calibrated for Nothing report surfaces. */
+private val cardInternalPadding: Dp = 20.dp
+private val headerButtonSize: Dp = 40.dp
+private val donutCanvasSize: Dp = 224.dp
+private val donutStrokeWidth: Dp = 24.dp
+private val donutCenterAmountSize = 26.sp
+private val heatmapDotSize: Dp = 26.dp
+
+@Composable
+fun ReportsRoute(
+    onBack: () -> Unit = {},
+    viewModel: ReportsViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ReportsScreen(
+        state = state,
+        onBack = onBack,
+        onSelectKind = viewModel::selectKind,
+        onSelectDebtFilter = viewModel::selectDebtFilter,
+        onSelectCurrency = viewModel::selectCurrency,
+        onPreviousMonth = viewModel::previousMonth,
+        onNextMonth = viewModel::nextMonth,
+        onSelectHeatmapDay = viewModel::selectHeatmapDay,
+    )
+}
+
+@Composable
+fun ReportsScreen(
+    state: ReportsUiState,
+    onBack: () -> Unit,
+    onSelectKind: (ReportKind) -> Unit,
+    onSelectDebtFilter: (DebtFilter) -> Unit = {},
+    onSelectCurrency: (CurrencyCode) -> Unit,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onSelectHeatmapDay: (HeatmapDayCell) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BiyuyoTheme.colors
+    val semantic = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    var drilldownSlice by remember { mutableStateOf<ReportCategorySlice?>(null) }
+
+    val activeTotal = when (state.selectedKind) {
+        ReportKind.EXPENSES -> state.totalExpenses
+        ReportKind.INCOME -> state.totalIncome
+    }
+
+    val slicePalette = listOf(
+        if (state.selectedKind == ReportKind.EXPENSES) colors.primary else semantic.income.fg,
+        colors.onSurface,
+        colors.onSurfaceVariant,
+        colors.surface3,
+        colors.outline,
+    )
+
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(
+                start = spacing.xl,
+                end = spacing.xl,
+                top = spacing.lg,
+                bottom = dockClearance + spacing.xl,
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.xl),
+        ) {
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(headerButtonSize)
+                            .clip(CircleShape)
+                            .background(colors.surfaceVariant)
+                            .clickable(onClick = onBack),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BiyuyoIcon(
+                            icon = PhosphorIcons.Regular.CaretLeft,
+                            contentDescription = "Volver",
+                            tint = colors.onSurface,
+                            size = 18.dp,
+                        )
+                    }
+                    Column {
+                        BasicText(
+                            text = "Reportes",
+                            style = typography.headline.copy(color = colors.onSurface),
+                        )
+                        if (state.activeProfileLabel != null) {
+                            BasicText(
+                                text = "PERFIL · ${state.activeProfileLabel.uppercase()}",
+                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "controls") {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    // Month selector
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shapes.pill)
+                            .background(colors.surface)
+                            .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onPreviousMonth),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BiyuyoIcon(
+                                icon = PhosphorIcons.Regular.CaretLeft,
+                                contentDescription = "Mes anterior",
+                                tint = colors.onSurface,
+                                size = 16.dp,
+                            )
+                        }
+                        BasicText(
+                            text = formatMonthTitle(state.selectedMonth),
+                            style = typography.bodyStrong.copy(color = colors.onSurface),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onNextMonth),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BiyuyoIcon(
+                                icon = PhosphorIcons.Regular.CaretRight,
+                                contentDescription = "Mes siguiente",
+                                tint = colors.onSurface,
+                                size = 16.dp,
+                            )
+                        }
+                    }
+
+                    // Kind toggle + currency selector
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .clip(shapes.pill)
+                                .background(colors.surface)
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            KindChip(
+                                label = "Gastos",
+                                selected = state.selectedKind == ReportKind.EXPENSES,
+                                onClick = { onSelectKind(ReportKind.EXPENSES) },
+                            )
+                            KindChip(
+                                label = "Ingresos",
+                                selected = state.selectedKind == ReportKind.INCOME,
+                                onClick = { onSelectKind(ReportKind.INCOME) },
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
+                            state.availableCurrencies.forEach { curr ->
+                                val selected = curr == state.selectedCurrency
+                                Box(
+                                    modifier = Modifier
+                                        .clip(shapes.pill)
+                                        .background(if (selected) colors.surface3 else colors.surface)
+                                        .clickable { onSelectCurrency(curr) }
+                                        .padding(horizontal = spacing.sm, vertical = 6.dp),
+                                ) {
+                                    BasicText(
+                                        text = curr.value,
+                                        style = typography.monoLabel.copy(
+                                            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Debt filter strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        listOf(
+                            DebtFilter.ALL to "Todos",
+                            DebtFilter.EXCLUDE_DEBT to "Sin deudas",
+                            DebtFilter.ONLY_DEBT to "Solo deudas",
+                        ).forEach { (filter, label) ->
+                            val selected = state.debtFilter == filter
+                            Row(
+                                modifier = Modifier
+                                    .clip(shapes.pill)
+                                    .background(if (selected) colors.surface3 else colors.surface)
+                                    .clickable { onSelectDebtFilter(filter) }
+                                    .padding(horizontal = spacing.md, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (selected) {
+                                    Box(modifier = Modifier.size(5.dp).background(colors.primary, CircleShape))
+                                }
+                                BasicText(
+                                    text = label,
+                                    style = typography.caption.copy(
+                                        color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "flow-summary") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    FlowSummaryTile(
+                        label = "INGRESOS",
+                        value = formatMoney(state.totalIncome, forceSign = MoneySign.POSITIVE),
+                        valueColor = semantic.income.fg,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FlowSummaryTile(
+                        label = "GASTOS",
+                        value = formatMoney(state.totalExpenses, forceSign = MoneySign.NEGATIVE),
+                        valueColor = colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    FlowSummaryTile(
+                        label = "NETO",
+                        value = formatMoney(
+                            state.netFlow,
+                            forceSign = if (state.netFlow.amount < BigDecimal.ZERO) MoneySign.NEGATIVE else MoneySign.NONE,
+                        ),
+                        valueColor = if (state.netFlow.amount < BigDecimal.ZERO) semantic.expense.fg else colors.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            item(key = "donut") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shapes.card)
+                        .background(colors.surface)
+                        .padding(cardInternalPadding),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicText(
+                            text = if (state.selectedKind == ReportKind.EXPENSES) {
+                                "DISTRIBUCIÓN DE GASTOS"
+                            } else {
+                                "DISTRIBUCIÓN DE INGRESOS"
+                            },
+                            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                        )
+                        state.monthDeltaPercent?.let { delta ->
+                            val isGood = if (state.selectedKind == ReportKind.EXPENSES) delta <= 0 else delta >= 0
+                            val sign = if (delta > 0) "+" else ""
+                            Box(
+                                modifier = Modifier
+                                    .clip(shapes.pill)
+                                    .background(colors.surfaceVariant)
+                                    .padding(horizontal = spacing.sm, vertical = 4.dp),
+                            ) {
+                                BasicText(
+                                    text = "$sign$delta% VS MES ANT.",
+                                    style = typography.monoLabel.copy(
+                                        color = if (isGood) semantic.income.fg else semantic.expense.fg,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier.size(donutCanvasSize),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val trackColor = colors.surfaceVariant
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val strokePx = donutStrokeWidth.toPx()
+                            val arcSize = Size(size.width - strokePx, size.height - strokePx)
+                            val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+
+                            drawArc(
+                                color = trackColor,
+                                startAngle = 0f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+                            )
+
+                            var startAngle = -90f
+                            state.slices.forEachIndexed { idx, slice ->
+                                val sweep = (slice.sweepFraction * 360f).coerceAtLeast(2f)
+                                val gap = if (state.slices.size > 1) 3.5f else 0f
+                                val arcColor = slicePalette[idx % slicePalette.size]
+                                drawArc(
+                                    color = arcColor,
+                                    startAngle = startAngle,
+                                    sweepAngle = (sweep - gap).coerceAtLeast(1.5f),
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                    style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+                                )
+                                startAngle += sweep
+                            }
+                        }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(horizontal = spacing.lg),
+                        ) {
+                            BasicText(
+                                text = if (state.selectedKind == ReportKind.EXPENSES) "TOTAL GASTOS" else "TOTAL INGRESOS",
+                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                            )
+                            BasicText(
+                                text = formatMoney(activeTotal),
+                                style = typography.display.copy(
+                                    fontSize = donutCenterAmountSize,
+                                    color = if (state.selectedKind == ReportKind.INCOME) semantic.income.fg else colors.onSurface,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (state.slices.isNotEmpty()) {
+                                BasicText(
+                                    text = "${state.slices.size} categorías",
+                                    style = typography.caption.copy(color = colors.onSurfaceVariant),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Cashio-inspired Dot-Matrix Calendar Spending Heatmap
+            if (state.heatmapDays.isNotEmpty()) {
+                item(key = "heatmap") {
+                    SpendingHeatmapCard(
+                        days = state.heatmapDays,
+                        leadingEmptyDays = state.leadingEmptyDays,
+                        selectedDay = state.selectedHeatmapDay,
+                        kind = state.selectedKind,
+                        onSelectDay = onSelectHeatmapDay,
+                    )
+                }
+            }
+
+            item(key = "ranking-header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        text = "RANKING POR CATEGORÍA",
+                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                    )
+                    if (state.slices.isNotEmpty()) {
+                        BasicText(
+                            text = "TOCA PARA DETALLE",
+                            style = typography.monoLabel.copy(color = colors.onSurface3),
+                        )
+                    }
+                }
+            }
+
+            if (state.slices.isEmpty() && !state.isLoading) {
+                item(key = "empty-slices") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shapes.card)
+                            .background(colors.surface)
+                            .padding(cardInternalPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        BiyuyoIcon(
+                            icon = PhosphorIcons.Regular.ChartBar,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            size = 32.dp,
+                        )
+                        BasicText(
+                            text = "Sin movimientos en ${state.selectedCurrency.value}",
+                            style = typography.title.copy(color = colors.onSurface),
+                        )
+                        BasicText(
+                            text = "Prueba cambiando el mes, el filtro de deuda o la moneda para revisar tu distribución.",
+                            style = typography.body.copy(color = colors.onSurfaceVariant),
+                        )
+                    }
+                }
+            } else {
+                itemsIndexed(
+                    items = state.slices,
+                    key = { _, slice -> slice.categoryId },
+                ) { index, slice ->
+                    val accentColor = slicePalette[index % slicePalette.size]
+                    CategoryRankingCard(
+                        rank = index + 1,
+                        slice = slice,
+                        accentColor = accentColor,
+                        onClick = { drilldownSlice = slice },
+                    )
+                }
+            }
+        }
+
+        // Ivy Wallet-style Category Drill-Down Sheet (subcategories + movements)
+        val activeDrill = drilldownSlice
+        BiyuyoBottomSheet(
+            visible = activeDrill != null,
+            onDismiss = { drilldownSlice = null },
+        ) {
+            if (activeDrill != null) {
+                CategoryDrilldownSheetContent(
+                    slice = activeDrill,
+                    isIncome = state.selectedKind == ReportKind.INCOME,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CategoryDrilldownSheetContent(
+    slice: ReportCategorySlice,
+    isIncome: Boolean,
+) {
+    val colors = BiyuyoTheme.colors
+    val semantic = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .padding(horizontal = spacing.xl, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = slice.categoryName,
+                style = typography.headline.copy(color = colors.onSurface),
+                modifier = Modifier.weight(1f),
+            )
+            Box(
+                modifier = Modifier
+                    .clip(shapes.pill)
+                    .background(colors.surfaceVariant)
+                    .padding(horizontal = spacing.sm, vertical = spacing.xs),
+            ) {
+                BasicText(
+                    text = "${slice.sharePercent}% DEL MES",
+                    style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                )
+            }
+        }
+
+        BasicText(
+            text = formatMoney(slice.amount),
+            style = typography.display.copy(
+                fontSize = 32.sp,
+                color = if (isIncome) semantic.income.fg else colors.onSurface,
+            ),
+        )
+
+        if (slice.children.isNotEmpty()) {
+            BasicText(
+                text = "SUBCATEGORÍAS",
+                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shapes.card)
+                    .background(colors.surfaceVariant)
+                    .padding(spacing.md),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                slice.children.forEach { child ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicText(
+                            text = "↳ ${child.categoryName} (${child.shareOfParentPercent}%)",
+                            style = typography.body.copy(color = colors.onSurface),
+                            modifier = Modifier.weight(1f),
+                        )
+                        BasicText(
+                            text = formatMoney(child.amount),
+                            style = typography.bodyStrong.copy(color = colors.onSurface),
+                        )
+                    }
+                }
+            }
+        }
+
+        BasicText(
+            text = "MOVIMIENTOS (${slice.transactions.size})",
+            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+        )
+
+        if (slice.transactions.isEmpty()) {
+            BasicText(
+                text = "Sin movimientos directos registrados.",
+                style = typography.body.copy(color = colors.onSurfaceVariant),
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                slice.transactions.take(15).forEach { tx ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shapes.formCard)
+                            .background(colors.surfaceVariant)
+                            .padding(horizontal = spacing.lg, vertical = spacing.md),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            BasicText(
+                                text = tx.title,
+                                style = typography.bodyStrong.copy(color = colors.onSurface),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            BasicText(
+                                text = tx.date.toString(),
+                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                            )
+                        }
+                        BasicText(
+                            text = formatMoney(tx.amount),
+                            style = typography.bodyStrong.copy(
+                                color = if (isIncome) semantic.income.fg else colors.onSurface,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(dockClearance))
+    }
+}
+
+@Composable
+private fun KindChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    Box(
+        modifier = Modifier
+            .clip(shapes.pill)
+            .background(if (selected) colors.primary else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        BasicText(
+            text = label,
+            style = typography.label.copy(
+                color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun FlowSummaryTile(
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BiyuyoTheme.colors
+    val shapes = BiyuyoTheme.shapes
+    val spacing = BiyuyoTheme.spacing
+    val typography = BiyuyoTheme.typography
+
+    Column(
+        modifier = modifier
+            .clip(shapes.card)
+            .background(colors.surface)
+            .padding(horizontal = spacing.sm, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
+        BasicText(
+            text = label,
+            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            maxLines = 1,
+        )
+        BasicText(
+            text = value,
+            style = typography.bodyStrong.copy(color = valueColor),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun SpendingHeatmapCard(
+    days: List<HeatmapDayCell>,
+    leadingEmptyDays: Int,
+    selectedDay: HeatmapDayCell?,
+    kind: ReportKind,
+    onSelectDay: (HeatmapDayCell) -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val semantic = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    val weekHeaders = listOf("L", "M", "X", "J", "V", "S", "D")
+    val paddedCells: List<HeatmapDayCell?> = List(leadingEmptyDays) { null } + days
+    val rows = paddedCells.chunked(7)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shapes.card)
+            .background(colors.surface)
+            .padding(cardInternalPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = if (kind == ReportKind.EXPENSES) "MAPA DE CALOR DIARIO" else "INGRESOS POR DÍA",
+                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            )
+            if (selectedDay != null) {
+                val metric = if (kind == ReportKind.EXPENSES) selectedDay.spent else selectedDay.income
+                BasicText(
+                    text = "Día ${selectedDay.dayOfMonth}: ${formatMoney(metric)}",
+                    style = typography.monoLabel.copy(color = colors.onSurface),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            weekHeaders.forEach { header ->
+                Box(
+                    modifier = Modifier.size(heatmapDotSize),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    BasicText(
+                        text = header,
+                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant, textAlign = TextAlign.Center),
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            rows.forEach { week ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    for (col in 0 until 7) {
+                        val cell = week.getOrNull(col)
+                        if (cell == null) {
+                            Spacer(modifier = Modifier.size(heatmapDotSize))
+                        } else {
+                            val isSelected = selectedDay?.date == cell.date
+                            val bg = when (cell.intensityLevel) {
+                                4 -> if (kind == ReportKind.EXPENSES) colors.primary else semantic.income.fg
+                                3 -> colors.onSurface
+                                2 -> colors.onSurfaceVariant
+                                1 -> colors.surface3
+                                else -> colors.surfaceVariant
+                            }
+                            val fg = when (cell.intensityLevel) {
+                                4 -> onColorFor(bg)
+                                3 -> onColorFor(colors.onSurface)
+                                2 -> onColorFor(colors.onSurfaceVariant)
+                                else -> colors.onSurfaceVariant
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(heatmapDotSize)
+                                    .clip(CircleShape)
+                                    .background(bg)
+                                    .clickable { onSelectDay(cell) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                BasicText(
+                                    text = cell.dayOfMonth.toString(),
+                                    style = typography.caption.copy(
+                                        color = if (isSelected && cell.intensityLevel == 0) colors.onSurface else fg,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Subtle Cashio-style intensity legend
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(text = "MENOS", style = typography.monoLabel.copy(color = colors.onSurface3))
+            Spacer(modifier = Modifier.size(6.dp))
+            listOf(
+                colors.surfaceVariant,
+                colors.surface3,
+                colors.onSurfaceVariant,
+                colors.onSurface,
+                if (kind == ReportKind.EXPENSES) colors.primary else semantic.income.fg,
+            ).forEach { dotColor ->
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+            }
+            Spacer(modifier = Modifier.size(6.dp))
+            BasicText(text = "MÁS", style = typography.monoLabel.copy(color = colors.onSurface3))
+        }
+    }
+}
+
+@Composable
+private fun CategoryRankingCard(
+    rank: Int,
+    slice: ReportCategorySlice,
+    accentColor: Color,
+    onClick: () -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shapes.card)
+            .background(colors.surface)
+            .clickable(onClick = onClick)
+            .padding(horizontal = cardInternalPadding, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                modifier = Modifier.weight(1f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(accentColor),
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = "$rank. ${slice.categoryName}",
+                        style = typography.bodyStrong.copy(color = colors.onSurface),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (slice.transactions.isNotEmpty()) {
+                        BasicText(
+                            text = "${slice.transactions.size} movs · ${slice.sharePercent}%",
+                            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                        )
+                    }
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                BasicText(
+                    text = formatMoney(slice.amount),
+                    style = typography.bodyStrong.copy(color = colors.onSurface),
+                )
+                BiyuyoIcon(
+                    icon = PhosphorIcons.Regular.CaretRight,
+                    contentDescription = "Ver detalle",
+                    tint = colors.onSurface3,
+                    size = 14.dp,
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(shapes.pill)
+                .background(colors.surfaceVariant),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(slice.sweepFraction.coerceIn(0.04f, 1f))
+                    .height(6.dp)
+                    .clip(shapes.pill)
+                    .background(accentColor),
+            )
+        }
+    }
+}
+
+private fun formatMoney(money: Money, forceSign: MoneySign? = null): String {
+    val formatted = MoneyDisplayFormatter.format(money)
+    val effectiveSign = forceSign ?: formatted.sign
+    val prefix = when (effectiveSign) {
+        MoneySign.NEGATIVE -> "−"
+        MoneySign.POSITIVE -> "+"
+        MoneySign.NONE -> ""
+    }
+    return "$prefix${formatted.symbol} ${formatted.amount}"
+}
+
+private fun formatMonthTitle(date: LocalDate): String {
+    val monthNames = listOf(
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+    )
+    val name = monthNames[(date.month.number - 1).coerceIn(0, 11)]
+    return "$name ${date.year}"
+}

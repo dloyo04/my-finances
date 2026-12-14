@@ -18,10 +18,21 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 @Composable
 fun SettingsRoute(
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    onThemeModeSelected: (AppThemeMode) -> Unit = {},
+    widgetPresets: List<WidgetPresetItem> = emptyList(),
+    onWidgetPresetSaved: (index: Int, preset: WidgetPresetItem) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    SettingsScreen(state = state, modifier = modifier)
+    SettingsScreen(
+        state = state,
+        themeMode = themeMode,
+        onThemeModeSelected = onThemeModeSelected,
+        widgetPresets = widgetPresets,
+        onWidgetPresetSaved = onWidgetPresetSaved,
+        modifier = modifier,
+    )
 }

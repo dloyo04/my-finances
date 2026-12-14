@@ -32,6 +32,13 @@ fun DashboardRoute(
     onAddEntry: () -> Unit = {},
     onEntryClick: (String) -> Unit = {},
     onSeeAllTransactions: () -> Unit = {},
+    onOpenConverter: () -> Unit = {},
+    ratesStrip: DashboardRatesStrip? = null,
+    profiles: List<DashboardProfileOption> = emptyList(),
+    activeProfileId: String? = null,
+    onSelectProfile: (String?) -> Unit = {},
+    onCreateProfile: (name: String, defaultCurrency: String) -> Unit = { _, _ -> },
+    onArchiveProfile: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = koinViewModel(),
 ) {
@@ -43,6 +50,13 @@ fun DashboardRoute(
         onAddEntry = onAddEntry,
         onEntryClick = onEntryClick,
         onSeeAllTransactions = onSeeAllTransactions,
+        onOpenConverter = onOpenConverter,
+        ratesStrip = ratesStrip,
+        profiles = profiles,
+        activeProfileId = activeProfileId,
+        onSelectProfile = onSelectProfile,
+        onCreateProfile = onCreateProfile,
+        onArchiveProfile = onArchiveProfile,
         modifier = modifier,
     )
 }

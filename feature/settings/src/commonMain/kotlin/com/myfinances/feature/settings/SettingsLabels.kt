@@ -7,30 +7,30 @@ package com.myfinances.feature.settings
 object SettingsLabels {
     const val TITLE = "Configuración"
 
-    const val BASE_CURRENCY_LABEL = "Moneda base"
+    const val APPEARANCE_SECTION = "Apariencia"
+    const val THEME_SYSTEM = "Sistema"
+    const val THEME_DARK = "Oscuro"
+    const val THEME_LIGHT = "Claro"
 
-    /**
-     * The pill beside the base currency. It is display-only for a reason the
-     * whole app rests on: every stored amount and every frozen exchange rate
-     * is expressed against this currency, so changing it after the fact would
-     * silently reinterpret history rather than convert it.
-     */
+    const val WIDGET_PRESETS_SECTION = "Presets del widget"
+    const val WIDGET_PRESETS_HINT = "Accesos rápidos mostrados en el widget de registro"
+    const val EDIT_PRESET_TITLE = "EDITAR PRESET"
+    const val PRESET_NAME_LABEL = "NOMBRE"
+    const val PRESET_AMOUNT_LABEL = "MONTO"
+    const val PRESET_CURRENCY_LABEL = "MONEDA"
+    const val PRESET_CATEGORY_LABEL = "CATEGORÍA"
+    const val PRESET_SAVE_CTA = "GUARDAR PRESET"
+
+    const val BASE_CURRENCY_LABEL = "Moneda base"
     const val BASE_CURRENCY_FIXED = "Fija"
 
     const val SECURITY_SECTION = "Seguridad"
     const val SECURITY_TITLE = "PIN / Biometría"
-    const val SECURITY_SUBTITLE = "Bloqueá la app al abrirla"
-
-    /**
-     * Honest, and deliberately not a toggle. `:shared:security` is an empty
-     * placeholder module — build script only, no source — so the app has no
-     * PIN or biometric protection at all today. A control here that looked
-     * operable would be a lie about the product's security.
-     */
+    const val SECURITY_SUBTITLE = "Bloquea el acceso al abrir la aplicación"
     const val SECURITY_COMING_SOON = "Próximamente"
 
-    const val APP_NAME = "Biyuyo"
-    const val TAGLINE = "Deja fluir el biyuyo"
+    const val APP_NAME = "NoMoney"
+    const val TAGLINE = "Control financiero personal"
 
-    const val MASCOT_DESCRIPTION = "Biyuyito, la mascota de Biyuyo"
+    const val MASCOT_DESCRIPTION = "NoMoney"
 }

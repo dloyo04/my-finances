@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
@@ -114,14 +115,16 @@ private fun SourcesContent(
     val spacing = BiyuyoTheme.spacing
 
     Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = spacing.lg)
-                .padding(top = spacing.sm),
+                .padding(horizontal = spacing.xl)
+                .padding(top = spacing.md),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -140,7 +143,7 @@ private fun SourcesContent(
             options = listOf(SourcesLabels.TAB_ACTIVE, SourcesLabels.TAB_ARCHIVED),
             selectedIndex = SourcesTab.entries.indexOf(state.tab),
             onSelect = { index -> onTabSelect(SourcesTab.entries[index]) },
-            modifier = Modifier.padding(horizontal = spacing.lg),
+            modifier = Modifier.padding(horizontal = spacing.xl),
         )
 
         if (state.emptyReason != null) {
@@ -149,11 +152,11 @@ private fun SourcesContent(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = spacing.lg,
-                    end = spacing.lg,
-                    bottom = dockClearance,
+                    start = spacing.xl,
+                    end = spacing.xl,
+                    bottom = dockClearance + spacing.xxl,
                 ),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 items(items = state.rows, key = { row -> row.id }) { row ->
                     GroupedCard(shape = BiyuyoTheme.shapes.accountCard) {
@@ -218,13 +221,24 @@ private fun SourceRow(
         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         EntitySwatchTile(icon = entityIconFor(row.iconKey), swatch = swatch, metrics = EntityTiles.row)
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        ) {
             BasicText(
                 text = row.name,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = typography.body.copy(color = colors.onSurface, fontWeight = FontWeight.Bold),
             )
+            row.monthlySummary?.let { summary ->
+                BasicText(
+                    text = summary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = typography.caption.copy(color = colors.onSurfaceVariant),
+                )
+            }
             if (row.isSeparateContext) {
                 SeparateContextChip()
             }

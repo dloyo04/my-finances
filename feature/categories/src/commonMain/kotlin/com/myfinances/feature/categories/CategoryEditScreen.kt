@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -102,7 +105,13 @@ fun CategoryEditScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
+        ) {
             FormTopBar(
                 title = title,
                 onClose = onClose,
@@ -116,9 +125,9 @@ fun CategoryEditScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.lg)
-                    .padding(top = spacing.xs, bottom = spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(spacing.lg),
+                    .padding(horizontal = spacing.xl)
+                    .padding(top = spacing.md, bottom = spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(spacing.xl),
             ) {
                 // The banner comes before the preview, as the reference has it:
                 // it explains why two of the fields below refuse to move, so a

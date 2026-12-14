@@ -47,9 +47,14 @@ plugins {
  * piece involved.
  */
 val designSystemAssetsDir = layout.buildDirectory.dir("generated/designSystemComposeResources")
+val designSystemLocalFontsDir = project(":core:designsystem").layout.projectDirectory.dir("local-fonts")
 
 val packageDesignSystemComposeResources = tasks.register<Copy>("packageDesignSystemComposeResources") {
+    // Allow gitignored personal font overrides under `local-fonts/font/` to replace
+    // the tracked SIL OFL fallback files without modifying tracked sources.
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     from(project(":core:designsystem").layout.projectDirectory.dir("src/commonMain/composeResources"))
+    from(designSystemLocalFontsDir)
     into(
         designSystemAssetsDir.map {
             it.dir("composeResources/com.myfinances.designsystem.generated.resources")
@@ -137,7 +142,6 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:ui"))
-    implementation(project(":core:ui-glass"))
     // The composition root is the one place allowed to know every feature — that
     // is what a composition root IS. Features never see each other.
     implementation(project(":feature:onboarding"))
@@ -145,6 +149,14 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:categories"))
     implementation(project(":feature:sources"))
+    implementation(project(":feature:rates"))
+    implementation(project(":feature:accounts"))
+    implementation(project(":feature:quickentry"))
+    implementation(project(":feature:backup"))
+    implementation(project(":feature:budgets"))
+    implementation(project(":feature:reports"))
+    implementation(project(":feature:recurring"))
+    implementation(project(":feature:goals"))
 
     implementation(compose.runtime)
     implementation(compose.foundation)
@@ -161,6 +173,7 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.glance.appwidget)
 
     // The shell owns navigation, which is behavior, so it is unit-testable and
     // must be tested. Robolectric + compose-ui-test is the same pair every

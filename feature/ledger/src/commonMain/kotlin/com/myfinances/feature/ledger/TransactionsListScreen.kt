@@ -5,22 +5,31 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowLeft
@@ -29,8 +38,10 @@ import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
 import com.myfinances.designsystem.color.SemanticColors
+import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.ledger.domain.DebtDirection
+import com.myfinances.ledger.domain.DebtFilter
 import com.myfinances.ledger.domain.DebtStatus
 import com.myfinances.ledger.domain.ReconciliationStatus
 import com.myfinances.money.MoneyDisplayFormatter
@@ -66,18 +77,18 @@ fun TransactionsListScreen(
     onQueryChange: (String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onDebtFilterChange: (DebtFilter) -> Unit = {},
+    onTagSelected: (String?) -> Unit = {},
+    onClearFilters: () -> Unit = { onQueryChange("") },
     onAddEntry: () -> Unit = {},
     onEntryClick: (String) -> Unit = {},
     onBack: (() -> Unit)? = null,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         if (onBack != null) {
             TransactionsListTopBar(onBack = onBack)
         }
         when (state) {
-            // Not a spinner, same reasoning as `DashboardScreen.Loading`: the query
-            // is one database read, and a spinner that flashes for a few dozen
-            // milliseconds is more noticeable than an empty themed surface.
             TransactionsListUiState.Loading -> Box(modifier = Modifier.weight(1f).fillMaxSize())
             TransactionsListUiState.EmptyNoData -> TransactionsListEmptyNoDataState(
                 onAddEntry = onAddEntry,
@@ -87,14 +98,26 @@ fun TransactionsListScreen(
             is TransactionsListUiState.Populated -> TransactionsListSearchableState(
                 state = state,
                 query = state.query,
+                debtFilter = state.debtFilter,
+                selectedTag = state.selectedTag,
+                availableTags = state.availableTags,
                 onQueryChange = onQueryChange,
+                onDebtFilterChange = onDebtFilterChange,
+                onTagSelected = onTagSelected,
+                onClearFilters = onClearFilters,
                 onEntryClick = onEntryClick,
                 modifier = Modifier.weight(1f),
             )
             is TransactionsListUiState.EmptySearch -> TransactionsListSearchableState(
                 state = state,
                 query = state.query,
+                debtFilter = state.debtFilter,
+                selectedTag = state.selectedTag,
+                availableTags = state.availableTags,
                 onQueryChange = onQueryChange,
+                onDebtFilterChange = onDebtFilterChange,
+                onTagSelected = onTagSelected,
+                onClearFilters = onClearFilters,
                 onEntryClick = onEntryClick,
                 modifier = Modifier.weight(1f),
             )
@@ -144,17 +167,25 @@ private fun TransactionsListTopBar(onBack: () -> Unit, modifier: Modifier = Modi
 private fun TransactionsListSearchableState(
     state: TransactionsListUiState,
     query: String,
+    debtFilter: DebtFilter,
+    selectedTag: String?,
+    availableTags: List<String>,
     onQueryChange: (String) -> Unit,
+    onDebtFilterChange: (DebtFilter) -> Unit,
+    onTagSelected: (String?) -> Unit,
+    onClearFilters: () -> Unit,
     onEntryClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = BiyuyoTheme.spacing
+    val colors = BiyuyoTheme.colors
+    val typography = BiyuyoTheme.typography
     val motionStandard = BiyuyoTheme.motion.standard
     val motionEnter = BiyuyoTheme.motion.enter
     val motionExit = BiyuyoTheme.motion.exit
 
     Column(
-        modifier = modifier.fillMaxSize().padding(spacing.lg),
+        modifier = modifier.fillMaxSize().padding(horizontal = spacing.xl, vertical = spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         BiyuyoTextField(
@@ -164,12 +195,59 @@ private fun TransactionsListSearchableState(
             placeholder = TransactionsListLabels.SEARCH_PLACEHOLDER,
         )
 
-        // The Populated <-> EmptySearch swap is direct user interaction — typing
-        // into the field above — so it animates through `BiyuyoTheme.motion`
-        // rather than snapping (`biyuyo-motion` hard rule). `contentKey` keys the
-        // transition on the STATE KIND, not the whole state: narrowing the
-        // Populated list one keystroke at a time must not replay the fade on
-        // every letter, only the moment the kind itself changes.
+        // Debt mode + Tag filter chips
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            listOf(
+                DebtFilter.ALL to "Todos",
+                DebtFilter.ONLY_DEBT to "Solo deudas",
+                DebtFilter.EXCLUDE_DEBT to "Sin deudas",
+            ).forEach { (filter, label) ->
+                val selected = debtFilter == filter
+                Row(
+                    modifier = Modifier
+                        .clip(BiyuyoTheme.shapes.pill)
+                        .background(if (selected) colors.surface3 else colors.surfaceVariant, BiyuyoTheme.shapes.pill)
+                        .clickable { onDebtFilterChange(filter) }
+                        .padding(horizontal = spacing.md, vertical = spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (selected) {
+                        Box(modifier = Modifier.size(5.dp).background(colors.primary, CircleShape))
+                    }
+                    BasicText(
+                        text = label,
+                        style = typography.caption.copy(color = if (selected) colors.onSurface else colors.onSurfaceVariant),
+                    )
+                }
+            }
+            availableTags.forEach { tag ->
+                val selected = selectedTag == tag
+                Row(
+                    modifier = Modifier
+                        .clip(BiyuyoTheme.shapes.pill)
+                        .background(if (selected) colors.surface3 else colors.surfaceVariant, BiyuyoTheme.shapes.pill)
+                        .clickable { onTagSelected(tag) }
+                        .padding(horizontal = spacing.md, vertical = spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (selected) {
+                        Box(modifier = Modifier.size(5.dp).background(colors.primary, CircleShape))
+                    }
+                    BasicText(
+                        text = "#$tag",
+                        style = typography.caption.copy(color = if (selected) colors.onSurface else colors.onSurfaceVariant),
+                    )
+                }
+            }
+        }
+
         AnimatedContent(
             targetState = state,
             contentKey = { it is TransactionsListUiState.Populated },
@@ -186,7 +264,7 @@ private fun TransactionsListSearchableState(
                     onEntryClick = onEntryClick,
                 )
                 is TransactionsListUiState.EmptySearch -> TransactionsListEmptySearchState(
-                    onClearFilters = { onQueryChange("") },
+                    onClearFilters = onClearFilters,
                 )
                 else -> Unit
             }
@@ -279,8 +357,13 @@ private fun TransactionsListSections(
     modifier: Modifier = Modifier,
 ) {
     val semanticColors = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
 
-    LazyColumn(modifier = modifier.fillMaxWidth()) {
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(bottom = dockClearance + spacing.xxl),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
         sections.forEachIndexed { index, section ->
             item(key = "header-$index") {
                 DateSectionHeader(label = section.label)

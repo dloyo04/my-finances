@@ -14,7 +14,7 @@ object CategoryEditLabels {
     const val NAME_SECTION = "Nombre"
     const val NAME_PLACEHOLDER = "Ej. Mascotas"
     const val PREVIEW_PLACEHOLDER = "Nombre de la categoría"
-    const val PREVIEW_SUBTITLE = "Así se va a ver en tus listas"
+    const val PREVIEW_SUBTITLE = "Vista previa en listas"
 
     const val ICON_SECTION = "Ícono"
     const val COLOR_SECTION = "Color"
@@ -22,7 +22,7 @@ object CategoryEditLabels {
     const val PARENT_SECTION = "Categoría padre"
     const val PARENT_DEFAULT_LABEL = "Ninguna — categoría raíz"
     const val PARENT_LOCKED_HELPER = "No se puede cambiar la jerarquía de una categoría del sistema."
-    const val PARENT_PICKER_TITLE = "Elegí la categoría padre"
+    const val PARENT_PICKER_TITLE = "Seleccionar categoría padre"
 
     const val SYSTEM_BANNER_BODY =
         "Categoría del sistema — el nombre y la categoría padre no se pueden modificar. " +
@@ -34,7 +34,7 @@ object CategoryEditLabels {
 
     const val NAME_LOCKED_DESCRIPTION = "Nombre bloqueado"
     const val PARENT_LOCKED_DESCRIPTION = "Categoría padre bloqueada"
-    const val PARENT_EDITABLE_DESCRIPTION = "Elegir categoría padre"
+    const val PARENT_EDITABLE_DESCRIPTION = "Seleccionar categoría padre"
 
     /**
      * What a refused save tells the user, keyed to the outcome that refused it.
@@ -48,7 +48,7 @@ object CategoryEditLabels {
             "Ya existe una categoría con ese nombre en este nivel."
         EditCategoryUseCase.Result.MaxDepthExceeded ->
             "No se pueden anidar más niveles de categorías."
-        EditCategoryUseCase.Result.ParentNotFound -> "La categoría padre elegida ya no existe."
+        EditCategoryUseCase.Result.ParentNotFound -> "La categoría padre seleccionada ya no existe."
         EditCategoryUseCase.Result.CyclicParent ->
             "No se puede mover una categoría dentro de sí misma."
         EditCategoryUseCase.Result.BlankName -> "El nombre no puede estar vacío."
@@ -65,7 +65,7 @@ object CategoryEditLabels {
             "Ya existe una categoría con ese nombre en este nivel."
         CreateCategoryUseCase.Result.MaxDepthExceeded ->
             "No se pueden anidar más niveles de categorías."
-        CreateCategoryUseCase.Result.ParentNotFound -> "La categoría padre elegida ya no existe."
+        CreateCategoryUseCase.Result.ParentNotFound -> "La categoría padre seleccionada ya no existe."
         CreateCategoryUseCase.Result.BlankName -> "El nombre no puede estar vacío."
         CreateCategoryUseCase.Result.ArchivedParent ->
             "No se puede asignar una categoría padre archivada."

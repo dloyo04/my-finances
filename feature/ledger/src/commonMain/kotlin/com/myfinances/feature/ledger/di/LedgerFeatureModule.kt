@@ -6,6 +6,8 @@ import com.myfinances.feature.ledger.DashboardViewModel
 import com.myfinances.feature.ledger.EditTransactionViewModel
 import com.myfinances.feature.ledger.TransactionDetailViewModel
 import com.myfinances.feature.ledger.TransactionsListViewModel
+import com.myfinances.ledger.domain.DebtStatus
+import com.myfinances.ledger.repository.LedgerEntryRepository
 import com.myfinances.ledger.usecase.CreateTransactionUseCase
 import com.myfinances.ledger.usecase.EditTransactionUseCase
 import com.myfinances.ledger.usecase.EditTransferUseCase
@@ -16,6 +18,7 @@ import com.myfinances.reporting.usecase.GetTransactionEditFormUseCase
 import com.myfinances.reporting.usecase.GetTransactionsListUseCase
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 /**
  * Koin module for the ledger feature (the Dashboard home, TransactionsList and Transaction Detail
@@ -57,7 +60,21 @@ val ledgerFeatureModule = module {
     }
     viewModel { (entryId: String) ->
         val getTransactionDetail: GetTransactionDetailUseCase = get()
-        TransactionDetailViewModel(entryId = entryId, loadTransactionDetail = { getTransactionDetail(it) })
+        val entryRepo: LedgerEntryRepository = get()
+        TransactionDetailViewModel(
+            entryId = entryId,
+            loadTransactionDetail = { getTransactionDetail(it) },
+            toggleDebtSettled = { id ->
+                val existing = entryRepo.getById(id) ?: return@TransactionDetailViewModel
+                val debt = existing.debtInfo ?: return@TransactionDetailViewModel
+                val updatedDebt = if (debt.status == DebtStatus.OPEN) {
+                    debt.settle(Clock.System.now())
+                } else {
+                    debt.reopen()
+                }
+                entryRepo.update(existing.copy(debtInfo = updatedDebt))
+            },
+        )
     }
     viewModel { (entryId: String) ->
         val getTransactionEditForm: GetTransactionEditFormUseCase = get()

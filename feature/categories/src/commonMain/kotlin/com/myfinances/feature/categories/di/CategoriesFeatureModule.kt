@@ -33,7 +33,9 @@ fun categoriesFeatureModule(): Module = module {
             unarchiveCategory = { id -> unarchive(id) },
         )
     }
-    viewModel { (categoryId: String?, creationKind: CategoryCreationKind?) ->
+    viewModel { params ->
+        val categoryId: String? = params.values.getOrNull(0) as? String
+        val creationKind: CategoryCreationKind? = params.values.getOrNull(1) as? CategoryCreationKind
         val repository: CategoryRepository = get()
         val create: CreateCategoryUseCase = get()
         val edit: EditCategoryUseCase = get()

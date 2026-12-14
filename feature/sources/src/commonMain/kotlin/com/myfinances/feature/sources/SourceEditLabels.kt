@@ -14,7 +14,7 @@ object SourceEditLabels {
     const val NAME_SECTION = "Nombre"
     const val NAME_PLACEHOLDER = "Ej. Freelance"
     const val PREVIEW_PLACEHOLDER = "Nombre de la fuente"
-    const val PREVIEW_SUBTITLE = "Así se va a ver al elegir un ingreso"
+    const val PREVIEW_SUBTITLE = "Vista previa al registrar un ingreso"
 
     const val ICON_SECTION = "Ícono"
     const val COLOR_SECTION = "Color"

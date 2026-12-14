@@ -151,11 +151,11 @@ fun MoreMenuSheet(
             // entries are fixed and all on screen, and a lazy grid nested in a
             // sheet brings its own scroll container that fights the sheet's
             // drag-to-dismiss.
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
                 entries.chunked(MORE_MENU_COLUMNS).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
                     ) {
                         row.forEach { entry ->
                             MoreMenuTile(

@@ -12,13 +12,12 @@ object CategoriesLabels {
 
     const val ADD_DESCRIPTION = "Nueva categoría"
 
-    const val EMPTY_NONE_TITLE = "Todavía no tienes categorías"
+    const val EMPTY_NONE_TITLE = "Sin categorías"
     const val EMPTY_NONE_BODY =
-        "Al crear tu cuenta armamos un árbol de categorías por defecto para que " +
-            "empieces a clasificar tus movimientos."
+        "Al configurar tu primera cuenta se crean categorías iniciales para clasificar tus movimientos."
 
-    const val EMPTY_ARCHIVED_TITLE = "No hay categorías archivadas"
-    const val EMPTY_ARCHIVED_BODY = "Las categorías que archives van a aparecer acá."
+    const val EMPTY_ARCHIVED_TITLE = "Sin categorías archivadas"
+    const val EMPTY_ARCHIVED_BODY = "Las categorías archivadas aparecerán aquí."
 
     /**
      * Read out beneath a system category's name. It states the restriction
@@ -68,34 +67,27 @@ object CategoriesLabels {
      * first is what makes the rest read as a limit rather than a loss.
      */
     const val ARCHIVE_DIALOG_BODY =
-        "Se moverá a Archivadas. Las transacciones existentes conservan esta " +
-            "categoría, pero no vas a poder elegirla para movimientos nuevos."
+        "Se moverá a Archivadas. Los movimientos existentes conservan esta " +
+            "categoría, pero no estará disponible para nuevos registros."
     const val ARCHIVE_DIALOG_CONFIRM = "Archivar"
 
     fun blockedDialogTitle(name: String) = "\"$name\" es una categoría del sistema"
 
-    /**
-     * Ends with what the user CAN do. A refusal that stops at "no" leaves them
-     * with nowhere to go, and both of these are real answers to what they were
-     * probably trying to achieve.
-     */
     const val BLOCKED_DIALOG_BODY =
-        "Las categorías del sistema no se pueden archivar ni eliminar — Biyuyo " +
-            "las necesita para funcionar correctamente. Puedes cambiar su ícono y " +
-            "color, o simplemente dejar de usarla."
+        "Las categorías del sistema no se pueden archivar ni eliminar. " +
+            "Puedes cambiar su ícono y color, o dejar de utilizarla."
     const val BLOCKED_DIALOG_CONFIRM = "Entendido"
 
     const val ADD_SHEET_TITLE = "Nueva categoría"
     const val ADD_ROOT_TITLE = "Categoría raíz"
-    const val ADD_ROOT_BODY = "Aparece en el nivel principal, junto a Alimentación o Transporte."
+    const val ADD_ROOT_BODY = "Nivel principal, junto a Alimentación o Transporte."
     const val ADD_CHILD_TITLE = "Subcategoría"
-    const val ADD_CHILD_BODY = "Va anidada dentro de una categoría existente."
+    const val ADD_CHILD_BODY = "Anidada dentro de una categoría existente."
 
-    /** The sheet's second step, reached only after choosing a root category. */
-    const val ADD_KIND_STEP_TITLE = "¿Ingreso o gasto?"
+    const val ADD_KIND_STEP_TITLE = "Tipo de categoría"
     const val ADD_KIND_INCOME_TITLE = "Ingreso"
-    const val ADD_KIND_INCOME_BODY = "Para categorizar dinero que entra, como un sueldo."
+    const val ADD_KIND_INCOME_BODY = "Entradas de dinero, como salario o pagos."
     const val ADD_KIND_EXPENSE_TITLE = "Gasto"
-    const val ADD_KIND_EXPENSE_BODY = "Para categorizar dinero que sale, como una compra."
+    const val ADD_KIND_EXPENSE_BODY = "Salidas de dinero, como compras o servicios."
     const val BACK = "Volver"
 }

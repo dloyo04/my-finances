@@ -1,0 +1,1039 @@
+package com.myfinances.feature.recurring
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.Bank
+import com.adamglin.phosphoricons.regular.CaretLeft
+import com.adamglin.phosphoricons.regular.Pause
+import com.adamglin.phosphoricons.regular.Play
+import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.regular.Repeat
+import com.adamglin.phosphoricons.regular.Tag
+import com.adamglin.phosphoricons.regular.X
+import com.myfinances.categorization.domain.Category
+import com.myfinances.categorization.domain.CategoryKind
+import com.myfinances.designsystem.BiyuyoTheme
+import com.myfinances.designsystem.dimension.dockClearance
+import com.myfinances.ledger.domain.Account
+import com.myfinances.money.CurrencyCode
+import com.myfinances.money.Money
+import com.myfinances.money.MoneyDisplayFormatter
+import com.myfinances.recurring.domain.EntryDirection
+import com.myfinances.recurring.domain.RecurringFrequency
+import com.myfinances.recurring.domain.RecurringTemplateStatus
+import com.myfinances.ui.button.FilledButton
+import com.myfinances.ui.button.TonalButton
+import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.icon.BiyuyoIcon
+import com.myfinances.ui.modal.BiyuyoBottomSheet
+import org.koin.compose.viewmodel.koinViewModel
+
+private val cardInternalPadding: Dp = 20.dp
+private val headerButtonSize: Dp = 40.dp
+private val heroBurnSize = 36.sp
+private val cardAmountSize = 26.sp
+
+@Composable
+fun RecurringRoute(
+    onBack: () -> Unit = {},
+    onMutated: () -> Unit = {},
+    viewModel: RecurringViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    RecurringScreen(
+        state = state,
+        onBack = onBack,
+        onSelectFilter = viewModel::selectFilter,
+        onProcessDueNow = { viewModel.processDueNow(onMutated) },
+        onCreate = viewModel::create,
+        onEdit = viewModel::edit,
+        onPause = viewModel::pause,
+        onResume = viewModel::resume,
+        onCancel = viewModel::cancel,
+        onClearMessage = viewModel::clearMessage,
+    )
+}
+
+@Composable
+fun RecurringScreen(
+    state: RecurringUiState,
+    onBack: () -> Unit,
+    onSelectFilter: (RecurringFilter) -> Unit,
+    onProcessDueNow: () -> Unit,
+    onCreate: (
+        name: String,
+        rawAmount: String,
+        direction: EntryDirection,
+        accountId: String,
+        categoryId: String?,
+        frequency: RecurringFrequency,
+        onSuccess: () -> Unit,
+    ) -> Unit,
+    onEdit: (
+        templateId: String,
+        name: String,
+        rawAmount: String,
+        currency: CurrencyCode,
+        categoryId: String?,
+        frequency: RecurringFrequency,
+        onSuccess: () -> Unit,
+    ) -> Unit,
+    onPause: (String) -> Unit,
+    onResume: (String) -> Unit,
+    onCancel: (String) -> Unit,
+    onClearMessage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BiyuyoTheme.colors
+    val semantic = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    var showCreateSheet by remember { mutableStateOf(false) }
+    var editingItem by remember { mutableStateOf<RecurringRowItem?>(null) }
+
+    val filteredItems = remember(state.items, state.filter) {
+        when (state.filter) {
+            RecurringFilter.ACTIVE -> state.items.filter { it.status == RecurringTemplateStatus.ACTIVE }
+            RecurringFilter.PAUSED -> state.items.filter { it.status == RecurringTemplateStatus.PAUSED }
+            RecurringFilter.HISTORY -> state.items.filter {
+                it.status == RecurringTemplateStatus.COMPLETED || it.status == RecurringTemplateStatus.CANCELLED
+            }
+        }
+    }
+    val dueNowItems = remember(filteredItems, state.filter) {
+        if (state.filter == RecurringFilter.ACTIVE) filteredItems.filter { it.isDueNow } else emptyList()
+    }
+    val upcomingItems = remember(filteredItems, state.filter) {
+        if (state.filter == RecurringFilter.ACTIVE) filteredItems.filterNot { it.isDueNow } else filteredItems
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(
+                start = spacing.xl,
+                end = spacing.xl,
+                top = spacing.lg,
+                bottom = dockClearance + spacing.xl,
+            ),
+            verticalArrangement = Arrangement.spacedBy(spacing.xl),
+        ) {
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(headerButtonSize)
+                                .clip(CircleShape)
+                                .background(colors.surfaceVariant)
+                                .clickable(onClick = onBack),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BiyuyoIcon(
+                                icon = PhosphorIcons.Regular.CaretLeft,
+                                contentDescription = "Volver",
+                                tint = colors.onSurface,
+                                size = 18.dp,
+                            )
+                        }
+                        BasicText(
+                            text = "Recurrentes",
+                            style = typography.headline.copy(color = colors.onSurface),
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(headerButtonSize)
+                            .clip(CircleShape)
+                            .background(colors.primary)
+                            .clickable {
+                                onClearMessage()
+                                showCreateSheet = true
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BiyuyoIcon(
+                            icon = PhosphorIcons.Regular.Plus,
+                            contentDescription = "Crear recurrente",
+                            tint = onColorFor(colors.primary),
+                            size = 18.dp,
+                        )
+                    }
+                }
+            }
+
+            // Borderless Monthly Commitment Hero
+            item(key = "monthly-burn-hero") {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    BasicText(
+                        text = "GASTO FIJO MENSUAL ESTIMADO (${state.baseCurrency.value})",
+                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                    )
+                    BasicText(
+                        text = formatPlainMoney(state.monthlyExpenseBurn),
+                        style = typography.display.copy(fontSize = heroBurnSize, color = colors.onSurface),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    BasicText(
+                        text = "Ingresos fijos estimados: +${formatPlainMoney(state.monthlyIncomeEstimate)} / mes",
+                        style = typography.caption.copy(color = semantic.income.fg),
+                    )
+                }
+            }
+
+            if (state.statusMessage != null) {
+                item(key = "status") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shapes.card)
+                            .background(colors.surface)
+                            .padding(spacing.md),
+                    ) {
+                        BasicText(
+                            text = state.statusMessage,
+                            style = typography.body.copy(color = colors.onSurface),
+                        )
+                    }
+                }
+            }
+
+            item(key = "filters") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shapes.pill)
+                        .background(colors.surface)
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RecurringFilter.entries.forEach { tab ->
+                        val selected = tab == state.filter
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(shapes.pill)
+                                .background(if (selected) colors.primary else Color.Transparent)
+                                .clickable { onSelectFilter(tab) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = tab.label,
+                                style = typography.label.copy(
+                                    color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (filteredItems.isEmpty() && !state.isLoading) {
+                item(key = "empty") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shapes.card)
+                            .background(colors.surface)
+                            .padding(cardInternalPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    ) {
+                        BiyuyoIcon(
+                            icon = PhosphorIcons.Regular.Repeat,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            size = 36.dp,
+                        )
+                        BasicText(
+                            text = "Sin plantillas en esta sección",
+                            style = typography.title.copy(color = colors.onSurface),
+                        )
+                        BasicText(
+                            text = "Programa suscripciones, alquileres o pagos fijos para registrarlos en un toque cuando correspondan.",
+                            style = typography.body.copy(color = colors.onSurfaceVariant),
+                        )
+                        if (state.filter == RecurringFilter.ACTIVE) {
+                            FilledButton(
+                                label = "Nuevo recurrente",
+                                onClick = {
+                                    onClearMessage()
+                                    showCreateSheet = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Ivy-style Section 1: Overdue / Due Today
+                if (dueNowItems.isNotEmpty()) {
+                    item(key = "due-banner") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(shapes.card)
+                                .background(colors.surfaceVariant)
+                                .padding(cardInternalPadding),
+                            verticalArrangement = Arrangement.spacedBy(spacing.md),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.primary),
+                                    )
+                                    BasicText(
+                                        text = "${dueNowItems.size} PENDIENTES HOY",
+                                        style = typography.monoLabel.copy(color = colors.primary),
+                                    )
+                                }
+                            }
+                            FilledButton(
+                                label = "Registrar pendientes ahora",
+                                onClick = onProcessDueNow,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                    items(items = dueNowItems, key = { "due-${it.id}" }) { row ->
+                        RecurringTemplateCard(
+                            item = row,
+                            onEditClick = {
+                                onClearMessage()
+                                editingItem = row
+                            },
+                            onPause = { onPause(row.id) },
+                            onResume = { onResume(row.id) },
+                            onCancel = { onCancel(row.id) },
+                        )
+                    }
+                }
+
+                // Ivy-style Section 2: Upcoming (or Paused / History)
+                if (upcomingItems.isNotEmpty()) {
+                    if (state.filter == RecurringFilter.ACTIVE) {
+                        item(key = "upcoming-header") {
+                            BasicText(
+                                text = "PRÓXIMOS (${upcomingItems.size})",
+                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                            )
+                        }
+                    }
+                    items(items = upcomingItems, key = { it.id }) { row ->
+                        RecurringTemplateCard(
+                            item = row,
+                            onEditClick = {
+                                if (row.status == RecurringTemplateStatus.ACTIVE || row.status == RecurringTemplateStatus.PAUSED) {
+                                    onClearMessage()
+                                    editingItem = row
+                                }
+                            },
+                            onPause = { onPause(row.id) },
+                            onResume = { onResume(row.id) },
+                            onCancel = { onCancel(row.id) },
+                        )
+                    }
+                }
+            }
+        }
+
+        BiyuyoBottomSheet(
+            visible = showCreateSheet,
+            onDismiss = { showCreateSheet = false },
+        ) {
+            CreateRecurringSheetContent(
+                accounts = state.activeAccounts,
+                categories = state.activeCategories,
+                errorMessage = state.errorMessage,
+                onSave = { name, amount, direction, accountId, categoryId, frequency ->
+                    onCreate(name, amount, direction, accountId, categoryId, frequency) {
+                        showCreateSheet = false
+                    }
+                },
+                onClose = { showCreateSheet = false },
+            )
+        }
+
+        val currentEdit = editingItem
+        BiyuyoBottomSheet(
+            visible = currentEdit != null,
+            onDismiss = { editingItem = null },
+        ) {
+            if (currentEdit != null) {
+                EditRecurringSheetContent(
+                    item = currentEdit,
+                    categories = state.activeCategories,
+                    errorMessage = state.errorMessage,
+                    onSave = { name, amount, categoryId, frequency ->
+                        onEdit(currentEdit.id, name, amount, currentEdit.amount.currency, categoryId, frequency) {
+                            editingItem = null
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecurringTemplateCard(
+    item: RecurringRowItem,
+    onEditClick: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val semantic = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    val isIncome = item.direction == EntryDirection.INCOME
+    val amountText = formatSignedMoney(item.amount, isIncome)
+    val dueKicker = when {
+        item.isDueNow -> "VENCE HOY · ${item.nextDate}"
+        item.daysUntilNext == 1 -> "PRÓXIMO · MAÑANA (${item.nextDate})"
+        item.daysUntilNext > 1 -> "PRÓXIMO · EN ${item.daysUntilNext} DÍAS (${item.nextDate})"
+        else -> "PROGRAMADO · ${item.nextDate}"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shapes.card)
+            .background(colors.surface)
+            .clickable(onClick = onEditClick)
+            .padding(cardInternalPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        // Ivy Wallet screen_6 style top pill row: Category pill + Account pill + Frequency
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
+            ) {
+                if (!item.categoryName.isNullOrBlank()) {
+                    MetaBadge(icon = PhosphorIcons.Regular.Tag, text = item.categoryName)
+                }
+                MetaBadge(icon = PhosphorIcons.Regular.Bank, text = item.accountName)
+            }
+            Box(
+                modifier = Modifier
+                    .clip(shapes.pill)
+                    .background(colors.surface3)
+                    .padding(horizontal = spacing.sm, vertical = spacing.xs),
+            ) {
+                BasicText(
+                    text = frequencyLabel(item.frequency).uppercase(),
+                    style = typography.monoLabel.copy(color = colors.onSurface),
+                )
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            BasicText(
+                text = dueKicker,
+                style = typography.monoLabel.copy(
+                    color = if (item.isDueNow) colors.primary else colors.onSurfaceVariant,
+                ),
+            )
+            BasicText(
+                text = item.name,
+                style = typography.title.copy(color = colors.onSurface),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        BasicText(
+            text = amountText,
+            style = typography.display.copy(
+                fontSize = cardAmountSize,
+                color = if (isIncome) semantic.income.fg else colors.onSurface,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        if (item.status == RecurringTemplateStatus.ACTIVE || item.status == RecurringTemplateStatus.PAUSED) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                if (item.status == RecurringTemplateStatus.ACTIVE) {
+                    ActionPill(
+                        label = "Pausar",
+                        icon = PhosphorIcons.Regular.Pause,
+                        tint = colors.onSurface,
+                        onClick = onPause,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    ActionPill(
+                        label = "Reanudar",
+                        icon = PhosphorIcons.Regular.Play,
+                        tint = colors.onSurface,
+                        onClick = onResume,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                ActionPill(
+                    label = "Cancelar",
+                    icon = PhosphorIcons.Regular.X,
+                    tint = semantic.expense.fg,
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetaBadge(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+) {
+    val colors = BiyuyoTheme.colors
+    val shapes = BiyuyoTheme.shapes
+    val spacing = BiyuyoTheme.spacing
+    val typography = BiyuyoTheme.typography
+
+    Row(
+        modifier = Modifier
+            .clip(shapes.pill)
+            .background(colors.surfaceVariant)
+            .padding(horizontal = spacing.sm, vertical = spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BiyuyoIcon(icon = icon, contentDescription = null, tint = colors.onSurfaceVariant, size = 12.dp)
+        BasicText(
+            text = text,
+            style = typography.caption.copy(color = colors.onSurface),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun ActionPill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = BiyuyoTheme.colors
+    val shapes = BiyuyoTheme.shapes
+    val spacing = BiyuyoTheme.spacing
+    val typography = BiyuyoTheme.typography
+
+    Row(
+        modifier = modifier
+            .clip(shapes.pill)
+            .background(colors.surfaceVariant)
+            .clickable(onClick = onClick)
+            .padding(vertical = spacing.sm),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BiyuyoIcon(icon = icon, contentDescription = null, tint = tint, size = 14.dp)
+        Spacer(modifier = Modifier.size(6.dp))
+        BasicText(text = label, style = typography.label.copy(color = tint))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CreateRecurringSheetContent(
+    accounts: List<Account>,
+    categories: List<Category>,
+    errorMessage: String?,
+    onSave: (
+        name: String,
+        amount: String,
+        direction: EntryDirection,
+        accountId: String,
+        categoryId: String?,
+        frequency: RecurringFrequency,
+    ) -> Unit,
+    onClose: () -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val semantic = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    var direction by remember { mutableStateOf(EntryDirection.EXPENSE) }
+    var name by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var selectedAccountId by remember(accounts) { mutableStateOf(accounts.firstOrNull()?.id) }
+    val matchingCategories = remember(categories, direction) {
+        categories.filter { cat ->
+            when (direction) {
+                EntryDirection.EXPENSE -> cat.kind == CategoryKind.EXPENSE || cat.kind == CategoryKind.BOTH
+                EntryDirection.INCOME -> cat.kind == CategoryKind.INCOME || cat.kind == CategoryKind.BOTH
+            }
+        }
+    }
+    var selectedCategoryId by remember(matchingCategories) { mutableStateOf<String?>(null) }
+    var selectedFrequency by remember { mutableStateOf(RecurringFrequency.MONTHLY) }
+    val selectedAccount = accounts.firstOrNull { it.id == selectedAccountId }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = spacing.xl, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        BasicText(
+            text = "Nuevo recurrente",
+            style = typography.headline.copy(color = colors.onSurface),
+        )
+
+        if (accounts.isEmpty()) {
+            BasicText(
+                text = "Primero crea al menos una cuenta activa para programar pagos o ingresos recurrentes.",
+                style = typography.body.copy(color = colors.onSurfaceVariant),
+            )
+            TonalButton(label = "Cerrar", onClick = onClose, modifier = Modifier.fillMaxWidth())
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shapes.pill)
+                    .background(colors.surfaceVariant)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(
+                    EntryDirection.EXPENSE to "Gasto",
+                    EntryDirection.INCOME to "Ingreso",
+                ).forEach { (dir, label) ->
+                    val selected = direction == dir
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(shapes.pill)
+                            .background(if (selected) colors.primary else Color.Transparent)
+                            .clickable { direction = dir }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = label,
+                            style = typography.label.copy(
+                                color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shapes.card)
+                    .background(colors.surfaceVariant)
+                    .padding(horizontal = spacing.md, vertical = spacing.md),
+            ) {
+                if (name.isEmpty()) {
+                    BasicText(
+                        text = "Ej. Internet, Alquiler, Nómina",
+                        style = typography.body.copy(color = colors.onSurfaceVariant),
+                    )
+                }
+                BasicTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    textStyle = typography.bodyStrong.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            BasicText(
+                text = "MONTO (${selectedAccount?.currency?.value ?: "USD"})",
+                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shapes.card)
+                    .background(colors.surfaceVariant)
+                    .padding(horizontal = spacing.md, vertical = spacing.md),
+            ) {
+                if (amount.isEmpty()) {
+                    BasicText(text = "0.00", style = typography.title.copy(color = colors.onSurfaceVariant))
+                }
+                BasicTextField(
+                    value = amount,
+                    onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = typography.title.copy(color = colors.onSurface),
+                    cursorBrush = SolidColor(colors.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            BasicText(text = "CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                accounts.forEach { acc ->
+                    val selected = acc.id == selectedAccountId
+                    Box(
+                        modifier = Modifier
+                            .clip(shapes.pill)
+                            .background(if (selected) colors.primary else colors.surfaceVariant)
+                            .clickable { selectedAccountId = acc.id }
+                            .padding(horizontal = spacing.md, vertical = spacing.sm),
+                    ) {
+                        BasicText(
+                            text = "${acc.name} (${acc.currency.value})",
+                            style = typography.label.copy(
+                                color = if (selected) onColorFor(colors.primary) else colors.onSurface,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            BasicText(text = "FRECUENCIA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                listOf(
+                    RecurringFrequency.MONTHLY,
+                    RecurringFrequency.BIWEEKLY,
+                    RecurringFrequency.WEEKLY,
+                    RecurringFrequency.DAILY,
+                    RecurringFrequency.QUARTERLY,
+                    RecurringFrequency.ANNUAL,
+                ).forEach { freq ->
+                    val selected = freq == selectedFrequency
+                    Box(
+                        modifier = Modifier
+                            .clip(shapes.pill)
+                            .background(if (selected) colors.primary else colors.surfaceVariant)
+                            .clickable { selectedFrequency = freq }
+                            .padding(horizontal = spacing.md, vertical = spacing.sm),
+                    ) {
+                        BasicText(
+                            text = frequencyLabel(freq),
+                            style = typography.label.copy(
+                                color = if (selected) onColorFor(colors.primary) else colors.onSurface,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            if (matchingCategories.isNotEmpty()) {
+                BasicText(text = "CATEGORÍA (OPCIONAL)", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    matchingCategories.take(12).forEach { cat ->
+                        val selected = cat.id == selectedCategoryId
+                        Box(
+                            modifier = Modifier
+                                .clip(shapes.pill)
+                                .background(if (selected) colors.surface3 else colors.surfaceVariant)
+                                .clickable { selectedCategoryId = if (selected) null else cat.id }
+                                .padding(horizontal = spacing.md, vertical = spacing.sm),
+                        ) {
+                            BasicText(
+                                text = cat.name,
+                                style = typography.label.copy(
+                                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (errorMessage != null) {
+                BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
+            }
+
+            FilledButton(
+                label = "Guardar recurrente",
+                onClick = {
+                    val accId = selectedAccountId ?: return@FilledButton
+                    onSave(name, amount, direction, accId, selectedCategoryId, selectedFrequency)
+                },
+                enabled = name.isNotBlank() && amount.isNotBlank() && selectedAccountId != null,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(modifier = Modifier.height(dockClearance))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EditRecurringSheetContent(
+    item: RecurringRowItem,
+    categories: List<Category>,
+    errorMessage: String?,
+    onSave: (
+        name: String,
+        amount: String,
+        categoryId: String?,
+        frequency: RecurringFrequency,
+    ) -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val semantic = BiyuyoTheme.semanticColors
+    val spacing = BiyuyoTheme.spacing
+    val shapes = BiyuyoTheme.shapes
+    val typography = BiyuyoTheme.typography
+
+    var name by remember(item.id) { mutableStateOf(item.name) }
+    var amount by remember(item.id) { mutableStateOf(item.amount.amount.toStringExpanded()) }
+    var selectedCategoryId by remember(item.id) { mutableStateOf(item.categoryId) }
+    var selectedFrequency by remember(item.id) { mutableStateOf(item.frequency) }
+
+    val matchingCategories = remember(categories, item.direction) {
+        categories.filter { cat ->
+            when (item.direction) {
+                EntryDirection.EXPENSE -> cat.kind == CategoryKind.EXPENSE || cat.kind == CategoryKind.BOTH
+                EntryDirection.INCOME -> cat.kind == CategoryKind.INCOME || cat.kind == CategoryKind.BOTH
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = spacing.xl, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        BasicText(
+            text = "Editar recurrente",
+            style = typography.headline.copy(color = colors.onSurface),
+        )
+
+        BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shapes.card)
+                .background(colors.surfaceVariant)
+                .padding(horizontal = spacing.md, vertical = spacing.md),
+        ) {
+            BasicTextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                textStyle = typography.bodyStrong.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        BasicText(
+            text = "MONTO (${item.amount.currency.value})",
+            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shapes.card)
+                .background(colors.surfaceVariant)
+                .padding(horizontal = spacing.md, vertical = spacing.md),
+        ) {
+            BasicTextField(
+                value = amount,
+                onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                textStyle = typography.title.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        BasicText(text = "FRECUENCIA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            listOf(
+                RecurringFrequency.MONTHLY,
+                RecurringFrequency.BIWEEKLY,
+                RecurringFrequency.WEEKLY,
+                RecurringFrequency.DAILY,
+                RecurringFrequency.QUARTERLY,
+                RecurringFrequency.ANNUAL,
+            ).forEach { freq ->
+                val selected = freq == selectedFrequency
+                Box(
+                    modifier = Modifier
+                        .clip(shapes.pill)
+                        .background(if (selected) colors.primary else colors.surfaceVariant)
+                        .clickable { selectedFrequency = freq }
+                        .padding(horizontal = spacing.md, vertical = spacing.sm),
+                ) {
+                    BasicText(
+                        text = frequencyLabel(freq),
+                        style = typography.label.copy(
+                            color = if (selected) onColorFor(colors.primary) else colors.onSurface,
+                        ),
+                    )
+                }
+            }
+        }
+
+        if (matchingCategories.isNotEmpty()) {
+            BasicText(text = "CATEGORÍA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                matchingCategories.take(12).forEach { cat ->
+                    val selected = cat.id == selectedCategoryId
+                    Box(
+                        modifier = Modifier
+                            .clip(shapes.pill)
+                            .background(if (selected) colors.surface3 else colors.surfaceVariant)
+                            .clickable { selectedCategoryId = if (selected) null else cat.id }
+                            .padding(horizontal = spacing.md, vertical = spacing.sm),
+                    ) {
+                        BasicText(
+                            text = cat.name,
+                            style = typography.label.copy(
+                                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (errorMessage != null) {
+            BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
+        }
+
+        FilledButton(
+            label = "Guardar cambios",
+            onClick = { onSave(name, amount, selectedCategoryId, selectedFrequency) },
+            enabled = name.isNotBlank() && amount.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(dockClearance))
+    }
+}
+
+private fun frequencyLabel(frequency: RecurringFrequency): String = when (frequency) {
+    RecurringFrequency.DAILY -> "Diario"
+    RecurringFrequency.WEEKLY -> "Semanal"
+    RecurringFrequency.BIWEEKLY -> "Quincenal"
+    RecurringFrequency.MONTHLY -> "Mensual"
+    RecurringFrequency.QUARTERLY -> "Trimestral"
+    RecurringFrequency.SEMIANNUAL -> "Semestral"
+    RecurringFrequency.ANNUAL -> "Anual"
+}
+
+private fun formatSignedMoney(money: Money, isIncome: Boolean): String {
+    val formatted = MoneyDisplayFormatter.format(money)
+    val sign = if (isIncome) "+" else "−"
+    return "$sign${formatted.symbol} ${formatted.amount}"
+}
+
+private fun formatPlainMoney(money: Money): String {
+    val formatted = MoneyDisplayFormatter.format(money)
+    return "${formatted.symbol} ${formatted.amount}"
+}

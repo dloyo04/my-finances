@@ -23,12 +23,6 @@ kotlin {
         }
     }
 
-    // Declared from the first line, like every core module: the commonMain
-    // compiler is the only real guard against Android-only APIs leaking into a
-    // feature that is supposed to be shareable.
-    iosArm64()
-    iosSimulatorArm64()
-
     jvmToolchain(21)
 
     sourceSets {

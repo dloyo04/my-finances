@@ -102,7 +102,7 @@ import com.adamglin.phosphoricons.regular.Wallet
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.money.CurrencyDefinition
 import com.myfinances.designsystem.LocalSurfaceStyle
-import com.myfinances.designsystem.background.biyuyoMeshBackground
+import com.myfinances.designsystem.background.nothingDotMatrixBackground
 import com.myfinances.designsystem.color.EntitySwatch
 import com.myfinances.designsystem.color.entitySwatches
 import com.myfinances.designsystem.dimension.compactGlyphIconSize
@@ -138,71 +138,51 @@ import com.myfinances.ui.icon.BiyuyoIcon
  * so a wording change cannot silently break them.
  */
 object OnboardingLabels {
-    const val WELCOME_TITLE = "¡Épale! Soy Biyuyo"
-    const val WELCOME_SUBTITLE = "Tu cochinito de confianza pa' llevar la cuenta de tu plata sin " +
-        "enredos. Vamos a dejar todo listo en un momentico — son solo un par de pasos."
-    const val WELCOME_CTA = "Empezar"
+    const val WELCOME_TITLE = "NOMONEY"
+    const val WELCOME_SUBTITLE = "Control financiero personal, sin conexión y en múltiples monedas. " +
+        "Configura tu espacio en unos pasos."
+    const val WELCOME_CTA = "Comenzar"
 
-    const val CURRENCY_TITLE = "¿En qué moneda piensas tu plata?"
-    const val CURRENCY_SUBTITLE_PREFIX = "Es la moneda en la que Biyuyo te muestra tu patrimonio " +
-        "total. Elige bien: igual que la moneda de cada cuenta, "
+    const val CURRENCY_TITLE = "Moneda principal"
+    const val CURRENCY_SUBTITLE_PREFIX = "Define la moneda base para consolidar tu balance total. " +
+        "Esta selección "
     const val CURRENCY_SUBTITLE_EMPHASIS = "no se puede cambiar después"
     const val CURRENCY_CTA = "Continuar"
 
-    // `Onboarding.dc.html`'s own hand-off card, the screen [OnboardingStep.AccountIntro]
-    // renders — reintroduced as its own step rather than folded into the form below,
-    // per the same reference the earlier redesign pass read too literally the other way.
     const val ACCOUNT_INTRO_EYEBROW = "Paso 2 de 3"
-    const val ACCOUNT_INTRO_TITLE = "Crea tu primera cuenta"
-    const val ACCOUNT_INTRO_SUBTITLE = "¿Dónde tienes tus riales? Efectivo, un banco o una " +
-        "billetera. Abrimos el mismo formulario de siempre — después agregas las que quieras."
-    // Same literal text as [ACCOUNT_CTA] on purpose — the reference draws both buttons
-    // with "Crear cuenta": this one only NAVIGATES to the form below, [ACCOUNT_CTA] is
-    // what actually creates the account.
+    const val ACCOUNT_INTRO_TITLE = "Primera cuenta"
+    const val ACCOUNT_INTRO_SUBTITLE = "Agrega tu primera cuenta de efectivo, banco o billetera. " +
+        "Después podrás registrar todas las cuentas que necesites."
     const val ACCOUNT_INTRO_CTA = "Crear cuenta"
 
-    // NOT `ACCOUNT_TITLE`/`ACCOUNT_SUBTITLE`: that headline-plus-paragraph pair
-    // belongs to [ACCOUNT_INTRO_TITLE]'s own separate hand-off card above, the
-    // screen the user taps THROUGH to reach this one. `AccountEdit.dc.html` —
-    // what this step actually renders — has no such paragraph, only this one
-    // small title in its top bar.
     const val ACCOUNT_FORM_TITLE = "Nueva cuenta"
     const val ACCOUNT_NAME = "Nombre de la cuenta"
     const val ACCOUNT_NAME_HINT = "Cuenta corriente"
     const val ACCOUNT_TYPE_LABEL = "Tipo de cuenta"
     const val OPENING_BALANCE = "Saldo inicial"
-    const val OPENING_BALANCE_HINT = "0,00"
+    const val OPENING_BALANCE_HINT = "0.00"
     const val CURRENCY_ROW_LABEL = "Moneda"
     const val OPENING_DATE_LABEL = "Fecha de apertura"
     const val MINIMUM_BALANCE_LABEL = "Balance mínimo deseado"
     const val MINIMUM_BALANCE_HINT = "Sin definir"
     const val MINIMUM_BALANCE_OPTIONAL = "Opcional"
-    const val ALERT_TOGGLE_LABEL = "Avisarme si el balance baja demasiado"
+    const val ALERT_TOGGLE_LABEL = "Alertar si el saldo baja del mínimo"
     const val ALERT_THRESHOLD_LABEL = "Umbral de alerta"
-    const val ALERT_THRESHOLD_EXPLANATION = "Te avisamos entre el mínimo y este % del mínimo; " +
+    const val ALERT_THRESHOLD_EXPLANATION = "Se muestra una advertencia entre el mínimo y este porcentaje; " +
         "por debajo del mínimo, la alerta es crítica."
     const val ACCOUNT_CTA = "Crear cuenta"
 
-    // `Onboarding.dc.html`'s own hand-off card, the screen [OnboardingStep.SourceIntro]
-    // renders — same reasoning as [ACCOUNT_INTRO_TITLE] above.
     const val SOURCE_INTRO_EYEBROW = "Paso 3 de 3 · opcional"
-    const val SOURCE_INTRO_TITLE = "¿De dónde viene tu plata?"
-    const val SOURCE_INTRO_SUBTITLE = "Crea una fuente de ingreso — como tu salario. Es " +
-        "opcional: puedes saltarla y agregarla después desde Fuentes de ingreso."
-    // Same literal text as [SOURCE_CTA] on purpose — see [ACCOUNT_INTRO_CTA].
+    const val SOURCE_INTRO_TITLE = "Fuente de ingreso"
+    const val SOURCE_INTRO_SUBTITLE = "Registra una fuente de ingreso principal, como salario o servicios. " +
+        "Es opcional y puedes agregarla después."
     const val SOURCE_INTRO_CTA = "Crear fuente"
-    // The step's own skip: it runs setup with a blank income source WITHOUT ever
-    // visiting the real form below, matching `Onboarding.dc.html`'s hand-off card —
-    // `FuenteIngresoEdit.dc.html` has no skip control of its own.
-    const val SOURCE_INTRO_SKIP = "Saltar por ahora"
+    const val SOURCE_INTRO_SKIP = "Omitir por ahora"
 
-    // Same reasoning as `ACCOUNT_FORM_TITLE`: the "¿De dónde viene tu plata?"
-    // paragraph is [SOURCE_INTRO_TITLE]'s own hand-off card above, not
-    // `FuenteIngresoEdit.dc.html`'s own header — which is just this title.
     const val SOURCE_FORM_TITLE = "Nueva fuente"
-    const val SOURCE_PREVIEW_HINT = "Así se va a ver al elegir un ingreso"
+    const val SOURCE_PREVIEW_HINT = "Vista previa al registrar un ingreso"
     const val INCOME_SOURCE = "Fuente de ingreso (opcional)"
-    const val INCOME_SOURCE_HINT = "Sueldo"
+    const val INCOME_SOURCE_HINT = "Salario"
     const val SOURCE_ICON_LABEL = "Ícono"
     const val SOURCE_COLOR_LABEL = "Color"
     const val SOURCE_CONTEXT_LABEL = "Contexto separado"
@@ -218,55 +198,39 @@ object OnboardingLabels {
     }
 
     const val ERROR_RETRY = "Reintentar"
-    const val CATEGORIES_DONE = "Categorías creadas"
+    const val CATEGORIES_DONE = "Categorías configuradas"
     const val ACCOUNT_DONE = "Cuenta creada"
     const val SOURCE_DONE = "Fuente de ingreso guardada"
 
     /** The one line in [OnboardingUiState.completedStepLabels] that needs a value baked in. */
-    fun currencyDone(code: String): String = "Moneda base guardada · $code"
+    fun currencyDone(code: String): String = "Moneda base configurada · $code"
 
-    const val DONE_TITLE = "¡Quedó fino!"
-    const val DONE_SUBTITLE = "Ya está todo listo. Tu cuenta, tu moneda y tus categorías " +
-        "quedaron configuradas. Ahora sí, a llevar la cuenta de tu biyuyo."
-    const val DONE_CTA = "Ir al dashboard"
+    const val DONE_TITLE = "Configuración lista"
+    const val DONE_SUBTITLE = "Tu cuenta, moneda principal y categorías están configuradas."
+    const val DONE_CTA = "Ir al inicio"
 
-    const val SUBMITTING = "Creando…"
+    const val SUBMITTING = "Configurando…"
 
-    /**
-     * One message per CAUSE. An exhaustive `when` with no `else` — a fourth cause
-     * must break the build rather than inherit whichever message happened to be
-     * first.
-     */
     fun balanceMessage(problem: BalanceProblem): String = when (problem) {
         BalanceProblem.Ambiguous ->
-            "\"1.500\" puede leerse como mil quinientos o como uno con cinco. " +
-                "Escribilo sin punto — 1500 — o con decimales, 1500,00."
+            "Formato ambiguo. Ingresa el número sin separador de miles (ej. 1500 o 1500.00)."
         BalanceProblem.NotANumber ->
-            "Escribí solo números, con coma o punto para los decimales."
+            "Ingresa solo números, usando punto o coma para decimales."
         BalanceProblem.Negative ->
-            "El saldo inicial no puede ser negativo. Si la cuenta está en rojo, " +
-                "cargá 0 y registrá la deuda como un movimiento."
+            "El saldo inicial debe ser mayor o igual a cero."
     }
 
-    /**
-     * Turns a failed [SetupResult.Step] into something the user can act on, and
-     * doubles as the Error step's title.
-     *
-     * An exhaustive `when` with no `else`, deliberately: adding a fifth step to
-     * the domain must break this build rather than quietly reuse another step's
-     * message and tell the user the wrong thing to retry.
-     */
     fun failureMessage(step: SetupResult.Step): String = when (step) {
         SetupResult.Step.CATEGORY_SEED ->
-            "No pudimos crear las categorías iniciales. Probá de nuevo."
+            "No se pudieron crear las categorías iniciales. Intenta de nuevo."
         SetupResult.Step.ACCOUNT ->
-            "No pudimos crear la cuenta. Revisá el nombre y el saldo, y probá de nuevo."
+            "No se pudo crear la cuenta. Revisa el nombre y el saldo e intenta de nuevo."
         SetupResult.Step.BASE_CURRENCY ->
-            "Creamos la cuenta, pero no pudimos guardar la moneda base. Probá de nuevo."
+            "Se creó la cuenta, pero no se pudo guardar la moneda base. Intenta de nuevo."
         SetupResult.Step.INCOME_SOURCE ->
-            "Creamos la cuenta, pero no pudimos guardar la fuente de ingreso. Probá de nuevo."
+            "Se creó la cuenta, pero no se pudo guardar la fuente de ingreso. Intenta de nuevo."
         SetupResult.Step.COMPLETION ->
-            "Guardamos todo, pero no pudimos dejar registrado que terminaste. Probá de nuevo."
+            "No se pudo finalizar la configuración inicial. Intenta de nuevo."
     }
 }
 
@@ -304,7 +268,7 @@ internal val onboardingCurrencyOptions = listOf(
     OnboardingCurrencyOption(
         code = "USD",
         tileLabel = "USD",
-        sub = "La más usada para ahorrar",
+        sub = "Referencia principal",
     ),
     OnboardingCurrencyOption(
         code = "VES",
@@ -542,16 +506,12 @@ private fun CurrencyOptionRow(
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
-    val shape = BiyuyoTheme.shapes.card
+    val shape = BiyuyoTheme.shapes.formCard
     val motionQuick = BiyuyoTheme.motion.quick
-    // The border stays in the chain always, at a constant width — only its
-    // color animates to transparent when unselected — so tapping a row never
-    // snaps the ring in or out, matching `biyuyo-motion`'s rule against an
-    // instant swap on a direct tap.
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) colors.primary else Color.Transparent,
+    val rowTint by animateColorAsState(
+        targetValue = if (selected) colors.surface3 else colors.surface,
         animationSpec = tween(motionQuick),
-        label = "currencyOptionBorder",
+        label = "currencyOptionTint",
     )
     val iconTint by animateColorAsState(
         targetValue = if (selected) colors.primary else colors.onSurface3,
@@ -562,12 +522,11 @@ private fun CurrencyOptionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = tint))
-            .border(selectionBorderWidth, borderColor, shape)
+            .then(style.surfaceModifier(shape, SurfaceRole.Card, tint = rowTint))
             .clickable(onClick = onClick)
-            .padding(spacing.lg),
+            .padding(horizontal = spacing.lg, vertical = spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Box(
             modifier = Modifier
@@ -606,16 +565,12 @@ private fun AccountTypeGrid(
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
-    val shape = BiyuyoTheme.shapes.card
+    val shape = BiyuyoTheme.shapes.formCard
     val motionQuick = BiyuyoTheme.motion.quick
 
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
         FirstAccountType.entries.forEach { type ->
             val active = type == selected
-            // All three animated rather than swapped instantly: a tap on this
-            // grid is direct user interaction, and `biyuyo-motion`'s hard rule
-            // against a snap applies to the fill and border exactly as much as
-            // to a more obviously "animated" control.
             val contentColor by animateColorAsState(
                 targetValue = if (active) onColorFor(colors.primary) else colors.onSurfaceVariant,
                 animationSpec = tween(motionQuick),
@@ -626,26 +581,12 @@ private fun AccountTypeGrid(
                 animationSpec = tween(motionQuick),
                 label = "accountTypeFill",
             )
-            // The border stays in the modifier chain always — only its color
-            // animates to transparent on the active cell — rather than adding
-            // and removing a `.border()` modifier, which would still snap.
-            val borderColor by animateColorAsState(
-                targetValue = if (active) Color.Transparent else colors.outline,
-                animationSpec = tween(motionQuick),
-                label = "accountTypeBorder",
-            )
-            // Same press-grow feedback as `BiyuyoButton`, not the platform's
-            // default ripple: a rectangular ripple ignores this cell's own
-            // rounded `shape` and reads as a stray hover/shadow instead of a
-            // deliberate press. `indication = null` below removes it; this
-            // modifier replaces it.
             val interactionSource = remember { MutableInteractionSource() }
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .pressGrowth(interactionSource)
                     .background(fillColor, shape)
-                    .border(surfaceBorderWidth, borderColor, shape)
                     .selectable(
                         selected = active,
                         role = Role.RadioButton,
@@ -653,9 +594,9 @@ private fun AccountTypeGrid(
                         indication = null,
                         onClick = { onSelect(type) },
                     )
-                    .padding(vertical = spacing.sm),
+                    .padding(horizontal = spacing.sm, vertical = spacing.md),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 BiyuyoIcon(
                     icon = accountTypeIcon(type),
@@ -1211,8 +1152,8 @@ private fun StepScaffold(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = spacing.xl)
-                        .padding(top = spacing.lg, bottom = spacing.xxl),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                        .padding(top = spacing.xl, bottom = spacing.xxl),
+                    verticalArrangement = Arrangement.spacedBy(spacing.md),
                     content = footer,
                 )
             }.first().measure(looseConstraints)
@@ -1252,7 +1193,7 @@ private fun StepScaffold(
                         .padding(horizontal = spacing.xl)
                         .padding(top = spacing.xl)
                         .clearAndSetSemantics {},
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     content = content,
                 )
@@ -1267,7 +1208,7 @@ private fun StepScaffold(
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = spacing.xl)
                         .padding(top = spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(modifier = Modifier.height(leadingGap.toDp()))
@@ -1324,7 +1265,7 @@ private fun WelcomeStepBody(onStart: () -> Unit) {
             )
         },
     ) {
-        MascotCard(size = welcomeMascotSize, contentDescription = "Biyuyo")
+        MascotCard(size = welcomeMascotSize, contentDescription = "NoMoney")
         BasicText(
             text = OnboardingLabels.WELCOME_TITLE,
             style = typography.headline.copy(textAlign = TextAlign.Center),
@@ -1374,7 +1315,7 @@ private fun CurrencyStepBody(
         )
         BasicText(text = OnboardingLabels.CURRENCY_TITLE, style = typography.headline)
         BasicText(text = subtitle, style = onboardingSubtitleStyle(colors.onSurfaceVariant))
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             onboardingCurrencyOptions.forEach { option ->
                 CurrencyOptionRow(
                     option = option,
@@ -1469,7 +1410,7 @@ private fun AccountStepBody(
             placeholder = OnboardingLabels.ACCOUNT_NAME_HINT,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             BasicText(
                 text = OnboardingLabels.ACCOUNT_TYPE_LABEL,
                 style = typography.caption.copy(color = colors.onSurfaceVariant),
@@ -1636,7 +1577,7 @@ private fun SourceStepBody(
             imeAction = ImeAction.Done,
         )
 
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             BasicText(
                 text = OnboardingLabels.SOURCE_ICON_LABEL,
                 style = typography.caption.copy(color = colors.onSurfaceVariant),
@@ -1648,7 +1589,7 @@ private fun SourceStepBody(
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
             BasicText(
                 text = OnboardingLabels.SOURCE_COLOR_LABEL,
                 style = typography.caption.copy(color = colors.onSurfaceVariant),
@@ -1751,7 +1692,7 @@ private fun CompletedStepBody(onContinue: () -> Unit) {
             )
         },
     ) {
-        MascotCard(size = completedMascotSize, contentDescription = "Biyuyo")
+        MascotCard(size = completedMascotSize, contentDescription = "NoMoney")
         BasicText(
             text = OnboardingLabels.DONE_TITLE,
             style = typography.headline.copy(textAlign = TextAlign.Center),
@@ -1813,15 +1754,9 @@ fun OnboardingScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(colors.background)
-            // The mesh is what the reference design's own background is — and
-            // what gives the glass tier's buttons and cards something varied to
-            // refract. A flat `colors.background` behind a glass fill reads as a
-            // plain solid color, which is indistinguishable from not being glass
-            // at all.
-            .biyuyoMeshBackground(darkTheme)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-    ) {
+                .nothingDotMatrixBackground(darkTheme)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+        ) {
         // AccountIntro shares Account's dot and SourceIntro shares Source's: the
         // reference's own 3-dot indicator (`stepOrder = ['currency','account','source']`
         // in `Onboarding.dc.html`) treats each hand-off card and the real form it
@@ -1833,7 +1768,12 @@ fun OnboardingScreen(
             else -> null
         }
         if (progressIndex != null) {
-            Box(modifier = Modifier.fillMaxWidth().padding(vertical = spacing.sm), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = spacing.lg, bottom = spacing.md),
+                contentAlignment = Alignment.Center,
+            ) {
                 OnboardingProgressDots(activeIndex = progressIndex)
             }
         }

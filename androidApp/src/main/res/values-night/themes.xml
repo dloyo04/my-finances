@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MyFinances" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/nothing_dark_bg</item>
+        <item name="android:statusBarColor">@color/nothing_dark_bg</item>
+        <item name="android:navigationBarColor">@color/nothing_dark_bg</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+    <color name="nothing_dark_bg">#000000</color>
+</resources>

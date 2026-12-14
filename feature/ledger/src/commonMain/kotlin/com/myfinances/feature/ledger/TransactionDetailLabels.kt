@@ -43,8 +43,8 @@ object TransactionDetailLabels {
     const val DEBT_STATUS_OPEN = "Abierta"
     const val DEBT_STATUS_SETTLED = "Liquidada"
 
-    const val FAILED_TITLE = "No pudimos abrir este movimiento"
-    const val FAILED_MESSAGE = "Probá de nuevo. Si sigue fallando, reiniciá la aplicación."
+    const val FAILED_TITLE = "No se pudo cargar este movimiento"
+    const val FAILED_MESSAGE = "Intenta de nuevo. Si el problema persiste, reinicia la aplicación."
 
     private const val ARCHIVED_SUFFIX = " (archivada)"
 
@@ -101,7 +101,7 @@ object TransactionDetailLabels {
 
     /** The debt counterparty row's label — direction-first, matching [TransactionsListLabels.debtLabel]'s own phrasing. */
     fun debtDirectionLabel(direction: DebtDirection): String = when (direction) {
-        DebtDirection.OWE -> "Le debés a"
+        DebtDirection.OWE -> "Debes a"
         DebtDirection.OWED_TO_ME -> "Te debe"
     }
 }
