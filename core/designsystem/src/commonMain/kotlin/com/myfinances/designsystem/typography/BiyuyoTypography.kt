@@ -4,9 +4,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** The design's named text styles, built from the two vendored font families. */
+/** The Nothing OS type scale built from dot-matrix display, geometric sans, and tabular mono. */
 data class BiyuyoTypography(
     val display: TextStyle,
     val amountInput: TextStyle,
@@ -16,97 +17,98 @@ data class BiyuyoTypography(
     val bodyStrong: TextStyle,
     val label: TextStyle,
     val caption: TextStyle,
+    /** Uppercase technical micro-label (`11sp` tabular monospace with `0.08em` tracking). */
+    val monoLabel: TextStyle = caption,
 )
 
 /**
  * Digit feature tag for figures that must keep a fixed advance width when
- * their value changes. Pinned to the CSS-conformant quoted tag form, not the
- * bare form the PRD's type-scale snippet shows: `TextPaint.setFontFeatureSettings`
- * documents its grammar as matching the CSS `font-feature-settings` property,
- * which requires the tag in quotes, and whether iOS/Skia tolerates the bare
- * form the way Android's parser does is unverified. The quoted form removes
- * that variable.
+ * their value changes. Pinned to the CSS-conformant quoted tag form so Android
+ * and iOS/Skia interpret it consistently.
  */
 private const val TABULAR_FIGURES = "\"tnum\""
 
+/** Subtle editorial tracking for Nothing Serif (`NType82-Headline`) titles. */
+private val titleSerifTracking = (-0.01).em
+
+/** Tracking for Nothing dot-matrix (`Ndot57`) big card figures. */
+private val dotNumberTracking = 0.04.em
+
+/** Tracking applied to uppercase technical monospace labels (`.micro-label`). */
+private val monoLabelTracking = 0.08.em
+
 /**
- * Builds the design's type scale. Font families are parameters rather than
- * resolved inside this function: [org.jetbrains.compose.resources.Font] is
- * itself `@Composable`, so resolving the families here would require a
- * Compose runtime to construct even a single [TextStyle], making scenarios
- * like the tabular-figures tag unassertable in a plain unit test.
- *
- * Only [display] carries the tabular-figures tag. The design applies
- * `font-feature-settings:'tnum'` to exactly two elements — the balance and the
- * clock — and both are JetBrains Mono, so the tag is already a no-op there.
- * It is kept on [display] to state the intent the design states. The Hanken
- * styles deliberately go without: tabular figures widen digits to a fixed
- * advance, which is what a column of amounts wants and what running prose
- * does not.
+ * Builds the Nothing OS type scale. [dotDisplay] defaults to [hanken] so
+ * call sites passing the legacy 3-argument signature keep compiling.
  */
 fun biyuyoTypography(
     hanken: FontFamily,
     mono: FontFamily,
     contentColor: Color,
+    dotDisplay: FontFamily = hanken,
 ): BiyuyoTypography {
+    // Typography hierarchy:
+    // - `headline` / `title`: Nothing Serif (`NType82-Headline` locally; Hanken Grotesk SIL OFL in Git)
+    // - `display` / `amountInput`: Nothing Dots (`Ndot57` locally; DotGothic16 SIL OFL in Git) for big card numbers
+    // - `body` / `bodyStrong` / `label` / `caption` / `monoLabel`: JetBrains Mono for paragraphs and UI text
     val display = TextStyle(
-        fontFamily = mono,
+        fontFamily = dotDisplay,
         color = contentColor,
-        fontSize = 42.sp,
-        fontWeight = FontWeight.Bold,
+        fontSize = 38.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = dotNumberTracking,
         fontFeatureSettings = TABULAR_FIGURES,
     )
     return BiyuyoTypography(
         display = display,
-        // The figure being typed on the entry form: the display face drawn at the
-        // reference's 46px. Promoted once a third copy of `display.copy(fontSize =
-        // 46.sp)` appeared — two in AmountDisplay's previews, one in AmountEntryField.
-        amountInput = display.copy(fontSize = 46.sp),
+        amountInput = display.copy(fontSize = 42.sp),
         headline = TextStyle(
             fontFamily = hanken,
             color = contentColor,
             fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = titleSerifTracking,
         ),
         title = TextStyle(
             fontFamily = hanken,
             color = contentColor,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Normal,
+            letterSpacing = titleSerifTracking,
         ),
         body = TextStyle(
-            fontFamily = hanken,
+            fontFamily = mono,
             color = contentColor,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Normal,
+            lineHeight = 20.sp,
         ),
-        // Body text one step heavier, for a value or a row title that sits among
-        // labels that only describe: a form field's chosen value, a toggle row's
-        // title. Promoted once two edit forms each carried a private SemiBold copy.
-        // `label` has the weight but not the size (13 against 15).
         bodyStrong = TextStyle(
-            fontFamily = hanken,
+            fontFamily = mono,
             color = contentColor,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
+            lineHeight = 20.sp,
         ),
         label = TextStyle(
-            fontFamily = hanken,
+            fontFamily = mono,
             color = contentColor,
             fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Medium,
         ),
-        // Promoted from four private `11.sp` constants that had grown independently
-        // in StatusBadge, AccountCard, EntryRow and the dock. Each documented itself
-        // as a one-off calibration, and each was reaching for the same thing: text
-        // that ANNOTATES something already carrying the meaning — a pill on a row, a
-        // provider under a balance, a word under a glyph. At `label`'s 13sp all four
-        // competed with the content they were annotating.
         caption = TextStyle(
-            fontFamily = hanken,
+            fontFamily = mono,
             color = contentColor,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Normal,
+        ),
+        monoLabel = TextStyle(
+            fontFamily = mono,
+            color = contentColor,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = monoLabelTracking,
+            fontFeatureSettings = TABULAR_FIGURES,
         ),
     )
 }

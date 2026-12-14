@@ -57,3 +57,8 @@ CLAUDE.md
 # CodeGraph index — per-checkout, must never be shared: its root and the
 # checked-out bytes differ between worktrees.
 .codegraph/
+
+# Local personal-build font overrides (e.g. proprietary Nothing typefaces).
+# Git ships SIL OFL equivalents in composeResources/font/; drop matching
+# filenames under local-fonts/font/ to override them at Gradle build time.
+core/designsystem/local-fonts/

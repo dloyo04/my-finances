@@ -35,22 +35,24 @@ data class BiyuyoNavigationAccents(
     val exchangeRates: NavigationAccent,
 )
 
+// Nothing OS monochrome accents: every menu tile stays strictly neutral gray
+// so Signal Red remains reserved for active navigation and destructive actions.
 val lightBiyuyoNavigationAccents = BiyuyoNavigationAccents(
-    categories = NavigationAccent(fg = Color(0xFF2C8CB8), bg = Color(0xFFE2EEF4)),
-    incomeSources = NavigationAccent(fg = Color(0xFFC79118), bg = Color(0xFFF7EFD9)),
-    budgets = NavigationAccent(fg = Color(0xFF1F6F54), bg = Color(0xFFDCF2E7)),
-    goals = NavigationAccent(fg = Color(0xFF8A5CC0), bg = Color(0xFFF0E7F7)),
-    recurring = NavigationAccent(fg = Color(0xFF556785), bg = Color(0xFFE6EAF1)),
-    exchangeRates = NavigationAccent(fg = Color(0xFFB3241A), bg = Color(0xFFFBE4E1)),
+    categories = NavigationAccent(fg = Color(0xFF2B2D32), bg = Color(0xFFD6D6D1)),
+    incomeSources = NavigationAccent(fg = Color(0xFF2B2D32), bg = Color(0xFFD6D6D1)),
+    budgets = NavigationAccent(fg = Color(0xFF2B2D32), bg = Color(0xFFD6D6D1)),
+    goals = NavigationAccent(fg = Color(0xFF2B2D32), bg = Color(0xFFD6D6D1)),
+    recurring = NavigationAccent(fg = Color(0xFF2B2D32), bg = Color(0xFFD6D6D1)),
+    exchangeRates = NavigationAccent(fg = Color(0xFF2B2D32), bg = Color(0xFFD6D6D1)),
 )
 
 val darkBiyuyoNavigationAccents = BiyuyoNavigationAccents(
-    categories = NavigationAccent(fg = Color(0xFF5FB8E6), bg = Color(0xFF152834)),
-    incomeSources = NavigationAccent(fg = Color(0xFFE6B44E), bg = Color(0xFF332711)),
-    budgets = NavigationAccent(fg = Color(0xFF5FB88A), bg = Color(0xFF123528)),
-    goals = NavigationAccent(fg = Color(0xFFB98CE6), bg = Color(0xFF2A1E33)),
-    recurring = NavigationAccent(fg = Color(0xFF9DB0D0), bg = Color(0xFF1E2532)),
-    exchangeRates = NavigationAccent(fg = Color(0xFFFF6B5A), bg = Color(0xFF3A1F1C)),
+    categories = NavigationAccent(fg = Color(0xFFD2D4DA), bg = Color(0xFF2F3136)),
+    incomeSources = NavigationAccent(fg = Color(0xFFD2D4DA), bg = Color(0xFF2F3136)),
+    budgets = NavigationAccent(fg = Color(0xFFD2D4DA), bg = Color(0xFF2F3136)),
+    goals = NavigationAccent(fg = Color(0xFFD2D4DA), bg = Color(0xFF2F3136)),
+    recurring = NavigationAccent(fg = Color(0xFFD2D4DA), bg = Color(0xFF2F3136)),
+    exchangeRates = NavigationAccent(fg = Color(0xFFD2D4DA), bg = Color(0xFF2F3136)),
 )
 
 /**

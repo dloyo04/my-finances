@@ -8,17 +8,14 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.myfinances.designsystem.color.BiyuyoColors
-import com.myfinances.designsystem.color.BiyuyoGlassColors
 import com.myfinances.designsystem.color.BiyuyoNavigationAccents
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
 import com.myfinances.designsystem.color.darkBiyuyoColors
-import com.myfinances.designsystem.color.darkBiyuyoGlassColors
 import com.myfinances.designsystem.color.darkBiyuyoSemanticColors
 import com.myfinances.designsystem.color.darkBiyuyoNavigationAccents
 import com.myfinances.designsystem.color.darkCategoryPalette
 import com.myfinances.designsystem.color.lightBiyuyoColors
 import com.myfinances.designsystem.color.lightBiyuyoNavigationAccents
-import com.myfinances.designsystem.color.lightBiyuyoGlassColors
 import com.myfinances.designsystem.color.lightBiyuyoSemanticColors
 import com.myfinances.designsystem.color.lightCategoryPalette
 import com.myfinances.designsystem.dimension.BiyuyoRadii
@@ -29,8 +26,8 @@ import com.myfinances.designsystem.motion.BiyuyoMotion
 import com.myfinances.designsystem.motion.biyuyoMotion
 import com.myfinances.designsystem.shape.BiyuyoShapes
 import com.myfinances.designsystem.shape.biyuyoShapes
+import com.myfinances.designsystem.surface.NothingSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceStyle
-import com.myfinances.designsystem.surface.TranslucentSurfaceStyle
 import com.myfinances.designsystem.typography.BiyuyoTypography
 import com.myfinances.designsystem.typography.biyuyoFontFamilies
 import com.myfinances.designsystem.typography.biyuyoTypography
@@ -60,7 +57,6 @@ val LocalBiyuyoNavigationAccents = staticCompositionLocalOf<BiyuyoNavigationAcce
  * already knows the answer to.
  */
 val LocalBiyuyoIsDark = staticCompositionLocalOf<Boolean> { error(REQUIRES_THEME_MESSAGE) }
-val LocalBiyuyoGlassColors = staticCompositionLocalOf<BiyuyoGlassColors> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoSpacing = staticCompositionLocalOf<BiyuyoSpacing> { error(REQUIRES_THEME_MESSAGE) }
 val LocalBiyuyoRadii = staticCompositionLocalOf<BiyuyoRadii> { error(REQUIRES_THEME_MESSAGE) }
 
@@ -75,20 +71,10 @@ val LocalBiyuyoMotion = staticCompositionLocalOf<BiyuyoMotion> { error(REQUIRES_
 val LocalBiyuyoShapes = staticCompositionLocalOf<BiyuyoShapes> { error(REQUIRES_THEME_MESSAGE) }
 
 /**
- * The default-value factory for [LocalSurfaceStyle], named (rather than an
- * inline lambda at the declaration) so `commonTest` can assert it resolves
- * to [TranslucentSurfaceStyle] without a composition. `CompositionLocal.current`
- * is itself `@Composable` (it reads `currentComposer`), so it cannot be
- * reached from plain `kotlin.test` — this factory function can. Honest
- * limit, unchanged by this refactor: this proves the constant the default
- * resolves to, never `staticCompositionLocalOf`'s provide/read wiring —
- * that stays visual-only.
- *
- * Public: `core/ui-glass`'s degradation fallback needs a way to reach the
- * base tier without naming [TranslucentSurfaceStyle] itself, which stays
- * internal to this module.
+ * Default-value factory for [LocalSurfaceStyle], resolving to the borderless
+ * Nothing OS [NothingSurfaceStyle].
  */
-fun defaultSurfaceStyle(): SurfaceStyle = TranslucentSurfaceStyle
+fun defaultSurfaceStyle(): SurfaceStyle = NothingSurfaceStyle
 
 /**
  * The deliberate exception to the seven `error()` defaults above:
@@ -135,31 +121,22 @@ val LocalBiyuyoTypography = compositionLocalOf<BiyuyoTypography> { error(REQUIRE
  */
 @Composable
 fun BiyuyoTheme(
-    // Light is the product default, NOT the system setting. Biyuyo's identity
-    // is the pine-on-warm-white palette; dark is a supported alternative, not a
-    // peer. Following `isSystemInDarkTheme()` would hand roughly half of users
-    // a theme the brand was not designed around, on first launch, silently.
-    // A user-facing preference is the shell slice's job.
-    darkTheme: Boolean = false,
-    surfaceStyle: SurfaceStyle = TranslucentSurfaceStyle,
+    // OLED dark is the primary Nothing OS identity; light remains supported via `darkTheme = false`.
+    darkTheme: Boolean = true,
+    surfaceStyle: SurfaceStyle = NothingSurfaceStyle,
     content: @Composable () -> Unit,
 ) {
     val colors = if (darkTheme) darkBiyuyoColors else lightBiyuyoColors
     val semanticColors = if (darkTheme) darkBiyuyoSemanticColors else lightBiyuyoSemanticColors
     val categoryPalette = if (darkTheme) darkCategoryPalette else lightCategoryPalette
     val navigationAccents = if (darkTheme) darkBiyuyoNavigationAccents else lightBiyuyoNavigationAccents
-    val glassColors = if (darkTheme) darkBiyuyoGlassColors else lightBiyuyoGlassColors
 
     val fontFamilies = biyuyoFontFamilies()
-    // `colors.onSurface` is passed in so every style arrives pre-colored.
-    // `BasicText` (compose.foundation) has no `LocalContentColor`, so a style
-    // left at `Color.Unspecified` renders literal BLACK — right by accident in
-    // light, invisible in dark. Pre-coloring makes a raw `typography.display`
-    // theme-correct by default instead of only when the caller remembers.
     val typography = biyuyoTypography(
         hanken = fontFamilies.hanken,
         mono = fontFamilies.mono,
         contentColor = colors.onSurface,
+        dotDisplay = fontFamilies.dotDisplay,
     )
 
     CompositionLocalProvider(
@@ -168,7 +145,6 @@ fun BiyuyoTheme(
         LocalBiyuyoCategoryPalette provides categoryPalette,
         LocalBiyuyoNavigationAccents provides navigationAccents,
         LocalBiyuyoIsDark provides darkTheme,
-        LocalBiyuyoGlassColors provides glassColors,
         LocalBiyuyoSpacing provides biyuyoSpacing,
         LocalBiyuyoRadii provides biyuyoRadii,
         LocalBiyuyoMotion provides biyuyoMotion,
@@ -199,9 +175,6 @@ object BiyuyoTheme {
 
     val isDark: Boolean
         @Composable @ReadOnlyComposable get() = LocalBiyuyoIsDark.current
-
-    val glassColors: BiyuyoGlassColors
-        @Composable @ReadOnlyComposable get() = LocalBiyuyoGlassColors.current
 
     val spacing: BiyuyoSpacing
         @Composable @ReadOnlyComposable get() = LocalBiyuyoSpacing.current

@@ -195,7 +195,7 @@ private fun BiyuyoTextFieldFilledDarkPreview() {
             value = "1.240,50",
             onValueChange = {},
             label = "Saldo inicial",
-            supportingText = "Podés ajustarlo más adelante",
+            supportingText = "Puedes ajustarlo más adelante",
             keyboardType = KeyboardType.Decimal,
         )
     }
@@ -209,7 +209,7 @@ private fun BiyuyoTextFieldErrorLightPreview() {
             value = "mil pesos",
             onValueChange = {},
             label = "Saldo inicial",
-            supportingText = "Escribí solo números",
+            supportingText = "Ingresa solo números",
             isError = true,
             keyboardType = KeyboardType.Decimal,
         )

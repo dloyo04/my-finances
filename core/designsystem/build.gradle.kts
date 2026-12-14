@@ -20,12 +20,6 @@ kotlin {
         }
     }
 
-    // iOS is declared from the first line of code, not retrofitted later: the
-    // commonMain compiler is the only real guardian against Android-only APIs
-    // leaking into shared design-system code.
-    iosArm64()
-    iosSimulatorArm64()
-
     jvmToolchain(21)
 
     sourceSets {
@@ -58,4 +52,14 @@ kotlin {
 
 compose.resources {
     packageOfResClass = "com.myfinances.designsystem.generated.resources"
+}
+
+// Overlay gitignored personal font files (e.g. local Nothing typefaces) onto the
+// packaged KMP Compose resources when present, keeping Git strictly SIL OFL.
+val localFontsDir = layout.projectDirectory.dir("local-fonts")
+tasks.matching { it.name == "prepareComposeResourcesTaskForCommonMain" }.configureEach {
+    if (this is org.gradle.api.tasks.Copy) {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+        from(localFontsDir)
+    }
 }

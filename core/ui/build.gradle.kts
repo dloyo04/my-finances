@@ -27,12 +27,6 @@ kotlin {
         }
     }
 
-    // iOS is declared from the first line of code, not retrofitted later: the
-    // commonMain compiler is the only real guardian against Android-only APIs
-    // leaking into shared UI-kit code.
-    iosArm64()
-    iosSimulatorArm64()
-
     jvmToolchain(21)
 
     sourceSets {

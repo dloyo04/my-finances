@@ -60,7 +60,7 @@ data class BiyuyoColors(
      * existing role either follows the theme or is content-on-a-fill, which
      * this is not.
      */
-    val switchKnob: Color = Color(0xFFFFFFFF),
+    val switchKnob: Color = Color(0xFFE8E8E6),
 
     /**
      * The full-screen dimming layer behind a [com.myfinances.designsystem.surface.SurfaceRole.Modal]
@@ -77,71 +77,52 @@ data class BiyuyoColors(
      * their own to name — every production theme in this file passes its own
      * explicit value below.
      */
-    val scrim: Color = Color(0x80080A09),
+    val scrim: Color = Color(0x99000000),
 )
 
-// "Bosque": pine green brand over warm-black neutrals. Chosen on device after
-// comparing eleven candidates; every value below was solved to a measured WCAG
-// AA 4.5:1, not eyeballed.
-//
-// The neutrals are warm (a red-leaning near-black), NOT the blue-grey the
-// previous palette used. That earlier mix put navy ink (#0B1F3B) on green-tinted
-// surfaces — two undertones fighting, which is what made the old palette read
-// as muddy.
+// Nothing OS monochrome gray palette + Signal Red accent.
+// Every ink value stays strictly gray (never pure #FFFFFF) so OLED dark and
+// crisp light both read with controlled, glare-free contrast.
 val lightBiyuyoColors = BiyuyoColors(
-    background = Color(0xFFF4F1F2),
-    surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFEAE6E8),
-    surface3 = Color(0xFFDBD6D9),
-    onSurface = Color(0xFF0B0909),
-    onSurfaceVariant = Color(0xFF4E494C),
-    onSurface3 = Color(0xFF837D80),
-    outline = Color(0xFFE4DFE1),
-    outlineSoft = Color(0xFFF0EBEE),
-    outlineStrong = Color(0xFFC3D2C5),
-    primary = Color(0xFF2E4540),
-    primarySoft = Color(0xFFDCEEE4),
-    scrim = Color(0x80080A09),
+    background = Color(0xFFECECE9),
+    surface = Color(0xFFF7F7F5),
+    surfaceVariant = Color(0xFFE4E4E0),
+    surface3 = Color(0xFFD6D6D1),
+    onSurface = Color(0xFF2B2D32),
+    onSurfaceVariant = Color(0xFF555860),
+    onSurface3 = Color(0xFF6E717A),
+    outline = Color(0xFFD6D6D1),
+    outlineSoft = Color(0xFFE4E4E0),
+    outlineStrong = Color(0xFFB3B5BC),
+    primary = Color(0xFFC8151D),
+    primarySoft = Color(0xFFF3DCDF),
+    switchKnob = Color(0xFFECECEA),
+    scrim = Color(0x80000000),
 )
 
 val darkBiyuyoColors = BiyuyoColors(
-    background = Color(0xFF0B0909),
-    surface = Color(0xFF141112),
-    surfaceVariant = Color(0xFF1E1A1C),
-    surface3 = Color(0xFF302A2E),
-    onSurface = Color(0xFFF2EFF0),
-    onSurfaceVariant = Color(0xFFB6B0B3),
-    onSurface3 = Color(0xFF908A8C),
-    outline = Color(0xFF302A2E),
-    outlineSoft = Color(0xFF1E1A1C),
-    outlineStrong = Color(0xFF3A3450),
-    // The light pine at H167 S24, lightness doubled (L18 -> L39). Three
-    // constraints meet here and only this point satisfies all of them: the
-    // reference #223834 scores 1.57:1 against this background so the button's
-    // SHAPE vanishes; anything lighter crosses `onColorFor`'s 0.179 luminance
-    // threshold and forces a near-black label; and raising saturation instead
-    // collides with `income`. Measured: shape 4.14:1, white label 4.80:1.
-    primary = Color(0xFF4C7B71),
-    primarySoft = Color(0xFF173A2D),
-    scrim = Color(0x80080A09),
+    background = Color(0xFF000000),
+    surface = Color(0xFF18191B),
+    surfaceVariant = Color(0xFF232528),
+    surface3 = Color(0xFF2F3136),
+    onSurface = Color(0xFFD2D4DA),
+    onSurfaceVariant = Color(0xFF9A9DA6),
+    onSurface3 = Color(0xFF7B7E87),
+    outline = Color(0xFF2F3136),
+    outlineSoft = Color(0xFF232528),
+    outlineStrong = Color(0xFF474A52),
+    primary = Color(0xFFC8151D),
+    primarySoft = Color(0xFF2E1416),
+    switchKnob = Color(0xFFE8E8E6),
+    scrim = Color(0x99000000),
 )
 
 /**
- * The mesh-gradient backdrop blue. It only appears behind the background
- * color, so it is neither a surface role nor a semantic role and must not be
- * enumerable alongside either set.
+ * The two neutral ink colors `onColorFor` (`core/ui`) picks between for
+ * content painted on an arbitrary fill. Neither is pure black or pure white,
+ * preserving the Nothing monochrome gray typography contract.
  */
-val backdropBlue = Color(0xFF2F6FB0)
+val onColorDark = Color(0xFF1C1E22)
 
-/**
- * The two colors `onColorFor` (`core/ui`) picks between for content painted on
- * an arbitrary fill it does not resolve from this file's roles — the same
- * "not a surface or semantic role" shape as [backdropBlue]. Neither is a
- * theme-directional pair: the choice between them is decided by the FILL's
- * own measured luminance, not by light/dark mode, so there is one light value
- * and one dark value rather than two of each.
- */
-val onColorDark = Color(0xFF111111)
-
-/** See [onColorDark]. Pure white needs no softening the way [onColorDark] softens black. */
-val onColorLight = Color(0xFFFFFFFF)
+/** Soft off-white gray (`--on-red` in the Nothing mockup) — never pure `#FFFFFF`. */
+val onColorLight = Color(0xFFE8E8E6)

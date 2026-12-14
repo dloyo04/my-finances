@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.myfinances.designsystem.color.BiyuyoColors
-import com.myfinances.designsystem.color.BiyuyoGlassColors
 
 /**
  * The surface shadow's color, `rgba(11,31,59,.22)`.
@@ -54,63 +53,6 @@ internal data class SurfaceProfile(
     val shadowElevation: Dp,
     val shadowColor: Color,
 )
-
-/**
- * Maps a [SurfaceRole] to its [SurfaceProfile] for the translucent (API 26+)
- * tier. [SurfaceRole.Button] uses the normal glass base and border while
- * staying flat. Other roles retain their established structural profiles. The
- * `when` is exhaustive so a future role addition fails at compile time.
- */
-internal fun translucentProfile(role: SurfaceRole, glass: BiyuyoGlassColors): SurfaceProfile =
-    when (role) {
-        SurfaceRole.Card -> SurfaceProfile(
-            background = glass.glass,
-            borderColor = glass.glassBorder,
-            borderWidth = surfaceBorderWidth,
-            highlight = glass.glassHighlight,
-            shadowElevation = cardShadowElevation,
-            shadowColor = shadowColor,
-        )
-
-        SurfaceRole.Dock -> SurfaceProfile(
-            background = glass.glass,
-            borderColor = glass.glassBorder,
-            borderWidth = surfaceBorderWidth,
-            highlight = null,
-            shadowElevation = dockShadowElevation,
-            shadowColor = shadowColor,
-        )
-
-        SurfaceRole.Modal -> SurfaceProfile(
-            background = glass.glassModal,
-            borderColor = glass.glassModalBorder,
-            borderWidth = surfaceBorderWidth,
-            highlight = null,
-            shadowElevation = 0.dp,
-            shadowColor = Color.Transparent,
-        )
-
-        // A selected control sits flush inside its track, so it takes Card's
-        // fill without Card's shadow: the tint, not elevation, is what marks
-        // it as chosen.
-        SurfaceRole.Selection -> SurfaceProfile(
-            background = glass.glass,
-            borderColor = glass.glassBorder,
-            borderWidth = surfaceBorderWidth,
-            highlight = null,
-            shadowElevation = 0.dp,
-            shadowColor = Color.Transparent,
-        )
-
-        SurfaceRole.Button -> SurfaceProfile(
-            background = glass.glass,
-            borderColor = glass.glassBorder,
-            borderWidth = surfaceBorderWidth,
-            highlight = null,
-            shadowElevation = 0.dp,
-            shadowColor = Color.Transparent,
-        )
-    }
 
 /**
  * The neutral (no-tint) opaque background per role for the solid tier: Card,

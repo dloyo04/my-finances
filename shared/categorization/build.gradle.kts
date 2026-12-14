@@ -24,12 +24,6 @@ kotlin {
         }
     }
 
-    // See `:shared:money` for the reasoning: the UI layer's feature modules are
-    // declared multiplatform per the PRD's D1, and they cannot be if the
-    // capability they consume is Android-only.
-    iosArm64()
-    iosSimulatorArm64()
-
     jvmToolchain(21)
 
     sourceSets {
