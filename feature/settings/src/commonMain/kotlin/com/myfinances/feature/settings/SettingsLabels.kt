@@ -12,14 +12,14 @@ object SettingsLabels {
     const val THEME_DARK = "Oscuro"
     const val THEME_LIGHT = "Claro"
 
-    const val WIDGET_PRESETS_SECTION = "Presets del widget"
-    const val WIDGET_PRESETS_HINT = "Accesos rápidos mostrados en el widget de registro"
-    const val EDIT_PRESET_TITLE = "EDITAR PRESET"
+    const val WIDGET_PRESETS_SECTION = "Plantillas rápidas"
+    const val WIDGET_PRESETS_HINT = "Accesos rápidos para Nuevo Movimiento. El color y opacidad de los widgets se ajusta manteniéndolos presionados en el escritorio."
+    const val EDIT_PRESET_TITLE = "EDITAR PLANTILLA"
     const val PRESET_NAME_LABEL = "NOMBRE"
     const val PRESET_AMOUNT_LABEL = "MONTO"
     const val PRESET_CURRENCY_LABEL = "MONEDA"
     const val PRESET_CATEGORY_LABEL = "CATEGORÍA"
-    const val PRESET_SAVE_CTA = "GUARDAR PRESET"
+    const val PRESET_SAVE_CTA = "GUARDAR PLANTILLA"
 
     const val BASE_CURRENCY_LABEL = "Moneda base"
     const val BASE_CURRENCY_FIXED = "Fija"

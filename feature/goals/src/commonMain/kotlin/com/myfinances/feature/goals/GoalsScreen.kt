@@ -62,6 +62,7 @@ import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.color.onColorFor
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.BiyuyoBottomSheet
+import com.myfinances.ui.modal.NothingFullScreenForm
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -176,10 +177,16 @@ fun GoalsScreen(
                                 size = 18.dp,
                             )
                         }
-                        BasicText(
-                            text = "Metas",
-                            style = typography.headline.copy(color = colors.onSurface),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        ) {
+                            Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                            BasicText(
+                                text = "METAS",
+                                style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                            )
+                        }
                     }
 
                     Box(
@@ -336,8 +343,9 @@ fun GoalsScreen(
             }
         }
 
-        BiyuyoBottomSheet(
+        NothingFullScreenForm(
             visible = showCreateSheet,
+            title = "NUEVA META",
             onDismiss = { showCreateSheet = false },
         ) {
             CreateGoalSheetContent(
@@ -850,19 +858,9 @@ private fun CreateGoalSheetContent(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(
-            text = "Nueva meta de ahorro",
-            style = typography.headline.copy(color = colors.onSurface),
-        )
-
         BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
         Box(
             modifier = Modifier

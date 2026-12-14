@@ -2,14 +2,18 @@ package com.myfinances.feature.reports
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -56,6 +61,8 @@ import com.myfinances.money.Money
 import com.myfinances.money.MoneyDisplayFormatter
 import com.myfinances.money.MoneySign
 import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
+import com.myfinances.ui.divider.NothingDottedVerticalDivider
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.BiyuyoBottomSheet
 import kotlinx.datetime.LocalDate
@@ -65,10 +72,10 @@ import org.koin.compose.viewmodel.koinViewModel
 /** Internal padding calibrated for Nothing report surfaces. */
 private val cardInternalPadding: Dp = 20.dp
 private val headerButtonSize: Dp = 40.dp
-private val donutCanvasSize: Dp = 224.dp
-private val donutStrokeWidth: Dp = 24.dp
-private val donutCenterAmountSize = 26.sp
-private val heatmapDotSize: Dp = 26.dp
+private val donutCanvasSize: Dp = 236.dp
+private val donutStrokeWidth: Dp = 18.dp
+private val donutInnerSafeWidth: Dp = 164.dp
+private val heatmapDotSize: Dp = 30.dp
 
 @Composable
 fun ReportsRoute(
@@ -156,10 +163,16 @@ fun ReportsScreen(
                         )
                     }
                     Column {
-                        BasicText(
-                            text = "Reportes",
-                            style = typography.headline.copy(color = colors.onSurface),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        ) {
+                            Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                            BasicText(
+                                text = "REPORTES",
+                                style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                            )
+                        }
                         if (state.activeProfileLabel != null) {
                             BasicText(
                                 text = "PERFIL · ${state.activeProfileLabel.uppercase()}",
@@ -216,110 +229,146 @@ fun ReportsScreen(
                         }
                     }
 
-                    // Kind toggle + currency selector
+                    // Borderless Kind toggle + currency selector (matches widgets & Home)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(
-                            modifier = Modifier
-                                .clip(shapes.pill)
-                                .background(colors.surface)
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            KindChip(
-                                label = "Gastos",
-                                selected = state.selectedKind == ReportKind.EXPENSES,
-                                onClick = { onSelectKind(ReportKind.EXPENSES) },
-                            )
-                            KindChip(
-                                label = "Ingresos",
-                                selected = state.selectedKind == ReportKind.INCOME,
-                                onClick = { onSelectKind(ReportKind.INCOME) },
-                            )
+                            listOf(
+                                ReportKind.EXPENSES to "GASTOS",
+                                ReportKind.INCOME to "INGRESOS",
+                            ).forEach { (kindOpt, label) ->
+                                val selected = state.selectedKind == kindOpt
+                                Column(
+                                    modifier = Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { onSelectKind(kindOpt) },
+                                    ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    BasicText(
+                                        text = label,
+                                        style = typography.monoLabel.copy(
+                                            fontSize = 10.sp,
+                                            color = if (selected) colors.onSurface else colors.onSurface3,
+                                        ),
+                                    )
+                                    if (selected) {
+                                        Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                                    } else {
+                                        Spacer(modifier = Modifier.size(4.dp))
+                                    }
+                                }
+                            }
                         }
 
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             state.availableCurrencies.forEach { curr ->
                                 val selected = curr == state.selectedCurrency
-                                Box(
-                                    modifier = Modifier
-                                        .clip(shapes.pill)
-                                        .background(if (selected) colors.surface3 else colors.surface)
-                                        .clickable { onSelectCurrency(curr) }
-                                        .padding(horizontal = spacing.sm, vertical = 6.dp),
+                                Column(
+                                    modifier = Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { onSelectCurrency(curr) },
+                                    ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     BasicText(
                                         text = curr.value,
                                         style = typography.monoLabel.copy(
-                                            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                                            fontSize = 10.sp,
+                                            color = if (selected) colors.onSurface else colors.onSurface3,
                                         ),
                                     )
+                                    if (selected) {
+                                        Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                                    } else {
+                                        Spacer(modifier = Modifier.size(4.dp))
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Debt filter strip
+                    // Borderless Debt filter strip
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         listOf(
-                            DebtFilter.ALL to "Todos",
-                            DebtFilter.EXCLUDE_DEBT to "Sin deudas",
-                            DebtFilter.ONLY_DEBT to "Solo deudas",
+                            DebtFilter.ALL to "TODOS",
+                            DebtFilter.EXCLUDE_DEBT to "SIN DEUDAS",
+                            DebtFilter.ONLY_DEBT to "SOLO DEUDAS",
                         ).forEach { (filter, label) ->
                             val selected = state.debtFilter == filter
-                            Row(
-                                modifier = Modifier
-                                    .clip(shapes.pill)
-                                    .background(if (selected) colors.surface3 else colors.surface)
-                                    .clickable { onSelectDebtFilter(filter) }
-                                    .padding(horizontal = spacing.md, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { onSelectDebtFilter(filter) },
+                                ),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                if (selected) {
-                                    Box(modifier = Modifier.size(5.dp).background(colors.primary, CircleShape))
-                                }
                                 BasicText(
                                     text = label,
-                                    style = typography.caption.copy(
-                                        color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                                    style = typography.monoLabel.copy(
+                                        fontSize = 9.5.sp,
+                                        color = if (selected) colors.onSurface else colors.onSurface3,
                                     ),
                                 )
+                                if (selected) {
+                                    Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                                } else {
+                                    Spacer(modifier = Modifier.size(4.dp))
+                                }
                             }
                         }
                     }
                 }
             }
 
+            // Unified 3-column Nothing instrument flow summary separated by vertical dotted hairlines
             item(key = "flow-summary") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
+                        .clip(shapes.card)
+                        .background(colors.surface)
+                        .padding(horizontal = spacing.md, vertical = spacing.lg),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    FlowSummaryTile(
+                    FlowSummaryColumn(
                         label = "INGRESOS",
                         value = formatMoney(state.totalIncome, forceSign = MoneySign.POSITIVE),
                         valueColor = semantic.income.fg,
                         modifier = Modifier.weight(1f),
                     )
-                    FlowSummaryTile(
+                    NothingDottedVerticalDivider(modifier = Modifier.fillMaxHeight())
+                    FlowSummaryColumn(
                         label = "GASTOS",
                         value = formatMoney(state.totalExpenses, forceSign = MoneySign.NEGATIVE),
                         valueColor = colors.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    FlowSummaryTile(
+                    NothingDottedVerticalDivider(modifier = Modifier.fillMaxHeight())
+                    FlowSummaryColumn(
                         label = "NETO",
                         value = formatMoney(
                             state.netFlow,
@@ -411,20 +460,33 @@ fun ReportsScreen(
                             }
                         }
 
+                        val formattedCenterTotal = formatMoney(activeTotal)
+                        val centerAmountFontSize = when {
+                            formattedCenterTotal.length <= 7 -> 24.sp
+                            formattedCenterTotal.length <= 10 -> 20.sp
+                            formattedCenterTotal.length <= 13 -> 16.sp
+                            else -> 13.sp
+                        }
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                            modifier = Modifier.padding(horizontal = spacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.width(donutInnerSafeWidth),
                         ) {
                             BasicText(
                                 text = if (state.selectedKind == ReportKind.EXPENSES) "TOTAL GASTOS" else "TOTAL INGRESOS",
-                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                                style = typography.monoLabel.copy(
+                                    fontSize = 9.sp,
+                                    color = colors.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                ),
+                                maxLines = 1,
                             )
                             BasicText(
-                                text = formatMoney(activeTotal),
+                                text = formattedCenterTotal,
                                 style = typography.display.copy(
-                                    fontSize = donutCenterAmountSize,
+                                    fontSize = centerAmountFontSize,
                                     color = if (state.selectedKind == ReportKind.INCOME) semantic.income.fg else colors.onSurface,
+                                    textAlign = TextAlign.Center,
                                 ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -432,7 +494,12 @@ fun ReportsScreen(
                             if (state.slices.isNotEmpty()) {
                                 BasicText(
                                     text = "${state.slices.size} categorías",
-                                    style = typography.caption.copy(color = colors.onSurfaceVariant),
+                                    style = typography.caption.copy(
+                                        fontSize = 10.sp,
+                                        color = colors.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    ),
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -663,58 +730,29 @@ private fun CategoryDrilldownSheetContent(
 }
 
 @Composable
-private fun KindChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = BiyuyoTheme.colors
-    val shapes = BiyuyoTheme.shapes
-    val typography = BiyuyoTheme.typography
-
-    Box(
-        modifier = Modifier
-            .clip(shapes.pill)
-            .background(if (selected) colors.primary else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 7.dp),
-    ) {
-        BasicText(
-            text = label,
-            style = typography.label.copy(
-                color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
-            ),
-        )
-    }
-}
-
-@Composable
-private fun FlowSummaryTile(
+private fun FlowSummaryColumn(
     label: String,
     value: String,
     valueColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
-    val shapes = BiyuyoTheme.shapes
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
 
     Column(
-        modifier = modifier
-            .clip(shapes.card)
-            .background(colors.surface)
-            .padding(horizontal = spacing.sm, vertical = spacing.md),
+        modifier = modifier.padding(horizontal = spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.xs),
     ) {
         BasicText(
             text = label,
-            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            style = typography.monoLabel.copy(fontSize = 9.sp, color = colors.onSurfaceVariant),
             maxLines = 1,
         )
         BasicText(
             text = value,
-            style = typography.bodyStrong.copy(color = valueColor),
+            style = typography.bodyStrong.copy(fontSize = 12.5.sp, color = valueColor),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -739,6 +777,16 @@ private fun SpendingHeatmapCard(
     val paddedCells: List<HeatmapDayCell?> = List(leadingEmptyDays) { null } + days
     val rows = paddedCells.chunked(7)
 
+    // Progressive Signal Red (expenses) or Income Green (income) heat scale — instantly readable by spend weight
+    val heatBase = if (kind == ReportKind.EXPENSES) colors.primary else semantic.income.fg
+    val heatLevels = listOf(
+        colors.surfaceVariant,
+        heatBase.copy(alpha = 0.22f),
+        heatBase.copy(alpha = 0.48f),
+        heatBase.copy(alpha = 0.74f),
+        heatBase,
+    )
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -753,16 +801,13 @@ private fun SpendingHeatmapCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
-                text = if (kind == ReportKind.EXPENSES) "MAPA DE CALOR DIARIO" else "INGRESOS POR DÍA",
+                text = if (kind == ReportKind.EXPENSES) "GASTO POR DÍA" else "INGRESOS POR DÍA",
                 style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
             )
-            if (selectedDay != null) {
-                val metric = if (kind == ReportKind.EXPENSES) selectedDay.spent else selectedDay.income
-                BasicText(
-                    text = "Día ${selectedDay.dayOfMonth}: ${formatMoney(metric)}",
-                    style = typography.monoLabel.copy(color = colors.onSurface),
-                )
-            }
+            BasicText(
+                text = "INTENSIDAD",
+                style = typography.monoLabel.copy(fontSize = 9.sp, color = colors.onSurface3),
+            )
         }
 
         Row(
@@ -776,7 +821,11 @@ private fun SpendingHeatmapCard(
                 ) {
                     BasicText(
                         text = header,
-                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant, textAlign = TextAlign.Center),
+                        style = typography.monoLabel.copy(
+                            fontSize = 9.5.sp,
+                            color = colors.onSurface3,
+                            textAlign = TextAlign.Center,
+                        ),
                     )
                 }
             }
@@ -794,17 +843,11 @@ private fun SpendingHeatmapCard(
                             Spacer(modifier = Modifier.size(heatmapDotSize))
                         } else {
                             val isSelected = selectedDay?.date == cell.date
-                            val bg = when (cell.intensityLevel) {
-                                4 -> if (kind == ReportKind.EXPENSES) colors.primary else semantic.income.fg
-                                3 -> colors.onSurface
-                                2 -> colors.onSurfaceVariant
-                                1 -> colors.surface3
-                                else -> colors.surfaceVariant
-                            }
-                            val fg = when (cell.intensityLevel) {
-                                4 -> onColorFor(bg)
-                                3 -> onColorFor(colors.onSurface)
-                                2 -> onColorFor(colors.onSurfaceVariant)
+                            val level = cell.intensityLevel.coerceIn(0, 4)
+                            val bg = heatLevels[level]
+                            val fg = when {
+                                level >= 3 -> onColorFor(heatBase)
+                                level >= 1 -> colors.onSurface
                                 else -> colors.onSurfaceVariant
                             }
                             Box(
@@ -812,13 +855,21 @@ private fun SpendingHeatmapCard(
                                     .size(heatmapDotSize)
                                     .clip(CircleShape)
                                     .background(bg)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier.border(1.5.dp, colors.onSurface, CircleShape)
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
                                     .clickable { onSelectDay(cell) },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 BasicText(
                                     text = cell.dayOfMonth.toString(),
                                     style = typography.caption.copy(
-                                        color = if (isSelected && cell.intensityLevel == 0) colors.onSurface else fg,
+                                        fontSize = 11.sp,
+                                        color = fg,
                                     ),
                                 )
                             }
@@ -828,31 +879,42 @@ private fun SpendingHeatmapCard(
             }
         }
 
-        // Subtle Cashio-style intensity legend
+        NothingDottedHorizontalDivider()
+
+        // Selected day readout + 5-step Signal Red / Income Green legend
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(text = "MENOS", style = typography.monoLabel.copy(color = colors.onSurface3))
-            Spacer(modifier = Modifier.size(6.dp))
-            listOf(
-                colors.surfaceVariant,
-                colors.surface3,
-                colors.onSurfaceVariant,
-                colors.onSurface,
-                if (kind == ReportKind.EXPENSES) colors.primary else semantic.income.fg,
-            ).forEach { dotColor ->
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 2.dp)
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(dotColor),
+            if (selectedDay != null) {
+                val metric = if (kind == ReportKind.EXPENSES) selectedDay.spent else selectedDay.income
+                BasicText(
+                    text = "DÍA ${selectedDay.dayOfMonth} · ${formatMoney(metric)}",
+                    style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurface),
+                )
+            } else {
+                BasicText(
+                    text = "TOCA UN DÍA",
+                    style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurface3),
                 )
             }
-            Spacer(modifier = Modifier.size(6.dp))
-            BasicText(text = "MÁS", style = typography.monoLabel.copy(color = colors.onSurface3))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText(text = "MENOR", style = typography.monoLabel.copy(fontSize = 8.5.sp, color = colors.onSurface3))
+                Spacer(modifier = Modifier.size(5.dp))
+                heatLevels.forEach { dotColor ->
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(dotColor),
+                    )
+                }
+                Spacer(modifier = Modifier.size(5.dp))
+                BasicText(text = "MAYOR", style = typography.monoLabel.copy(fontSize = 8.5.sp, color = colors.onSurface3))
+            }
         }
     }
 }

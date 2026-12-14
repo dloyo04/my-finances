@@ -239,9 +239,6 @@ private fun SourceRow(
                     style = typography.caption.copy(color = colors.onSurfaceVariant),
                 )
             }
-            if (row.isSeparateContext) {
-                SeparateContextChip()
-            }
         }
         val icon = if (isArchivedTab) PhosphorIcons.Regular.ArrowCounterClockwise else PhosphorIcons.Regular.Archive
         val description = if (isArchivedTab) {

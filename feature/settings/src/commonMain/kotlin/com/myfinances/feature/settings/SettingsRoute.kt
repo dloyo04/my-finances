@@ -20,6 +20,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SettingsRoute(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onThemeModeSelected: (AppThemeMode) -> Unit = {},
+    onBaseCurrencySelected: (String) -> Unit = {},
     widgetPresets: List<WidgetPresetItem> = emptyList(),
     onWidgetPresetSaved: (index: Int, preset: WidgetPresetItem) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
@@ -31,6 +32,7 @@ fun SettingsRoute(
         state = state,
         themeMode = themeMode,
         onThemeModeSelected = onThemeModeSelected,
+        onBaseCurrencySelected = onBaseCurrencySelected,
         widgetPresets = widgetPresets,
         onWidgetPresetSaved = onWidgetPresetSaved,
         modifier = modifier,

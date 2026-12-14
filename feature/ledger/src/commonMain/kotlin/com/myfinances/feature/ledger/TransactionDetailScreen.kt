@@ -1,5 +1,6 @@
 package com.myfinances.feature.ledger
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,19 +10,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.Tag
+import com.adamglin.phosphoricons.regular.Trash
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
@@ -42,6 +53,7 @@ import com.myfinances.ui.badge.StatusBadge
 import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.button.TonalButton
 import com.myfinances.ui.chip.Chip
+import com.myfinances.ui.color.onColorFor
 import com.myfinances.ui.detail.DetailRow
 import com.myfinances.ui.icon.BiyuyoIcon
 
@@ -60,19 +72,63 @@ fun TransactionDetailScreen(
     onRetry: () -> Unit,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onDelete: () -> Unit = {},
     onToggleDebtSettled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val detail = (state as? TransactionDetailUiState.Populated)?.detail
+    var confirmingDelete by remember(detail?.id) { mutableStateOf(false) }
+
     Column(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         TransactionDetailTopBar(
             onBack = onBack,
             onEdit = onEdit,
+            onDeleteClick = {
+                if (confirmingDelete) {
+                    onDelete()
+                } else {
+                    confirmingDelete = true
+                }
+            },
+            confirmingDelete = confirmingDelete,
             isArchived = detail?.archivedAt != null,
+            isDeletable = detail != null && detail.archivedAt == null,
             // Mirrors the guard `EditTransactionUseCase` enforces server-side (design D3) — an
             // archived or reconciliation-adjustment entry has nothing this affordance could open.
             isEditable = detail != null && detail.archivedAt == null && detail.entryType != EntryType.ADJUSTMENT,
         )
+        if (confirmingDelete) {
+            val colors = BiyuyoTheme.colors
+            val spacing = BiyuyoTheme.spacing
+            val typography = BiyuyoTheme.typography
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = spacing.xl, vertical = spacing.xs)
+                    .clip(BiyuyoTheme.shapes.pill)
+                    .background(BiyuyoTheme.semanticColors.expense.bg ?: colors.primarySoft, BiyuyoTheme.shapes.pill)
+                    .padding(horizontal = spacing.lg, vertical = spacing.sm),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "¿ELIMINAR ESTE MOVIMIENTO?",
+                    style = typography.monoLabel.copy(color = BiyuyoTheme.semanticColors.expense.fg),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.md)) {
+                    BasicText(
+                        text = "CANCELAR",
+                        modifier = Modifier.clickable { confirmingDelete = false },
+                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                    )
+                    BasicText(
+                        text = "CONFIRMAR",
+                        modifier = Modifier.clickable { onDelete() },
+                        style = typography.monoLabel.copy(color = colors.primary),
+                    )
+                }
+            }
+        }
         when (state) {
             // Not a spinner, same reasoning `DashboardScreen.Loading`/`TransactionsListScreen.Loading`
             // already document: the query is one database read, and a spinner that flashes for a
@@ -95,7 +151,10 @@ fun TransactionDetailScreen(
 private fun TransactionDetailTopBar(
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onDeleteClick: () -> Unit,
+    confirmingDelete: Boolean,
     isArchived: Boolean,
+    isDeletable: Boolean,
     isEditable: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -104,20 +163,30 @@ private fun TransactionDetailTopBar(
     val typography = BiyuyoTheme.typography
 
     Row(
-        modifier = modifier.fillMaxWidth().padding(spacing.lg),
+        modifier = modifier.fillMaxWidth().padding(horizontal = spacing.xl, vertical = spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        BiyuyoIcon(
-            icon = PhosphorIcons.Regular.ArrowLeft,
-            contentDescription = TransactionDetailLabels.BACK_CONTENT_DESCRIPTION,
-            tint = colors.onSurface,
-            modifier = Modifier.clickable(onClick = onBack),
-        )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceVariant, CircleShape)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            BiyuyoIcon(
+                icon = PhosphorIcons.Regular.ArrowLeft,
+                contentDescription = TransactionDetailLabels.BACK_CONTENT_DESCRIPTION,
+                tint = colors.onSurface,
+                size = 16.dp,
+            )
+        }
+        Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
         BasicText(
-            text = TransactionDetailLabels.TITLE,
+            text = TransactionDetailLabels.TITLE.uppercase(),
             modifier = Modifier.weight(1f),
-            style = typography.title.copy(color = colors.onSurface),
+            style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
         )
         if (isArchived) {
             StatusBadge(
@@ -126,12 +195,41 @@ private fun TransactionDetailTopBar(
             )
         }
         if (isEditable) {
-            BiyuyoIcon(
-                icon = PhosphorIcons.Regular.PencilSimple,
-                contentDescription = TransactionDetailLabels.EDIT_CONTENT_DESCRIPTION,
-                tint = colors.onSurface,
-                modifier = Modifier.clickable(onClick = onEdit),
-            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceVariant, CircleShape)
+                    .clickable(onClick = onEdit),
+                contentAlignment = Alignment.Center,
+            ) {
+                BiyuyoIcon(
+                    icon = PhosphorIcons.Regular.PencilSimple,
+                    contentDescription = TransactionDetailLabels.EDIT_CONTENT_DESCRIPTION,
+                    tint = colors.onSurface,
+                    size = 16.dp,
+                )
+            }
+        }
+        if (isDeletable) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (confirmingDelete) colors.primary else colors.surfaceVariant,
+                        CircleShape,
+                    )
+                    .clickable(onClick = onDeleteClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                BiyuyoIcon(
+                    icon = PhosphorIcons.Regular.Trash,
+                    contentDescription = "Eliminar movimiento",
+                    tint = if (confirmingDelete) onColorFor(colors.primary) else BiyuyoTheme.semanticColors.expense.fg,
+                    size = 16.dp,
+                )
+            }
         }
     }
 }

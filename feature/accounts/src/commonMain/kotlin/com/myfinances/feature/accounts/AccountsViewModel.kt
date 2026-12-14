@@ -106,7 +106,7 @@ class AccountsViewModel(
         profileId: String? = null,
         alertEnabled: Boolean = false,
         minimumBalanceRaw: String = "",
-        onSuccess: () -> Unit = {},
+        onSuccess: (createdAccountId: String) -> Unit = {},
     ) {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) {
@@ -126,11 +126,12 @@ class AccountsViewModel(
         val minimumMoney = if (effectiveAlertEnabled) Money(parsedMin!!, currency) else null
 
         viewModelScope.launch {
+            val newAccountId = Uuid.random().toString()
             runCatching {
                 val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
                 createAccountUseCase(
                     Account(
-                        id = Uuid.random().toString(),
+                        id = newAccountId,
                         name = trimmedName,
                         accountType = type,
                         currency = currency,
@@ -143,7 +144,7 @@ class AccountsViewModel(
                 )
             }.onSuccess {
                 _state.update { it.copy(message = "Cuenta creada", errorMessage = null) }
-                onSuccess()
+                onSuccess(newAccountId)
             }.onFailure { err ->
                 _state.update { it.copy(errorMessage = err.message ?: "No se pudo crear la cuenta") }
             }
@@ -154,16 +155,18 @@ class AccountsViewModel(
         accountId: String,
         name: String,
         type: AccountType,
+        currencyCode: String? = null,
         profileId: String? = null,
         alertEnabled: Boolean = false,
         minimumBalanceRaw: String = "",
         onSuccess: () -> Unit = {},
     ) {
         val existingAccount = _state.value.accounts.firstOrNull { it.account.id == accountId }?.account
+        val targetCurrency = currencyCode?.let(::CurrencyCode) ?: existingAccount?.currency
         val parsedMin = parseDecimal(minimumBalanceRaw)?.takeIf { it >= BigDecimal.ZERO }
         val effectiveAlertEnabled = alertEnabled && parsedMin != null
-        val minimumMoney = if (effectiveAlertEnabled && existingAccount != null) {
-            Money(parsedMin!!, existingAccount.currency)
+        val minimumMoney = if (effectiveAlertEnabled && targetCurrency != null) {
+            Money(parsedMin!!, targetCurrency)
         } else {
             null
         }
@@ -173,6 +176,7 @@ class AccountsViewModel(
                     accountId = accountId,
                     name = name.trim(),
                     accountType = type,
+                    currency = targetCurrency,
                     profileId = profileId,
                     updateAlert = true,
                     alertEnabled = effectiveAlertEnabled,

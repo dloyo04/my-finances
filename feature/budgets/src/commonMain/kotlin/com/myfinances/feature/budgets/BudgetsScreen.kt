@@ -67,7 +67,7 @@ import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.button.TonalButton
 import com.myfinances.ui.color.onColorFor
 import com.myfinances.ui.icon.BiyuyoIcon
-import com.myfinances.ui.modal.BiyuyoBottomSheet
+import com.myfinances.ui.modal.NothingFullScreenForm
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
 import org.koin.compose.viewmodel.koinViewModel
@@ -157,10 +157,16 @@ fun BudgetsScreen(
                                 size = 18.dp,
                             )
                         }
-                        BasicText(
-                            text = "Presupuestos",
-                            style = typography.headline.copy(color = colors.onSurface),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        ) {
+                            Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                            BasicText(
+                                text = "PRESUPUESTOS",
+                                style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                            )
+                        }
                     }
 
                     Box(
@@ -416,9 +422,10 @@ fun BudgetsScreen(
             }
         }
 
-        // Create Budget Bottom Sheet
-        BiyuyoBottomSheet(
+        // Create Budget Full-Screen Nothing OS Form
+        NothingFullScreenForm(
             visible = showCreateSheet,
+            title = "NUEVO PRESUPUESTO",
             onDismiss = { showCreateSheet = false },
         ) {
             CreateBudgetSheetContent(
@@ -432,10 +439,11 @@ fun BudgetsScreen(
             )
         }
 
-        // Edit / Delete Budget Bottom Sheet
+        // Edit / Delete Budget Full-Screen Nothing OS Form
         val currentEdit = editingRow
-        BiyuyoBottomSheet(
+        NothingFullScreenForm(
             visible = currentEdit != null,
+            title = currentEdit?.categoryName?.ifBlank { "PRESUPUESTO" } ?: "PRESUPUESTO",
             onDismiss = { editingRow = null },
         ) {
             if (currentEdit != null) {
@@ -649,19 +657,9 @@ private fun CreateBudgetSheetContent(
     var limitInput by remember { mutableStateOf("") }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(
-            text = "Nuevo presupuesto",
-            style = typography.headline.copy(color = colors.onSurface),
-        )
-
         if (categories.isEmpty()) {
             BasicText(
                 text = "Todas tus categorías de gasto ya tienen un presupuesto asignado en este mes.",
@@ -778,17 +776,9 @@ private fun EditBudgetSheetContent(
     var limitInput by remember(row.budgetId) { mutableStateOf(row.assigned.amount.toStringExpanded()) }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(
-            text = row.categoryName.ifBlank { "Presupuesto" },
-            style = typography.headline.copy(color = colors.onSurface),
-        )
         BasicText(
             text = "NUEVO LÍMITE MENSUAL (${row.assigned.currency.value})",
             style = typography.monoLabel.copy(color = colors.onSurfaceVariant),

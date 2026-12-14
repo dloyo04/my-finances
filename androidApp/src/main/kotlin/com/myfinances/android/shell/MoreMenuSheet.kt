@@ -1,5 +1,6 @@
 package com.myfinances.android.shell
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,20 +9,22 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.color.NavigationAccent
 import com.myfinances.designsystem.color.navigationAccentless
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.BiyuyoBottomSheet
 
@@ -111,24 +114,28 @@ fun MoreMenuSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    start = sheetHorizontalPadding,
-                    end = sheetHorizontalPadding,
-                    top = sheetTopPadding,
-                    bottom = dockClearance,
+                    start = spacing.xl,
+                    end = spacing.xl,
+                    top = spacing.md,
+                    bottom = spacing.xl,
                 ),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = headerGap),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                BasicText(
-                    text = MoreMenuLabels.TITLE,
-                    style = typography.title.copy(color = colors.onSurface, fontWeight = FontWeight.ExtraBold),
-                )
-                // Configuración appears twice — here and as the ninth tile.
-                // Deliberate in the reference: it is both the menu's own
-                // settings affordance and a destination like any other.
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                    BasicText(
+                        text = MoreMenuLabels.TITLE.uppercase(),
+                        style = typography.display.copy(fontSize = 16.sp, color = colors.onSurface),
+                    )
+                }
                 Row(
                     modifier = Modifier.clickable(onClick = onOpenSettings),
                     verticalAlignment = Alignment.CenterVertically,
@@ -141,21 +148,22 @@ fun MoreMenuSheet(
                         size = headerLinkGlyphSize,
                     )
                     BasicText(
-                        text = MoreMenuLabels.SETTINGS,
-                        style = typography.caption.copy(color = colors.primary, fontWeight = FontWeight.Bold),
+                        text = MoreMenuLabels.SETTINGS.uppercase(),
+                        style = typography.monoLabel.copy(color = colors.primary),
                     )
                 }
             }
 
-            // A plain Column of Rows rather than a LazyVerticalGrid: the nine
-            // entries are fixed and all on screen, and a lazy grid nested in a
-            // sheet brings its own scroll container that fights the sheet's
-            // drag-to-dismiss.
+            NothingDottedHorizontalDivider()
+
+            // Flat Nothing OS 3-column grid directly on the dot-matrix sheet (zero nested boxes)
             Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-                entries.chunked(MORE_MENU_COLUMNS).forEach { row ->
+                val rows = entries.chunked(MORE_MENU_COLUMNS)
+                rows.forEachIndexed { rowIdx, row ->
+                    if (rowIdx > 0) NothingDottedHorizontalDivider()
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
                         row.forEach { entry ->
                             MoreMenuTile(
@@ -164,8 +172,6 @@ fun MoreMenuSheet(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        // Keeps a short last row's tiles the same width as a
-                        // full row's instead of stretching them across it.
                         repeat(MORE_MENU_COLUMNS - row.size) {
                             Box(modifier = Modifier.weight(1f))
                         }
@@ -188,42 +194,36 @@ private fun MoreMenuTile(
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
-    val accent = entry.accent
-        ?: navigationAccentless(onSurfaceVariant = colors.onSurfaceVariant, surfaceVariant = colors.surfaceVariant)
 
     Column(
         modifier = modifier
-            .background(colors.surfaceVariant, RoundedCornerShape(tileRadius))
             .clickable { onSelect(entry.destination) }
-            .padding(
-                start = tileHorizontalPadding,
-                end = tileHorizontalPadding,
-                top = tileTopPadding,
-                bottom = tileBottomPadding,
-            ),
+            .padding(vertical = spacing.sm),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         Box(
             modifier = Modifier
                 .size(tileIconBoxSize)
-                .background(accent.bg, RoundedCornerShape(tileIconBoxRadius)),
+                .clip(CircleShape)
+                .background(colors.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             BiyuyoIcon(
                 icon = ShellIcons.forDestination(entry.destination),
                 contentDescription = null,
-                tint = accent.fg,
-                size = tileGlyphSize,
+                tint = colors.onSurface,
+                size = 20.dp,
             )
         }
         BasicText(
-            text = entry.label,
-            style = typography.caption.copy(
-                color = colors.onSurface,
-                fontWeight = FontWeight.Bold,
+            text = entry.label.uppercase(),
+            style = typography.monoLabel.copy(
+                fontSize = 9.5.sp,
+                color = colors.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             ),
+            maxLines = 1,
         )
     }
 }

@@ -1,8 +1,10 @@
 package com.myfinances.feature.accounts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +58,9 @@ import com.ionspin.kotlin.bignum.decimal.DecimalMode
 import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
+import com.myfinances.designsystem.color.entitySwatchFor
+import com.myfinances.designsystem.color.entitySwatches
+import com.myfinances.designsystem.color.tint
 import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.ledger.domain.Account
@@ -65,9 +72,25 @@ import com.myfinances.money.Money
 import com.myfinances.money.MoneyDisplayFormatter
 import com.myfinances.money.MoneySign
 import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.BiyuyoBottomSheet
+import com.myfinances.ui.modal.NothingFullScreenForm
+import kotlin.math.roundToInt
 import org.koin.compose.viewmodel.koinViewModel
+
+@Immutable
+data class AccountVisualStyle(
+    val colorKey: String? = null,
+    val monogram: String? = null,
+)
+
+private data class AccountDistributionSegment(
+    val label: String,
+    val colorKey: String?,
+    val fraction: Float,
+    val percent: Int,
+)
 
 private val headerCircleSize: Dp = 38.dp
 private val rowIconCircleSize: Dp = 40.dp
@@ -107,6 +130,10 @@ fun AccountsRoute(
     onToggleFavorite: (String) -> Unit = {},
     walletAccountIds: Set<String> = emptySet(),
     onSetAccountWalletFlag: (accountId: String, isWallet: Boolean) -> Unit = { _, _ -> },
+    accountVisuals: Map<String, AccountVisualStyle> = emptyMap(),
+    onSetAccountVisual: (accountId: String, colorKey: String?, monogram: String?) -> Unit = { _, _, _ -> },
+    initialCurrencyFilter: String? = null,
+    onCurrencyFilterConsumed: () -> Unit = {},
     onMutated: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AccountsViewModel = koinViewModel(),
@@ -119,8 +146,11 @@ fun AccountsRoute(
         usdtRate = usdtRate,
         favoriteAccountId = favoriteAccountId,
         walletAccountIds = walletAccountIds,
+        accountVisuals = accountVisuals,
+        initialCurrencyFilter = initialCurrencyFilter,
+        onCurrencyFilterConsumed = onCurrencyFilterConsumed,
         onToggleFavorite = onToggleFavorite,
-        onCreateAccount = { name, visualKind, currency, opening, profileId, alertEnabled, minBalance ->
+        onCreateAccount = { name, visualKind, currency, opening, profileId, alertEnabled, minBalance, colorKey, monogram ->
             viewModel.createAccount(
                 name = name,
                 type = visualKind.domainType,
@@ -129,15 +159,21 @@ fun AccountsRoute(
                 profileId = profileId,
                 alertEnabled = alertEnabled,
                 minimumBalanceRaw = minBalance,
-                onSuccess = onMutated,
+                onSuccess = { createdId ->
+                    onSetAccountWalletFlag(createdId, visualKind == VisualAccountKind.WALLET)
+                    onSetAccountVisual(createdId, colorKey, monogram)
+                    onMutated()
+                },
             )
         },
-        onEditAccount = { accountId, name, visualKind, profileId, alertEnabled, minBalance ->
+        onEditAccount = { accountId, name, visualKind, currency, profileId, alertEnabled, minBalance, colorKey, monogram ->
             onSetAccountWalletFlag(accountId, visualKind == VisualAccountKind.WALLET)
+            onSetAccountVisual(accountId, colorKey, monogram)
             viewModel.editAccount(
                 accountId = accountId,
                 name = name,
                 type = visualKind.domainType,
+                currencyCode = currency,
                 profileId = profileId,
                 alertEnabled = alertEnabled,
                 minimumBalanceRaw = minBalance,
@@ -166,6 +202,9 @@ fun AccountsScreen(
     usdtRate: BigDecimal? = null,
     favoriteAccountId: String? = null,
     walletAccountIds: Set<String> = emptySet(),
+    accountVisuals: Map<String, AccountVisualStyle> = emptyMap(),
+    initialCurrencyFilter: String? = null,
+    onCurrencyFilterConsumed: () -> Unit = {},
     onToggleFavorite: (String) -> Unit = {},
     onCreateAccount: (
         name: String,
@@ -175,14 +214,19 @@ fun AccountsScreen(
         profileId: String?,
         alertEnabled: Boolean,
         minimumBalance: String,
+        colorKey: String?,
+        monogram: String?,
     ) -> Unit,
     onEditAccount: (
         accountId: String,
         name: String,
         visualKind: VisualAccountKind,
+        currency: String,
         profileId: String?,
         alertEnabled: Boolean,
         minimumBalance: String,
+        colorKey: String?,
+        monogram: String?,
     ) -> Unit,
     onArchiveAccount: (accountId: String) -> Unit,
     onTransfer: (fromId: String, toId: String, amount: String, destAmount: String?, note: String?) -> Unit,
@@ -201,6 +245,15 @@ fun AccountsScreen(
     var currencyFilter by rememberSaveable { mutableStateOf(AccountsCurrencyFilter.ALL) }
     var sortOrder by rememberSaveable { mutableStateOf(AccountsSortOrder.FAVORITE) }
     var displayCurrencyCode by rememberSaveable { mutableStateOf("USD") }
+
+    LaunchedEffect(initialCurrencyFilter) {
+        if (initialCurrencyFilter != null) {
+            currencyFilter = AccountsCurrencyFilter.entries.firstOrNull {
+                it.code.equals(initialCurrencyFilter, ignoreCase = true)
+            } ?: AccountsCurrencyFilter.ALL
+            onCurrencyFilterConsumed()
+        }
+    }
 
     val filteredAccounts = remember(state.accounts, currencyFilter, sortOrder, favoriteAccountId, bcvUsdRate, bcvEurRate, usdtRate) {
         val matching = if (currencyFilter.code == null) {
@@ -241,7 +294,7 @@ fun AccountsScreen(
         Money(sum, CurrencyCode(displayCurrencyCode))
     }
 
-    val distributionSegments = remember(state.accounts, bcvUsdRate, bcvEurRate, usdtRate) {
+    val distributionSegments = remember(state.accounts, accountVisuals, bcvUsdRate, bcvEurRate, usdtRate) {
         val usdValues = state.accounts.map { item ->
             val usd = convertAccountAmount(
                 amount = item.balance.amount,
@@ -258,9 +311,30 @@ fun AccountsScreen(
         if (total <= BigDecimal.ZERO) {
             emptyList()
         } else {
-            usdValues.take(4).map { (item, value) ->
-                val fraction = value.divide(total, eqDecimalMode).floatValue(exactRequired = false).coerceIn(0.05f, 1f)
-                item.account.currency.value to fraction
+            val top = usdValues.take(4).map { (item, value) ->
+                val rawFrac = value.divide(total, eqDecimalMode).floatValue(exactRequired = false)
+                val visual = accountVisuals[item.account.id]
+                val shortLabel = visual?.monogram?.takeIf { it.isNotBlank() }
+                    ?: institutionMonogram(item.account.name)
+                    ?: item.account.name.trim().take(6).uppercase()
+                AccountDistributionSegment(
+                    label = shortLabel,
+                    colorKey = visual?.colorKey,
+                    fraction = rawFrac.coerceIn(0.05f, 1f),
+                    percent = (rawFrac * 100f).roundToInt().coerceAtLeast(1),
+                )
+            }
+            val restValue = usdValues.drop(4).fold(BigDecimal.ZERO) { acc, pair -> acc + pair.second }
+            if (restValue > BigDecimal.ZERO) {
+                val restFrac = restValue.divide(total, eqDecimalMode).floatValue(exactRequired = false)
+                top + AccountDistributionSegment(
+                    label = "OTRAS",
+                    colorKey = null,
+                    fraction = restFrac.coerceIn(0.05f, 1f),
+                    percent = (restFrac * 100f).roundToInt().coerceAtLeast(1),
+                )
+            } else {
+                top
             }
         }
     }
@@ -274,21 +348,27 @@ fun AccountsScreen(
                 .padding(horizontal = spacing.xl, vertical = spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.xl),
         ) {
-            // Header: Title Case "Cuentas" + circular `+` button
+            // Header: Red dot + Ndot57 "CUENTAS" + Signal Red circular `+` hardware disc
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(
-                    text = "Cuentas",
-                    style = typography.headline.copy(color = colors.onSurface),
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                    BasicText(
+                        text = "CUENTAS",
+                        style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                    )
+                }
                 Box(
                     modifier = Modifier
-                        .size(headerCircleSize)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .then(style.surfaceModifier(CircleShape, SurfaceRole.Button, tint = colors.surfaceVariant))
+                        .background(colors.primary, CircleShape)
                         .clickable {
                             onDismissMessage()
                             activeSheet = AccountsSheet.Create
@@ -298,13 +378,13 @@ fun AccountsScreen(
                     BiyuyoIcon(
                         icon = PhosphorIcons.Regular.Plus,
                         contentDescription = "Agregar cuenta",
-                        tint = colors.onSurface,
-                        size = 18.dp,
+                        tint = onColorFor(colors.primary),
+                        size = 16.dp,
                     )
                 }
             }
 
-            // Borderless total balance header + display currency toggle + segmented distribution bar
+            // Borderless total balance header + borderless display currency tabs + segmented distribution bar
             Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -313,27 +393,35 @@ fun AccountsScreen(
                 ) {
                     BasicText(
                         text = "BALANCE TOTAL",
-                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                        style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurfaceVariant),
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         listOf("USD", "EUR", "USDT").forEach { code ->
                             val active = displayCurrencyCode == code
-                            Box(
-                                modifier = Modifier
-                                    .clip(BiyuyoTheme.shapes.pill)
-                                    .background(
-                                        if (active) colors.surface3 else colors.surfaceVariant,
-                                        BiyuyoTheme.shapes.pill,
-                                    )
-                                    .clickable { displayCurrencyCode = code }
-                                    .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                            Column(
+                                modifier = Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { displayCurrencyCode = code },
+                                ),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
                                 BasicText(
                                     text = code,
                                     style = typography.monoLabel.copy(
-                                        color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                                        fontSize = 10.sp,
+                                        color = if (active) colors.onSurface else colors.onSurface3,
                                     ),
                                 )
+                                if (active) {
+                                    Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                                } else {
+                                    Spacer(modifier = Modifier.size(4.dp))
+                                }
                             }
                         }
                     }
@@ -347,48 +435,100 @@ fun AccountsScreen(
                     maxLines = 1,
                 )
 
-                // Minimalist Nothing segmented distribution bar
+                // Labeled Nothing segmented distribution bar (account share + custom color)
                 if (distributionSegments.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(distributionBarHeight),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        val segmentPalette = listOf(
-                            colors.primary,
-                            colors.onSurface,
-                            colors.onSurfaceVariant,
-                            colors.surface3,
+                    val fallbackPalette = listOf(
+                        colors.primary,
+                        colors.onSurface,
+                        colors.onSurfaceVariant,
+                        colors.surface3,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        BasicText(
+                            text = "DISTRIBUCIÓN POR CUENTA",
+                            style = typography.monoLabel.copy(fontSize = 9.sp, color = colors.onSurfaceVariant),
                         )
-                        distributionSegments.forEachIndexed { idx, (_, weight) ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(weight)
-                                    .height(distributionBarHeight)
-                                    .background(
-                                        segmentPalette[idx % segmentPalette.size],
-                                        BiyuyoTheme.shapes.pill,
-                                    ),
-                            )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(distributionBarHeight),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            distributionSegments.forEachIndexed { idx, segment ->
+                                val segColor = segment.colorKey?.let(::entitySwatchFor)?.swatch
+                                    ?: fallbackPalette[idx % fallbackPalette.size]
+                                Box(
+                                    modifier = Modifier
+                                        .weight(segment.fraction)
+                                        .height(distributionBarHeight)
+                                        .background(segColor, BiyuyoTheme.shapes.pill),
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            distributionSegments.forEachIndexed { idx, segment ->
+                                val segColor = segment.colorKey?.let(::entitySwatchFor)?.swatch
+                                    ?: fallbackPalette[idx % fallbackPalette.size]
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(modifier = Modifier.size(6.dp).background(segColor, CircleShape))
+                                    BasicText(
+                                        text = "${segment.label} ${segment.percent}%",
+                                        style = typography.monoLabel.copy(
+                                            fontSize = 9.5.sp,
+                                            color = colors.onSurfaceVariant,
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Currency filter tabs: Todas | Bs. VES | $ USD | ₮ USDT
+            // Borderless Nothing currency filter tabs with Signal Red active dot
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 AccountsCurrencyFilter.entries.forEach { filter ->
-                    NothingSelectablePill(
-                        label = filter.label,
-                        selected = currencyFilter == filter,
-                        onClick = { currencyFilter = filter },
-                    )
+                    val selected = currencyFilter == filter
+                    Column(
+                        modifier = Modifier
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { currencyFilter = filter },
+                            )
+                            .padding(vertical = spacing.xs),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        BasicText(
+                            text = filter.label.uppercase(),
+                            style = typography.monoLabel.copy(
+                                fontSize = 10.sp,
+                                color = if (selected) colors.onSurface else colors.onSurface3,
+                            ),
+                        )
+                        if (selected) {
+                            Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                        } else {
+                            Spacer(modifier = Modifier.size(4.dp))
+                        }
+                    }
                 }
             }
 
@@ -475,20 +615,12 @@ fun AccountsScreen(
                     }
                 } else {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(BiyuyoTheme.shapes.card)
-                            .then(style.surfaceModifier(BiyuyoTheme.shapes.card, SurfaceRole.Card)),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        NothingDottedHorizontalDivider()
                         filteredAccounts.forEachIndexed { index, item ->
                             if (index > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = spacing.xl)
-                                        .height(1.dp)
-                                        .background(colors.surface3),
-                                )
+                                NothingDottedHorizontalDivider()
                             }
                             val isWallet = isWalletAccount(item.account, walletAccountIds)
                             AccountGroupedRow(
@@ -496,6 +628,7 @@ fun AccountsScreen(
                                 bcvUsdRate = bcvUsdRate,
                                 isFavorite = item.account.id == favoriteAccountId,
                                 isWallet = isWallet,
+                                visualStyle = accountVisuals[item.account.id],
                                 onToggleFavorite = { onToggleFavorite(item.account.id) },
                                 onClick = {
                                     onDismissMessage()
@@ -504,6 +637,7 @@ fun AccountsScreen(
                                 },
                             )
                         }
+                        NothingDottedHorizontalDivider()
                     }
                 }
             }
@@ -511,16 +645,17 @@ fun AccountsScreen(
             Spacer(modifier = Modifier.height(dockClearance + spacing.xl))
         }
 
-        // Sheet: Create Account
-        BiyuyoBottomSheet(
+        // Full-Screen Nothing OS Form: Create Account
+        NothingFullScreenForm(
             visible = activeSheet == AccountsSheet.Create,
+            title = "NUEVA CUENTA",
             onDismiss = { activeSheet = AccountsSheet.None },
         ) {
             CreateAccountSheetContent(
                 profiles = state.profiles,
                 defaultProfileId = state.activeProfileId ?: Profile.DEFAULT_PROFILE_ID,
-                onConfirm = { name, visualKind, currency, opening, profileId, alertEnabled, minBalance ->
-                    onCreateAccount(name, visualKind, currency, opening, profileId, alertEnabled, minBalance)
+                onConfirm = { name, visualKind, currency, opening, profileId, alertEnabled, minBalance, colorKey, monogram ->
+                    onCreateAccount(name, visualKind, currency, opening, profileId, alertEnabled, minBalance, colorKey, monogram)
                     activeSheet = AccountsSheet.None
                 },
             )
@@ -554,9 +689,10 @@ fun AccountsScreen(
             )
         }
 
-        // Sheet: Edit or Archive Account
-        BiyuyoBottomSheet(
+        // Full-Screen Nothing OS Form: Edit or Archive Account
+        NothingFullScreenForm(
             visible = activeSheet == AccountsSheet.Edit && editingAccount != null,
+            title = "EDITAR CUENTA",
             onDismiss = {
                 activeSheet = AccountsSheet.None
                 editingAccount = null
@@ -568,9 +704,10 @@ fun AccountsScreen(
                     item = target,
                     profiles = state.profiles,
                     initialIsWallet = isWalletAccount(target.account, walletAccountIds),
+                    initialVisualStyle = accountVisuals[target.account.id],
                     canArchive = state.accounts.size > 1,
-                    onSave = { name, visualKind, profileId, alertEnabled, minBalance ->
-                        onEditAccount(target.account.id, name, visualKind, profileId, alertEnabled, minBalance)
+                    onSave = { name, visualKind, currency, profileId, alertEnabled, minBalance, colorKey, monogram ->
+                        onEditAccount(target.account.id, name, visualKind, currency, profileId, alertEnabled, minBalance, colorKey, monogram)
                         activeSheet = AccountsSheet.None
                         editingAccount = null
                     },
@@ -634,6 +771,7 @@ private fun AccountGroupedRow(
     bcvUsdRate: BigDecimal?,
     isFavorite: Boolean,
     isWallet: Boolean,
+    visualStyle: AccountVisualStyle?,
     onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
 ) {
@@ -656,14 +794,17 @@ private fun AccountGroupedRow(
         null
     }
 
-    val monogram = institutionMonogram(item.account.name)
+    val monogram = visualStyle?.monogram?.takeIf { it.isNotBlank() } ?: institutionMonogram(item.account.name)
+    val customSwatch = visualStyle?.colorKey?.let(::entitySwatchFor)
+    val badgeBg = customSwatch?.tint() ?: colors.surfaceVariant
+    val badgeFg = customSwatch?.swatch ?: colors.onSurface
     val kindLabel = if (isWallet) "WALLET / CRYPTO" else labelFor(item.account.accountType)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = spacing.xl, vertical = spacing.lg),
+            .padding(vertical = spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         // Line 1: Differentiated icon/monogram + FULL account name + favorite star
@@ -675,20 +816,20 @@ private fun AccountGroupedRow(
             Box(
                 modifier = Modifier
                     .size(rowIconCircleSize)
-                    .background(colors.surfaceVariant, CircleShape),
+                    .background(badgeBg, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 if (monogram != null) {
                     BasicText(
                         text = monogram,
-                        style = typography.monoLabel.copy(color = colors.onSurface),
+                        style = typography.monoLabel.copy(color = badgeFg),
                         maxLines = 1,
                     )
                 } else {
                     BiyuyoIcon(
                         icon = if (isWallet) PhosphorIcons.Regular.CurrencyBtc else iconFor(item.account.accountType),
                         contentDescription = null,
-                        tint = colors.onSurface,
+                        tint = badgeFg,
                         size = 18.dp,
                     )
                 }
@@ -790,6 +931,8 @@ private fun CreateAccountSheetContent(
         profileId: String,
         alertEnabled: Boolean,
         minimumBalance: String,
+        colorKey: String?,
+        monogram: String?,
     ) -> Unit,
 ) {
     val colors = BiyuyoTheme.colors
@@ -797,6 +940,8 @@ private fun CreateAccountSheetContent(
     val typography = BiyuyoTheme.typography
 
     var name by rememberSaveable { mutableStateOf("") }
+    var monogram by rememberSaveable { mutableStateOf("") }
+    var colorKey by rememberSaveable { mutableStateOf<String?>(null) }
     var currency by rememberSaveable { mutableStateOf("USD") }
     var visualKind by rememberSaveable { mutableStateOf(VisualAccountKind.CASH) }
     var opening by rememberSaveable { mutableStateOf("0") }
@@ -805,15 +950,22 @@ private fun CreateAccountSheetContent(
     var minimumBalance by rememberSaveable { mutableStateOf("") }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(text = "Nueva cuenta", style = typography.title.copy(color = colors.onSurface))
-
         NothingSheetInput(label = "NOMBRE", value = name, placeholder = "Ej. Banco de Venezuela", onValueChange = { name = it })
+
+        NothingSheetInput(
+            label = "SIGLAS (OPCIONAL, MÁX. 4)",
+            value = monogram,
+            placeholder = institutionMonogram(name) ?: "Ej. BDV, BIN, ₮",
+            onValueChange = { monogram = it.uppercase().take(4) },
+        )
+
+        AccountColorPickerRow(
+            selectedColorKey = colorKey,
+            onSelect = { colorKey = it },
+        )
 
         if (profiles.size > 1) {
             BasicText(text = "PERFIL", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
@@ -891,7 +1043,19 @@ private fun CreateAccountSheetContent(
 
         NothingPrimaryCta(
             label = "GUARDAR CUENTA",
-            onClick = { onConfirm(name, visualKind, currency, opening, selectedProfileId, alertEnabled, minimumBalance) },
+            onClick = {
+                onConfirm(
+                    name,
+                    visualKind,
+                    currency,
+                    opening,
+                    selectedProfileId,
+                    alertEnabled,
+                    minimumBalance,
+                    colorKey,
+                    monogram.trim().takeIf { it.isNotEmpty() },
+                )
+            },
         )
 
         Spacer(modifier = Modifier.height(dockClearance))
@@ -1044,13 +1208,17 @@ private fun EditAccountSheetContent(
     item: AccountBalanceItem,
     profiles: List<Profile>,
     initialIsWallet: Boolean,
+    initialVisualStyle: AccountVisualStyle?,
     canArchive: Boolean,
     onSave: (
         name: String,
         visualKind: VisualAccountKind,
+        currency: String,
         profileId: String,
         alertEnabled: Boolean,
         minimumBalance: String,
+        colorKey: String?,
+        monogram: String?,
     ) -> Unit,
     onArchive: () -> Unit,
 ) {
@@ -1060,6 +1228,9 @@ private fun EditAccountSheetContent(
     val typography = BiyuyoTheme.typography
 
     var name by remember(item.account.id) { mutableStateOf(item.account.name) }
+    var currency by remember(item.account.id) { mutableStateOf(item.account.currency.value) }
+    var monogram by remember(item.account.id) { mutableStateOf(initialVisualStyle?.monogram.orEmpty()) }
+    var colorKey by remember(item.account.id) { mutableStateOf(initialVisualStyle?.colorKey) }
     var selectedProfileId by remember(item.account.id) { mutableStateOf(item.account.profileId) }
     var alertEnabled by remember(item.account.id) { mutableStateOf(item.account.alertEnabled) }
     var minimumBalance by remember(item.account.id) {
@@ -1081,14 +1252,9 @@ private fun EditAccountSheetContent(
     var confirmingArchive by remember(item.account.id) { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(text = "Editar cuenta", style = typography.title.copy(color = colors.onSurface))
-
         NothingSheetInput(
             label = "NOMBRE",
             value = name,
@@ -1096,10 +1262,34 @@ private fun EditAccountSheetContent(
             onValueChange = { name = it },
         )
 
-        BasicText(
-            text = "MONEDA · ${item.account.currency.value} (NO MODIFICABLE)",
-            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+        NothingSheetInput(
+            label = "SIGLAS (OPCIONAL, MÁX. 4)",
+            value = monogram,
+            placeholder = institutionMonogram(name) ?: "Ej. BDV, BIN, ₮",
+            onValueChange = { monogram = it.uppercase().take(4) },
         )
+
+        AccountColorPickerRow(
+            selectedColorKey = colorKey,
+            onSelect = { colorKey = it },
+        )
+
+        BasicText(text = "MONEDA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            listOf("USD", "VES", "USDT", "EUR").forEach { code ->
+                NothingSelectablePill(
+                    label = code,
+                    selected = currency == code,
+                    onClick = { currency = code },
+                )
+            }
+        }
+        if (currency != item.account.currency.value) {
+            BasicText(
+                text = "Se actualizará la moneda de la cuenta y su saldo inicial a $currency.",
+                style = typography.caption.copy(color = colors.primary),
+            )
+        }
 
         BasicText(text = "TIPO", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
         Row(
@@ -1145,7 +1335,7 @@ private fun EditAccountSheetContent(
         }
         if (alertEnabled) {
             NothingSheetInput(
-                label = "SALDO MÍNIMO (${item.account.currency.value})",
+                label = "SALDO MÍNIMO ($currency)",
                 value = minimumBalance,
                 placeholder = "Ej. 50.00",
                 keyboardType = KeyboardType.Decimal,
@@ -1155,7 +1345,18 @@ private fun EditAccountSheetContent(
 
         NothingPrimaryCta(
             label = "GUARDAR CAMBIOS",
-            onClick = { onSave(name, visualKind, selectedProfileId, alertEnabled, minimumBalance) },
+            onClick = {
+                onSave(
+                    name,
+                    visualKind,
+                    currency,
+                    selectedProfileId,
+                    alertEnabled,
+                    minimumBalance,
+                    colorKey,
+                    monogram.trim().takeIf { it.isNotEmpty() },
+                )
+            },
         )
 
         if (canArchive) {
@@ -1188,6 +1389,66 @@ private fun EditAccountSheetContent(
         }
 
         Spacer(modifier = Modifier.height(dockClearance))
+    }
+}
+
+@Composable
+private fun AccountColorPickerRow(
+    selectedColorKey: String?,
+    onSelect: (String?) -> Unit,
+) {
+    val colors = BiyuyoTheme.colors
+    val spacing = BiyuyoTheme.spacing
+    val typography = BiyuyoTheme.typography
+
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        BasicText(text = "COLOR", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Neutral default option
+            val neutralSelected = selectedColorKey == null
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceVariant, CircleShape)
+                    .then(
+                        if (neutralSelected) Modifier.border(2.dp, colors.primary, CircleShape) else Modifier,
+                    )
+                    .clickable { onSelect(null) },
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = "—",
+                    style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurfaceVariant),
+                )
+            }
+            entitySwatches.forEach { swatch ->
+                val isSelected = selectedColorKey == swatch.key
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(swatch.swatch, CircleShape)
+                        .then(
+                            if (isSelected) Modifier.border(2.dp, colors.onSurface, CircleShape) else Modifier,
+                        )
+                        .clickable { onSelect(swatch.key) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .background(onColorFor(swatch.swatch), CircleShape),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

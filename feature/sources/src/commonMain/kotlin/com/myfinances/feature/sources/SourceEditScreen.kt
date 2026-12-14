@@ -168,12 +168,6 @@ fun SourceEditScreen(
                     nameFor = { it.key },
                 )
             }
-
-            SeparateContextCard(
-                checked = state.isSeparateContext,
-                description = SourceEditLabels.separateContextDescription(state),
-                onCheckedChange = onSeparateContextChange,
-            )
         }
 
         PinnedSaveBar(

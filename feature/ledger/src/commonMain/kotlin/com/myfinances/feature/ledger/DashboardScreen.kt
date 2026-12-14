@@ -3,19 +3,22 @@ package com.myfinances.feature.ledger
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -34,7 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,8 +46,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.ArrowsLeftRight
 import com.adamglin.phosphoricons.regular.CaretDown
-import com.adamglin.phosphoricons.regular.CaretRight
 import com.adamglin.phosphoricons.regular.Eye
 import com.adamglin.phosphoricons.regular.EyeSlash
 import com.adamglin.phosphoricons.regular.Plus
@@ -57,9 +60,10 @@ import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.myfinances.designsystem.BiyuyoTheme
 import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.color.BiyuyoSemanticColors
+import com.myfinances.designsystem.color.entitySwatchFor
 import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.dimension.emptyStateIconSize
-import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
+import com.myfinances.designsystem.icon.entityIconFor
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.ledger.domain.AlertLevel
 import com.myfinances.ledger.domain.EntryType
@@ -72,8 +76,15 @@ import com.myfinances.reporting.domain.DashboardHome
 import com.myfinances.reporting.domain.RecentEntry
 import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
+import com.myfinances.ui.divider.NothingDottedVerticalDivider
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.BiyuyoBottomSheet
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 
 internal const val dashboardEntryRowTestTag = "DashboardRecentEntryRow"
 
@@ -99,17 +110,28 @@ data class DashboardRatesStrip(
     val usdtRate: BigDecimal? = null,
 )
 
-private val headerIconCircleSize: Dp = 38.dp
-private val flowBadgeSize: Dp = 28.dp
-private val entryBadgeSize: Dp = 38.dp
-private val balanceCardMinWidth: Dp = 196.dp
-private val balanceCardPadding: Dp = 20.dp
-private val trendChartHeight: Dp = 44.dp
+/** Calibrated header status dot matching the Nothing OS widgets (`6dp`). */
+private val headerStatusDotSize: Dp = 6.dp
 
-private val heroAmountFontSize = 42.sp
-private val balanceCardAmountFontSize = 22.sp
-private val flowAmountFontSize = 20.sp
-private val rowAmountFontSize = 15.sp
+/** Active tab dot beneath borderless currency selectors (`4dp`, matching widgets). */
+private val activeTabDotSize: Dp = 4.dp
+
+/** Circular privacy toggle & converter hardware disc diameter (`34dp`). */
+private val hardwareDiscSize: Dp = 34.dp
+
+/** Internal padding for Nothing instrument panels on Home (`20dp` per design spec). */
+private val instrumentPanelPadding: Dp = 20.dp
+
+/** Height of the minimalist dot-matrix trend chart beneath the hero balance. */
+private val trendChartHeight: Dp = 42.dp
+
+/** Height of vertical dotted ticks separating rate columns. */
+private val rateTickHeight: Dp = 24.dp
+
+private val heroAmountFontSize = 44.sp
+private val flowAmountFontSize = 22.sp
+private val balanceRowAmountFontSize = 14.sp
+private val rowAmountFontSize = 14.sp
 private val rateStripValueFontSize = 13.sp
 
 private val consolidationDecimalMode = DecimalMode(
@@ -118,13 +140,14 @@ private val consolidationDecimalMode = DecimalMode(
 )
 
 /**
- * Clean Nothing OS Home screen:
- * - Hero consolidated balance breathing directly on the dot-matrix canvas (no box-in-box)
- *   with interactive display currency switcher (`USD` / `EUR` / `USDT`), monthly net delta,
- *   and minimalist dot-matrix trend chart.
- * - Horizontally scrollable native-currency balance cards ("Mis balances") with zero truncation.
- * - Clean monthly income & expense cards (no decorative dot clutter).
- * - Live rates strip -> Converter, and rich recent-movements cards (category/note + account + time).
+ * Nothing OS Home screen aligned 1:1 with the Converter & Quick Entry widgets:
+ * - Minimal header: Signal Red status dot + Ndot57 brand/profile title + circular eye toggle.
+ * - Borderless hero consolidated balance breathing on the dot-matrix canvas with borderless
+ *   currency tabs (`USD` · `EUR` · `USDT` + red active dot), monthly net delta, and dot-matrix trend.
+ * - Unified Balance & Flow instrument card: monthly income/expense split by a vertical dotted
+ *   axis above native-currency rows (`USD`, `VES`, `USDT`, `EUR`) separated by dotted hairlines.
+ * - Live rates instrument strip with dotted ticks + Signal Red circular `⇄` disc -> Converter.
+ * - Single grouped Recent Movements panel with dotted hairlines (zero stacked card clutter).
  */
 @Composable
 fun DashboardScreen(
@@ -135,6 +158,7 @@ fun DashboardScreen(
     onEntryClick: (String) -> Unit = {},
     onSeeAllTransactions: () -> Unit = {},
     onOpenConverter: () -> Unit = {},
+    onOpenAccounts: (currencyCode: String?) -> Unit = {},
     ratesStrip: DashboardRatesStrip? = null,
     profiles: List<DashboardProfileOption> = emptyList(),
     activeProfileId: String? = null,
@@ -161,6 +185,7 @@ fun DashboardScreen(
                 onEntryClick = onEntryClick,
                 onSeeAllTransactions = onSeeAllTransactions,
                 onOpenConverter = onOpenConverter,
+                onOpenAccounts = onOpenAccounts,
                 ratesStrip = ratesStrip,
                 profiles = profiles,
                 activeProfileId = activeProfileId,
@@ -203,19 +228,13 @@ private fun DashboardHeader(
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
-    val style = LocalSurfaceStyle.current
 
     val activeProfile = profiles.firstOrNull { it.id == activeProfileId }
-    val profileTitle = when {
-        profiles.isEmpty() -> DashboardLabels.BRAND_TITLE
-        activeProfileId == null -> "Todos"
-        activeProfile != null -> activeProfile.name
-        else -> DashboardLabels.BRAND_TITLE
-    }
-    val initials = when {
-        profiles.isEmpty() -> "BY"
-        activeProfileId == null -> "ALL"
-        else -> profileTitle.trim().take(2).uppercase().ifEmpty { "PE" }
+    val titleText = when {
+        profiles.isEmpty() -> DashboardLabels.BRAND_TITLE.uppercase()
+        activeProfileId == null -> "TODOS"
+        activeProfile != null -> activeProfile.name.uppercase()
+        else -> DashboardLabels.BRAND_TITLE.uppercase()
     }
 
     Row(
@@ -223,58 +242,61 @@ private fun DashboardHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (profiles.isEmpty()) {
-            BasicText(
-                text = DashboardLabels.BRAND_TITLE,
-                style = typography.headline.copy(color = colors.onSurface),
-            )
-        } else {
-            Row(
-                modifier = Modifier
-                    .clip(BiyuyoTheme.shapes.pill)
-                    .clickable(onClick = onOpenProfileSwitcher)
-                    .padding(end = spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(headerIconCircleSize)
-                        .background(colors.surface3, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = initials,
-                        style = typography.monoLabel.copy(color = colors.onSurface),
-                    )
-                }
-                BasicText(
-                    text = profileTitle,
-                    style = typography.headline.copy(color = colors.onSurface),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier
+                .then(
+                    if (profiles.isNotEmpty()) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onOpenProfileSwitcher,
+                        )
+                    } else {
+                        Modifier
+                    },
                 )
+                .padding(vertical = spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(headerStatusDotSize)
+                    .clip(CircleShape)
+                    .background(colors.primary),
+            )
+            BasicText(
+                text = titleText,
+                style = typography.display.copy(
+                    fontSize = 18.sp,
+                    color = colors.onSurface,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (profiles.isNotEmpty()) {
                 BiyuyoIcon(
                     icon = PhosphorIcons.Regular.CaretDown,
                     contentDescription = "Cambiar perfil",
                     tint = colors.onSurfaceVariant,
-                    size = 16.dp,
+                    size = 14.dp,
                 )
             }
         }
+
         Box(
             modifier = Modifier
-                .size(headerIconCircleSize)
+                .size(hardwareDiscSize)
                 .clip(CircleShape)
-                .then(style.surfaceModifier(CircleShape, SurfaceRole.Button, tint = colors.surfaceVariant))
+                .background(if (privacyHidden) colors.primary else colors.surfaceVariant, CircleShape)
                 .clickable(onClick = onTogglePrivacy),
             contentAlignment = Alignment.Center,
         ) {
             BiyuyoIcon(
                 icon = if (privacyHidden) PhosphorIcons.Regular.EyeSlash else PhosphorIcons.Regular.Eye,
                 contentDescription = DashboardLabels.TOGGLE_PRIVACY,
-                tint = colors.onSurface,
-                size = 18.dp,
+                tint = if (privacyHidden) onColorFor(colors.primary) else colors.onSurface,
+                size = 16.dp,
             )
         }
     }
@@ -301,20 +323,26 @@ private fun ProfileSwitcherSheetContent(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicText(
-                text = if (creating) "Nuevo perfil" else "Perfiles",
-                style = typography.title.copy(color = colors.onSurface),
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
+                BasicText(
+                    text = if (creating) "NUEVO PERFIL" else "PERFILES",
+                    style = typography.display.copy(fontSize = 15.sp, color = colors.onSurface),
+                )
+            }
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(hardwareDiscSize)
                     .clip(CircleShape)
                     .background(if (creating) colors.surface3 else colors.primary, CircleShape)
                     .clickable { creating = !creating },
@@ -324,10 +352,12 @@ private fun ProfileSwitcherSheetContent(
                     icon = if (creating) PhosphorIcons.Regular.X else PhosphorIcons.Regular.Plus,
                     contentDescription = "Crear perfil",
                     tint = if (creating) colors.onSurface else onColorFor(colors.primary),
-                    size = 16.dp,
+                    size = 15.dp,
                 )
             }
         }
+
+        NothingDottedHorizontalDivider()
 
         if (creating) {
             BasicTextField(
@@ -335,34 +365,53 @@ private fun ProfileSwitcherSheetContent(
                 onValueChange = { newName = it },
                 singleLine = true,
                 cursorBrush = SolidColor(colors.primary),
-                textStyle = typography.bodyStrong.copy(color = colors.onSurface),
+                textStyle = typography.bodyStrong.copy(fontSize = 16.sp, color = colors.onSurface),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surfaceVariant, BiyuyoTheme.shapes.formCard)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
+                    .padding(vertical = spacing.xs),
                 decorationBox = { inner ->
                     if (newName.isEmpty()) {
-                        BasicText(text = "Ej. Negocio, Pareja, Viaje", style = typography.body.copy(color = colors.onSurface3))
+                        BasicText(
+                            text = "Ej. Negocio, Pareja, Viaje",
+                            style = typography.body.copy(fontSize = 16.sp, color = colors.onSurface3),
+                        )
                     }
                     inner()
                 },
             )
 
-            BasicText(text = "MONEDA PRINCIPAL", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            NothingDottedHorizontalDivider()
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 listOf("USD", "VES", "USDT", "EUR").forEach { code ->
                     val active = newCurrency == code
-                    Box(
+                    Column(
                         modifier = Modifier
-                            .clip(BiyuyoTheme.shapes.pill)
-                            .background(if (active) colors.surface3 else colors.surfaceVariant, BiyuyoTheme.shapes.pill)
-                            .clickable { newCurrency = code }
-                            .padding(horizontal = spacing.md, vertical = spacing.sm),
+                            .weight(1f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { newCurrency = code },
+                            )
+                            .padding(vertical = spacing.xs),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
                     ) {
                         BasicText(
                             text = code,
-                            style = typography.monoLabel.copy(color = if (active) colors.onSurface else colors.onSurfaceVariant),
+                            style = typography.monoLabel.copy(
+                                color = if (active) colors.onSurface else colors.onSurface3,
+                            ),
                         )
+                        if (active) {
+                            Box(modifier = Modifier.size(activeTabDotSize).background(colors.primary, CircleShape))
+                        } else {
+                            Spacer(modifier = Modifier.size(activeTabDotSize))
+                        }
                     }
                 }
             }
@@ -383,98 +432,84 @@ private fun ProfileSwitcherSheetContent(
             ) {
                 BasicText(
                     text = "CREAR PERFIL",
-                    style = typography.monoLabel.copy(color = if (valid) onColorFor(colors.primary) else colors.onSurface3),
+                    style = typography.monoLabel.copy(
+                        color = if (valid) onColorFor(colors.primary) else colors.onSurface3,
+                    ),
                 )
             }
         } else {
-            // Option 0: Global consolidated view ("Todos los perfiles")
-            val allActive = activeProfileId == null
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(BiyuyoTheme.shapes.formCard)
-                    .background(if (allActive) colors.surface3 else colors.surfaceVariant, BiyuyoTheme.shapes.formCard)
-                    .clickable { onSelect(null) }
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier.size(36.dp).background(colors.surface, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(text = "ALL", style = typography.monoLabel.copy(color = colors.onSurface))
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        BasicText(text = "Todos los perfiles", style = typography.bodyStrong.copy(color = colors.onSurface))
-                        BasicText(text = "CONSOLIDADO GLOBAL", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-                    }
-                }
-                if (allActive) {
-                    Box(modifier = Modifier.size(8.dp).background(colors.primary, CircleShape))
-                }
-            }
-
-            // Individual profiles
-            profiles.forEach { profile ->
-                val active = activeProfileId == profile.id
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val allActive = activeProfileId == null
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(BiyuyoTheme.shapes.formCard)
-                        .background(if (active) colors.surface3 else colors.surfaceVariant, BiyuyoTheme.shapes.formCard)
-                        .clickable { onSelect(profile.id) }
-                        .padding(horizontal = spacing.lg, vertical = spacing.md),
+                        .clickable { onSelect(null) }
+                        .padding(vertical = spacing.md),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        BasicText(
+                            text = "Todos los perfiles",
+                            style = typography.bodyStrong.copy(
+                                color = if (allActive) colors.onSurface else colors.onSurfaceVariant,
+                            ),
+                        )
+                        BasicText(
+                            text = "CONSOLIDADO GLOBAL",
+                            style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurface3),
+                        )
+                    }
+                    if (allActive) {
+                        Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
+                    }
+                }
+
+                profiles.forEach { profile ->
+                    NothingDottedHorizontalDivider()
+                    val active = activeProfileId == profile.id
                     Row(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(profile.id) }
+                            .padding(vertical = spacing.md),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(
-                            modifier = Modifier.size(36.dp).background(colors.surface, CircleShape),
-                            contentAlignment = Alignment.Center,
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             BasicText(
-                                text = profile.name.trim().take(2).uppercase(),
-                                style = typography.monoLabel.copy(color = colors.onSurface),
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            BasicText(
                                 text = profile.name,
-                                style = typography.bodyStrong.copy(color = colors.onSurface),
+                                style = typography.bodyStrong.copy(
+                                    color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                                ),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             BasicText(
-                                text = "MONEDA · ${profile.defaultCurrency}",
-                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                                text = "MONEDA / ${profile.defaultCurrency}",
+                                style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurface3),
                             )
                         }
-                    }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (!profile.isDefault) {
-                            BiyuyoIcon(
-                                icon = PhosphorIcons.Regular.Trash,
-                                contentDescription = "Archivar perfil",
-                                tint = colors.onSurfaceVariant,
-                                size = 16.dp,
-                                modifier = Modifier.clickable { onArchive(profile.id) },
-                            )
-                        }
-                        if (active) {
-                            Box(modifier = Modifier.size(8.dp).background(colors.primary, CircleShape))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (!profile.isDefault) {
+                                BiyuyoIcon(
+                                    icon = PhosphorIcons.Regular.Trash,
+                                    contentDescription = "Archivar perfil",
+                                    tint = colors.onSurfaceVariant,
+                                    size = 16.dp,
+                                    modifier = Modifier.clickable { onArchive(profile.id) },
+                                )
+                            }
+                            if (active) {
+                                Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
+                            }
                         }
                     }
                 }
@@ -517,7 +552,7 @@ private fun DashboardEmptyState(
             onOpenProfileSwitcher = onOpenProfileSwitcher,
         )
 
-        LiveRatesStrip(ratesStrip = ratesStrip, onClick = onOpenConverter)
+        LiveRatesInstrumentStrip(ratesStrip = ratesStrip, onClick = onOpenConverter)
 
         Column(
             modifier = Modifier
@@ -577,6 +612,7 @@ private fun DashboardPopulatedState(
     onEntryClick: (String) -> Unit,
     onSeeAllTransactions: () -> Unit,
     onOpenConverter: () -> Unit,
+    onOpenAccounts: (currencyCode: String?) -> Unit,
     ratesStrip: DashboardRatesStrip?,
     profiles: List<DashboardProfileOption>,
     activeProfileId: String?,
@@ -587,6 +623,7 @@ private fun DashboardPopulatedState(
     val colors = BiyuyoTheme.colors
     val semanticColors = BiyuyoTheme.semanticColors
     val typography = BiyuyoTheme.typography
+    val style = LocalSurfaceStyle.current
     var privacyHidden by rememberSaveable { mutableStateOf(false) }
     var displayCurrencyCode by rememberSaveable { mutableStateOf("USD") }
 
@@ -606,14 +643,25 @@ private fun DashboardPopulatedState(
     val netSavings = home.summary.totalIncome.amount - home.summary.totalExpenses.amount
     val netFormatted = MoneyDisplayFormatter.format(Money(netSavings, home.summary.reportingCurrency))
 
-    val trendLevels = computeDotTrendLevels(home.recentEntries, consolidatedBalance.amount)
+    val trendPoints = remember(home.recentEntries, consolidatedBalance, displayCurrencyCode, ratesStrip) {
+        computeBalanceEvolution14Days(
+            recentEntries = home.recentEntries,
+            currentBalance = consolidatedBalance.amount,
+            displayCurrency = displayCurrencyCode,
+            ratesStrip = ratesStrip,
+            today = home.summary.to,
+        )
+    }
+    var selectedTrendIdx by rememberSaveable { mutableStateOf(-1) }
+    val activeTrendIdx = if (selectedTrendIdx in trendPoints.indices) selectedTrendIdx else trendPoints.lastIndex
+    val activeTrendPoint = trendPoints.getOrNull(activeTrendIdx)
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = spacing.lg),
+            .padding(horizontal = spacing.xl, vertical = spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.xl),
     ) {
         DashboardHeader(
@@ -622,36 +670,34 @@ private fun DashboardPopulatedState(
             profiles = profiles,
             activeProfileId = activeProfileId,
             onOpenProfileSwitcher = onOpenProfileSwitcher,
-            modifier = Modifier.padding(horizontal = spacing.xl),
         )
 
-        // Low-balance alerts banner (BalanceAlertService)
+        // Low-balance alerts panel (BalanceAlertService)
         if (home.lowBalanceAlerts.isNotEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spacing.xl)
-                    .clip(BiyuyoTheme.shapes.card)
-                    .background(colors.surfaceVariant, BiyuyoTheme.shapes.card)
-                    .padding(spacing.lg),
+                    .then(style.surfaceModifier(BiyuyoTheme.shapes.card, SurfaceRole.Card))
+                    .padding(instrumentPanelPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(modifier = Modifier.size(8.dp).background(colors.primary, CircleShape))
+                    Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
                     BasicText(
                         text = "ALERTA DE SALDO MÍNIMO",
                         style = typography.monoLabel.copy(color = colors.primary),
                     )
                 }
-                home.lowBalanceAlerts.forEach { alert ->
+                home.lowBalanceAlerts.forEachIndexed { idx, alert ->
+                    if (idx > 0) NothingDottedHorizontalDivider()
                     val currentFmt = MoneyDisplayFormatter.format(alert.currentBalance)
                     val minFmt = MoneyDisplayFormatter.format(alert.minimumBalance)
                     val statusLabel = if (alert.level == AlertLevel.CRITICAL) "POR DEBAJO" else "CERCA"
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -663,8 +709,8 @@ private fun DashboardPopulatedState(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             BasicText(
-                                text = "Mínimo: ${minFmt.symbol} ${minFmt.amount} · $statusLabel",
-                                style = typography.caption.copy(color = colors.onSurfaceVariant),
+                                text = "MÍN ${minFmt.symbol} ${minFmt.amount} · $statusLabel",
+                                style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
                             )
                         }
                         BasicText(
@@ -680,9 +726,7 @@ private fun DashboardPopulatedState(
 
         // 1. Borderless Hero Balance breathing directly on the dot-matrix canvas
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.xl),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
             Row(
@@ -691,34 +735,42 @@ private fun DashboardPopulatedState(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 BasicText(
-                    text = "${DashboardLabels.CONSOLIDATED_BALANCE} · $monthTag",
-                    style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                    text = "BALANCE / $monthTag",
+                    style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurfaceVariant),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                // Borderless Nothing currency tabs with Signal Red active dot underneath (matches widgets)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     listOf("USD", "EUR", "USDT").forEach { code ->
                         val active = displayCurrencyCode == code
-                        Box(
-                            modifier = Modifier
-                                .clip(BiyuyoTheme.shapes.pill)
-                                .background(
-                                    if (active) colors.surface3 else colors.surfaceVariant,
-                                    BiyuyoTheme.shapes.pill,
-                                )
-                                .clickable { displayCurrencyCode = code }
-                                .padding(horizontal = spacing.sm, vertical = spacing.xs),
+                        Column(
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { displayCurrencyCode = code },
+                            ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             BasicText(
                                 text = code,
                                 style = typography.monoLabel.copy(
-                                    color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                                    fontSize = 10.sp,
+                                    color = if (active) colors.onSurface else colors.onSurface3,
                                 ),
                             )
+                            if (active) {
+                                Box(modifier = Modifier.size(activeTabDotSize).background(colors.primary, CircleShape))
+                            } else {
+                                Spacer(modifier = Modifier.size(activeTabDotSize))
+                            }
                         }
                     }
                 }
             }
 
-            // No redundant '+' sign on positive balances
             val heroSign = if (heroFormatted.sign == MoneySign.NEGATIVE) "−" else ""
             val balanceLine = if (privacyHidden) {
                 "${heroFormatted.symbol} ${DashboardLabels.MASKED_BALANCE}"
@@ -727,13 +779,17 @@ private fun DashboardPopulatedState(
             }
             BasicText(
                 text = balanceLine,
-                modifier = Modifier.clickable {
-                    displayCurrencyCode = when (displayCurrencyCode) {
-                        "USD" -> "EUR"
-                        "EUR" -> "USDT"
-                        else -> "USD"
-                    }
-                },
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        displayCurrencyCode = when (displayCurrencyCode) {
+                            "USD" -> "EUR"
+                            "EUR" -> "USDT"
+                            else -> "USD"
+                        }
+                    },
+                ),
                 style = typography.display.copy(
                     fontSize = heroAmountFontSize,
                     color = colors.onSurface,
@@ -742,7 +798,7 @@ private fun DashboardPopulatedState(
                 softWrap = false,
             )
 
-            // Monthly net flow delta + live reference rate line
+            // Monthly net flow delta + live reference rate
             val netSign = when (netFormatted.sign) {
                 MoneySign.POSITIVE -> "+"
                 MoneySign.NEGATIVE -> "−"
@@ -783,118 +839,286 @@ private fun DashboardPopulatedState(
                 )
             }
 
-            // Minimalist Nothing dot-matrix trend chart
-            DotMatrixTrendChart(
-                levels = trendLevels,
-                activeColor = colors.onSurface,
-                accentColor = colors.primary,
-                inactiveColor = colors.surface3,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = spacing.xs)
-                    .height(trendChartHeight),
-            )
-        }
-
-        // 2. "Mis balances": Horizontally scrollable native-currency cards (zero truncation)
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-            BasicText(
-                text = DashboardLabels.MY_BALANCES,
-                modifier = Modifier.padding(horizontal = spacing.xl),
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.xl),
-                horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            // Labeled, interactive 14-day balance evolution dot-matrix chart
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
-                currencyBuckets.forEach { bucket ->
-                    NativeBalanceCard(
-                        bucket = bucket,
-                        privacyHidden = privacyHidden,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    BasicText(
+                        text = "EVOLUCIÓN · 14 DÍAS",
+                        style = typography.monoLabel.copy(fontSize = 9.sp, color = colors.onSurfaceVariant),
+                    )
+                    if (activeTrendPoint != null) {
+                        val ptFmt = MoneyDisplayFormatter.format(Money(activeTrendPoint.balance, displayCurrency))
+                        val ptSign = if (ptFmt.sign == MoneySign.NEGATIVE) "−" else ""
+                        val dateTag = if (activeTrendIdx == trendPoints.lastIndex) "HOY" else formatShortDayMonth(activeTrendPoint.date)
+                        val valueTag = if (privacyHidden) {
+                            "${ptFmt.symbol} ${DashboardLabels.MASKED_SHORT}"
+                        } else {
+                            "$ptSign${ptFmt.symbol} ${ptFmt.amount}"
+                        }
+                        BasicText(
+                            text = "$dateTag · $valueTag",
+                            style = typography.monoLabel.copy(
+                                fontSize = 9.5.sp,
+                                color = if (selectedTrendIdx in trendPoints.indices) colors.primary else colors.onSurface,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                DotMatrixTrendChart(
+                    levels = trendPoints.map { it.level },
+                    selectedIndex = activeTrendIdx,
+                    activeColor = colors.onSurface,
+                    accentColor = colors.primary,
+                    inactiveColor = colors.surface3,
+                    onSelectColumn = { idx ->
+                        selectedTrendIdx = if (selectedTrendIdx == idx) -1 else idx
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(trendChartHeight),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val startLabel = trendPoints.firstOrNull()?.let { formatShortDayMonth(it.date) } ?: "HACE 14D"
+                    BasicText(
+                        text = startLabel,
+                        style = typography.monoLabel.copy(fontSize = 8.5.sp, color = colors.onSurface3),
+                    )
+                    BasicText(
+                        text = "TOCA UN DÍA",
+                        style = typography.monoLabel.copy(fontSize = 8.5.sp, color = colors.onSurface3),
+                    )
+                    BasicText(
+                        text = "HOY",
+                        style = typography.monoLabel.copy(
+                            fontSize = 8.5.sp,
+                            color = if (activeTrendIdx == trendPoints.lastIndex) colors.primary else colors.onSurface3,
+                        ),
                     )
                 }
             }
         }
 
-        // 3. Monthly Income & Expense tiles (clean, spacious, zero decorative dot bars)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = spacing.xl),
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
-        ) {
-            MonthlyFlowTile(
-                title = DashboardLabels.MONTH_INCOME,
-                icon = BiyuyoSemanticIcons.income,
-                badgeBackground = colors.surfaceVariant,
-                badgeTint = colors.onSurface,
-                amountText = if (privacyHidden) {
-                    "+${DashboardLabels.MASKED_SHORT}"
-                } else {
-                    "+${incomeFormatted.symbol} ${incomeFormatted.amount}"
-                },
-                amountColor = semanticColors.income.fg,
-                modifier = Modifier.weight(1f),
-            )
-
-            MonthlyFlowTile(
-                title = DashboardLabels.MONTH_EXPENSE,
-                icon = BiyuyoSemanticIcons.expense,
-                badgeBackground = semanticColors.expense.bg ?: colors.primarySoft,
-                badgeTint = semanticColors.expense.fg,
-                amountText = if (privacyHidden) {
-                    "−${DashboardLabels.MASKED_SHORT}"
-                } else {
-                    "−${expenseFormatted.symbol} ${expenseFormatted.amount}"
-                },
-                amountColor = semanticColors.expense.fg,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // 4. Compact live-rates strip -> Converter
-        LiveRatesStrip(
-            ratesStrip = ratesStrip,
-            onClick = onOpenConverter,
-            modifier = Modifier.padding(horizontal = spacing.xl),
-        )
-
-        // 5. Recent movements with real category/note, account name, and timestamp
-        if (home.recentEntries.isNotEmpty()) {
-            Column(
+        // 2. Flat Monthly Flow on dot-matrix canvas (Income | dotted vertical axis | Expense)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            NothingDottedHorizontalDivider()
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    .padding(vertical = spacing.lg)
+                    .height(IntrinsicSize.Min),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    BasicText(
+                        text = DashboardLabels.MONTH_INCOME,
+                        style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                        maxLines = 1,
+                    )
+                    BasicText(
+                        text = if (privacyHidden) {
+                            "+${DashboardLabels.MASKED_SHORT}"
+                        } else {
+                            "+${incomeFormatted.symbol} ${incomeFormatted.amount}"
+                        },
+                        style = typography.display.copy(
+                            fontSize = flowAmountFontSize,
+                            color = semanticColors.income.fg,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                NothingDottedVerticalDivider(
+                    modifier = Modifier
+                        .padding(horizontal = spacing.md)
+                        .fillMaxHeight(),
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    BasicText(
+                        text = DashboardLabels.MONTH_EXPENSE,
+                        style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                        maxLines = 1,
+                    )
+                    BasicText(
+                        text = if (privacyHidden) {
+                            "−${DashboardLabels.MASKED_SHORT}"
+                        } else {
+                            "−${expenseFormatted.symbol} ${expenseFormatted.amount}"
+                        },
+                        style = typography.display.copy(
+                            fontSize = flowAmountFontSize,
+                            color = semanticColors.expense.fg,
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            NothingDottedHorizontalDivider()
+        }
+
+        // 2b. Flat clickable "MIS BALANCES" section grouped by currency -> opens Cuentas filtered
+        if (currencyBuckets.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = spacing.xs),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
+                        BasicText(
+                            text = "MIS BALANCES",
+                            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                        )
+                    }
                     BasicText(
-                        text = DashboardLabels.RECENT_MOVEMENTS_TITLE,
-                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                        text = "VER CUENTAS ›",
+                        modifier = Modifier.clickable { onOpenAccounts(null) },
+                        style = typography.monoLabel.copy(color = colors.onSurface),
                     )
+                }
+
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    NothingDottedHorizontalDivider()
+                    currencyBuckets.forEachIndexed { idx, bucket ->
+                        if (idx > 0) NothingDottedHorizontalDivider()
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenAccounts(bucket.code) }
+                                .padding(vertical = spacing.md),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                BasicText(
+                                    text = "${bucket.title} · ${bucket.code}",
+                                    style = typography.bodyStrong.copy(color = colors.onSurface),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val subLine = buildString {
+                                    append(if (bucket.accountCount == 1) "1 cuenta" else "${bucket.accountCount} cuentas")
+                                    if (bucket.equivalentText != null) {
+                                        append(" · ")
+                                        append(if (privacyHidden) "≈ ${DashboardLabels.MASKED_SHORT}" else bucket.equivalentText)
+                                    }
+                                }
+                                BasicText(
+                                    text = subLine,
+                                    style = typography.monoLabel.copy(
+                                        fontSize = 9.sp,
+                                        color = colors.onSurfaceVariant,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                BasicText(
+                                    text = if (privacyHidden) DashboardLabels.MASKED_BALANCE else bucket.amountText,
+                                    style = typography.display.copy(
+                                        fontSize = 16.sp,
+                                        color = colors.onSurface,
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                                BasicText(
+                                    text = "›",
+                                    style = typography.monoLabel.copy(color = colors.onSurface3),
+                                )
+                            }
+                        }
+                    }
+                    NothingDottedHorizontalDivider()
+                }
+            }
+        }
+
+        // 3. Flat Live Rates Instrument Strip with Signal Red circular swap disc -> Converter
+        LiveRatesInstrumentStrip(
+            ratesStrip = ratesStrip,
+            onClick = onOpenConverter,
+        )
+
+        // 4. Flat Recent Movements directly on dot-matrix canvas separated by dotted hairlines
+        if (home.recentEntries.isNotEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
+                        BasicText(
+                            text = DashboardLabels.RECENT_MOVEMENTS_TITLE,
+                            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                        )
+                    }
                     BasicText(
-                        text = DashboardLabels.SEE_ALL,
+                        text = "${DashboardLabels.SEE_ALL} ›",
                         modifier = Modifier.clickable(onClick = onSeeAllTransactions),
                         style = typography.monoLabel.copy(color = colors.onSurface),
                     )
                 }
 
-                home.recentEntries.forEach { entry ->
-                    DashboardEntryCard(
-                        entry = entry,
-                        semanticColors = semanticColors,
-                        privacyHidden = privacyHidden,
-                        onEntryClick = onEntryClick,
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    NothingDottedHorizontalDivider()
+                    home.recentEntries.forEachIndexed { idx, entry ->
+                        if (idx > 0) NothingDottedHorizontalDivider()
+                        DashboardEntryRow(
+                            entry = entry,
+                            semanticColors = semanticColors,
+                            privacyHidden = privacyHidden,
+                            onEntryClick = onEntryClick,
+                        )
+                    }
+                    NothingDottedHorizontalDivider()
                 }
             }
         }
@@ -906,31 +1130,42 @@ private fun DashboardPopulatedState(
 @Composable
 private fun DotMatrixTrendChart(
     levels: List<Int>,
+    selectedIndex: Int,
     activeColor: Color,
     accentColor: Color,
     inactiveColor: Color,
+    onSelectColumn: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val rows = 5
     val cols = levels.size.coerceAtLeast(1)
-    Canvas(modifier = modifier) {
-        val radius = 2.6.dp.toPx()
+    Canvas(
+        modifier = modifier.pointerInput(cols) {
+            detectTapGestures { offset ->
+                if (size.width > 0 && cols > 0) {
+                    val col = ((offset.x / size.width) * cols).toInt().coerceIn(0, cols - 1)
+                    onSelectColumn(col)
+                }
+            }
+        },
+    ) {
+        val radius = 2.4.dp.toPx()
         val stepX = if (cols > 1) (size.width - radius * 2) / (cols - 1) else 0f
         val stepY = if (rows > 1) (size.height - radius * 2) / (rows - 1) else 0f
 
         for (col in 0 until cols) {
             val activeLevel = levels[col].coerceIn(0, rows - 1)
-            val isLatest = col == cols - 1
+            val isHighlighted = col == selectedIndex
             for (row in 0 until rows) {
                 val yIndexFromBottom = (rows - 1) - row
                 val dotColor = when {
-                    yIndexFromBottom == activeLevel && isLatest -> accentColor
+                    yIndexFromBottom <= activeLevel && isHighlighted -> accentColor
                     yIndexFromBottom <= activeLevel -> activeColor
                     else -> inactiveColor
                 }
                 drawCircle(
                     color = dotColor,
-                    radius = radius,
+                    radius = if (yIndexFromBottom == activeLevel && isHighlighted) radius * 1.25f else radius,
                     center = Offset(
                         x = radius + col * stepX,
                         y = radius + row * stepY,
@@ -941,165 +1176,109 @@ private fun DotMatrixTrendChart(
     }
 }
 
+private data class BalanceTrendPoint(
+    val date: LocalDate,
+    val balance: BigDecimal,
+    val level: Int,
+)
+
 private data class NativeBalanceBucket(
     val title: String,
     val code: String,
+    val accountCount: Int,
     val amountText: String,
     val equivalentText: String?,
 )
 
 @Composable
-private fun NativeBalanceCard(
-    bucket: NativeBalanceBucket,
-    privacyHidden: Boolean,
-) {
-    val colors = BiyuyoTheme.colors
-    val spacing = BiyuyoTheme.spacing
-    val typography = BiyuyoTheme.typography
-    val style = LocalSurfaceStyle.current
-
-    Column(
-        modifier = Modifier
-            .widthIn(min = balanceCardMinWidth)
-            .then(style.surfaceModifier(BiyuyoTheme.shapes.formCard, SurfaceRole.Card))
-            .padding(balanceCardPadding),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-    ) {
-        BasicText(
-            text = "${bucket.title.uppercase()} · ${bucket.code}",
-            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-            maxLines = 1,
-        )
-        BasicText(
-            text = if (privacyHidden) DashboardLabels.MASKED_BALANCE else bucket.amountText,
-            style = typography.display.copy(
-                fontSize = balanceCardAmountFontSize,
-                color = colors.onSurface,
-            ),
-            maxLines = 1,
-            softWrap = false,
-        )
-        if (bucket.equivalentText != null) {
-            BasicText(
-                text = if (privacyHidden) "≈ ${DashboardLabels.MASKED_SHORT}" else bucket.equivalentText,
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MonthlyFlowTile(
-    title: String,
-    icon: ImageVector,
-    badgeBackground: Color,
-    badgeTint: Color,
-    amountText: String,
-    amountColor: Color,
-    modifier: Modifier = Modifier,
-) {
-    val colors = BiyuyoTheme.colors
-    val spacing = BiyuyoTheme.spacing
-    val typography = BiyuyoTheme.typography
-    val style = LocalSurfaceStyle.current
-
-    Column(
-        modifier = modifier
-            .then(style.surfaceModifier(BiyuyoTheme.shapes.formCard, SurfaceRole.Card))
-            .padding(balanceCardPadding),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                text = title,
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-                maxLines = 1,
-            )
-            Box(
-                modifier = Modifier
-                    .size(flowBadgeSize)
-                    .background(badgeBackground, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                BiyuyoIcon(icon = icon, contentDescription = null, tint = badgeTint, size = 14.dp)
-            }
-        }
-
-        BasicText(
-            text = amountText,
-            style = typography.display.copy(
-                fontSize = flowAmountFontSize,
-                color = amountColor,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun LiveRatesStrip(
+private fun LiveRatesInstrumentStrip(
     ratesStrip: DashboardRatesStrip?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
-    val style = LocalSurfaceStyle.current
+    val typography = BiyuyoTheme.typography
 
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(BiyuyoTheme.shapes.formCard)
-            .then(style.surfaceModifier(BiyuyoTheme.shapes.formCard, SurfaceRole.Card))
-            .clickable(onClick = onClick)
-            .padding(horizontal = spacing.xl, vertical = spacing.lg),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         Row(
-            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RatePair(DashboardLabels.RATE_BCV, ratesStrip?.bcvUsd ?: DashboardLabels.RATE_PLACEHOLDER)
-            RatePair(DashboardLabels.RATE_EUR, ratesStrip?.bcvEur ?: DashboardLabels.RATE_PLACEHOLDER)
-            RatePair(DashboardLabels.RATE_USDT, ratesStrip?.usdt ?: DashboardLabels.RATE_PLACEHOLDER)
+            Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
+            BasicText(
+                text = "TASAS EN VIVO",
+                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            )
         }
-        BiyuyoIcon(
-            icon = PhosphorIcons.Regular.CaretRight,
-            contentDescription = DashboardLabels.OPEN_CONVERTER,
-            tint = colors.onSurfaceVariant,
-            size = 16.dp,
-        )
+        NothingDottedHorizontalDivider()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                RateColumn(DashboardLabels.RATE_BCV, ratesStrip?.bcvUsd ?: DashboardLabels.RATE_PLACEHOLDER)
+                NothingDottedVerticalDivider(modifier = Modifier.height(rateTickHeight))
+                RateColumn(DashboardLabels.RATE_EUR, ratesStrip?.bcvEur ?: DashboardLabels.RATE_PLACEHOLDER)
+                NothingDottedVerticalDivider(modifier = Modifier.height(rateTickHeight))
+                RateColumn(DashboardLabels.RATE_USDT, ratesStrip?.usdt ?: DashboardLabels.RATE_PLACEHOLDER)
+            }
+            Spacer(modifier = Modifier.width(spacing.md))
+            // Signal Red circular hardware swap disc echoing ConverterWidget
+            Box(
+                modifier = Modifier
+                    .size(hardwareDiscSize)
+                    .clip(CircleShape)
+                    .background(colors.primary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                BiyuyoIcon(
+                    icon = PhosphorIcons.Regular.ArrowsLeftRight,
+                    contentDescription = DashboardLabels.OPEN_CONVERTER,
+                    tint = onColorFor(colors.primary),
+                    size = 15.dp,
+                )
+            }
+        }
+        NothingDottedHorizontalDivider()
     }
 }
 
 @Composable
-private fun RatePair(label: String, value: String) {
+private fun RateColumn(label: String, value: String) {
     val colors = BiyuyoTheme.colors
     val typography = BiyuyoTheme.typography
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        BasicText(text = label, style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+        BasicText(
+            text = label,
+            style = typography.monoLabel.copy(fontSize = 8.5.sp, color = colors.onSurfaceVariant),
+        )
         BasicText(
             text = value,
             style = typography.bodyStrong.copy(
                 fontSize = rateStripValueFontSize,
                 color = colors.onSurface,
             ),
+            maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun DashboardEntryCard(
+private fun DashboardEntryRow(
     entry: RecentEntry,
     semanticColors: BiyuyoSemanticColors,
     privacyHidden: Boolean,
@@ -1109,19 +1288,8 @@ private fun DashboardEntryCard(
     val colors = BiyuyoTheme.colors
     val spacing = BiyuyoTheme.spacing
     val typography = BiyuyoTheme.typography
-    val style = LocalSurfaceStyle.current
     val visuals = entryVisuals(entry.entryType, semanticColors)
     val formatted = MoneyDisplayFormatter.format(entry.amount)
-
-    val badgeBg = when (entry.entryType) {
-        EntryType.EXPENSE -> semanticColors.expense.bg ?: colors.primarySoft
-        else -> colors.surfaceVariant
-    }
-    val badgeIconTint = when (entry.entryType) {
-        EntryType.EXPENSE -> semanticColors.expense.fg
-        EntryType.INCOME -> colors.onSurface
-        else -> colors.onSurfaceVariant
-    }
 
     val amountText = if (privacyHidden) {
         "${formatted.sign.glyph}${DashboardLabels.MASKED_SHORT}"
@@ -1142,27 +1310,30 @@ private fun DashboardEntryCard(
         add(DashboardLabels.formatShortDateTime(entry.occurredAt))
     }
 
+    val rowIcon = if (entry.categoryIcon != null) entityIconFor(entry.categoryIcon) else visuals.icon
+    val rowIconTint = entry.categoryColor?.let(::entitySwatchFor)?.swatch ?: when (entry.entryType) {
+        EntryType.EXPENSE -> colors.primary
+        EntryType.INCOME -> semanticColors.income.fg
+        else -> colors.onSurfaceVariant
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
             .testTag(dashboardEntryRowTestTag)
-            .clip(BiyuyoTheme.shapes.formCard)
-            .then(style.surfaceModifier(BiyuyoTheme.shapes.formCard, SurfaceRole.Card))
             .clickable { onEntryClick(entry.id) }
-            .padding(horizontal = spacing.lg, vertical = spacing.lg),
+            .padding(vertical = spacing.md),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
-        Box(
-            modifier = Modifier
-                .size(entryBadgeSize)
-                .background(badgeBg, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            BiyuyoIcon(icon = visuals.icon, contentDescription = null, tint = badgeIconTint, size = 16.dp)
-        }
+        BiyuyoIcon(
+            icon = rowIcon,
+            contentDescription = null,
+            tint = rowIconTint,
+            size = 18.dp,
+        )
 
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             BasicText(
                 text = primaryTitle,
                 style = typography.bodyStrong.copy(color = colors.onSurface),
@@ -1203,8 +1374,7 @@ private fun buildBalanceCards(
     val result = mutableListOf<NativeBalanceBucket>()
     for ((code, title, shortCode) in specs) {
         val matching = accountBalances.filter { it.balance.currency == code }
-        // Always show USD, VES, and USDT; show EUR only if accounts exist
-        if (matching.isEmpty() && code.value == "EUR") continue
+        if (matching.isEmpty()) continue
 
         val total = matching.fold(BigDecimal.ZERO) { acc, item -> acc + item.balance.amount }
         val formatted = MoneyDisplayFormatter.format(Money(total, code))
@@ -1220,6 +1390,7 @@ private fun buildBalanceCards(
         result += NativeBalanceBucket(
             title = title,
             code = shortCode,
+            accountCount = matching.size,
             amountText = "$sign${formatted.symbol} ${formatted.amount}",
             equivalentText = equivalent,
         )
@@ -1227,38 +1398,67 @@ private fun buildBalanceCards(
     return result
 }
 
-private fun computeDotTrendLevels(
+private fun computeBalanceEvolution14Days(
     recentEntries: List<RecentEntry>,
     currentBalance: BigDecimal,
-): List<Int> {
-    val points = 12
-    if (recentEntries.isEmpty()) {
-        val baseline = if (currentBalance > BigDecimal.ZERO) 2 else 0
-        return List(points) { baseline }
-    }
-    // Reconstruct a stepped trajectory from recent entry signs/magnitudes
-    val deltas = recentEntries.reversed().map { it.amount.amount }
-    val series = mutableListOf<BigDecimal>()
-    var running = BigDecimal.ZERO
-    deltas.forEach { delta ->
-        running += delta
-        series += running
-    }
-    val padded = if (series.size >= points) {
-        series.takeLast(points)
-    } else {
-        List(points - series.size) { BigDecimal.ZERO } + series
-    }
-    val min = padded.minOrNull() ?: BigDecimal.ZERO
-    val max = padded.maxOrNull() ?: BigDecimal.ZERO
-    val range = max - min
-    if (range == BigDecimal.ZERO) return List(points) { 2 }
+    displayCurrency: String,
+    ratesStrip: DashboardRatesStrip?,
+    today: LocalDate,
+): List<BalanceTrendPoint> {
+    val daysCount = 14
+    val tz = TimeZone.currentSystemDefault()
+    val bcvUsd = ratesStrip?.bcvUsdRate?.takeIf { it > BigDecimal.ZERO }
+    val bcvEur = ratesStrip?.bcvEurRate?.takeIf { it > BigDecimal.ZERO }
+    val usdt = ratesStrip?.usdtRate?.takeIf { it > BigDecimal.ZERO }
 
-    val four = BigDecimal.fromInt(4)
-    return padded.map { value ->
-        val normalized = (value - min).divide(range, consolidationDecimalMode) * four
-        normalized.intValue(exactRequired = false).coerceIn(0, 4)
+    // Aggregate signed daily deltas converted into displayCurrency
+    val dailyDeltas = mutableMapOf<LocalDate, BigDecimal>()
+    for (entry in recentEntries) {
+        if (entry.entryType == EntryType.TRANSFER) continue
+        val day = entry.occurredAt.toLocalDateTime(tz).date
+        val converted = convertAmountToCurrency(
+            amount = entry.amount.amount,
+            from = entry.amount.currency.value,
+            to = displayCurrency,
+            bcvUsd = bcvUsd,
+            bcvEur = bcvEur,
+            usdt = usdt,
+        )
+        dailyDeltas[day] = (dailyDeltas[day] ?: BigDecimal.ZERO) + converted
     }
+
+    val dates = List(daysCount) { idx ->
+        today.minus(daysCount - 1 - idx, DateTimeUnit.DAY)
+    }
+    val balances = MutableList(daysCount) { BigDecimal.ZERO }
+    var running = currentBalance
+    for (i in daysCount - 1 downTo 0) {
+        balances[i] = running
+        val delta = dailyDeltas[dates[i]] ?: BigDecimal.ZERO
+        running -= delta
+    }
+
+    val min = balances.minOrNull() ?: BigDecimal.ZERO
+    val max = balances.maxOrNull() ?: BigDecimal.ZERO
+    val range = max - min
+    val four = BigDecimal.fromInt(4)
+
+    return dates.mapIndexed { idx, date ->
+        val value = balances[idx]
+        val level = if (range == BigDecimal.ZERO) {
+            if (value > BigDecimal.ZERO) 2 else 0
+        } else {
+            val normalized = (value - min).divide(range, consolidationDecimalMode) * four
+            normalized.intValue(exactRequired = false).coerceIn(0, 4)
+        }
+        BalanceTrendPoint(date = date, balance = value, level = level)
+    }
+}
+
+private fun formatShortDayMonth(date: LocalDate): String {
+    val months = listOf("ENE", "FEB", "MAR", "ABR", "MAY", "JUN", "JUL", "AGO", "SEP", "OCT", "NOV", "DIC")
+    val m = months.getOrElse(date.month.ordinal) { "" }
+    return "${date.day} $m"
 }
 
 private fun computeConsolidatedBalance(

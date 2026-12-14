@@ -9,8 +9,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -75,6 +78,7 @@ import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.ledger.domain.DebtDirection
 import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.BiyuyoBottomSheet
 import kotlinx.datetime.TimeZone
@@ -210,14 +214,14 @@ fun QuickEntryScreen(
                 .padding(horizontal = spacing.xl, vertical = spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            // Unified Top Bar: Close + Title Case "Nuevo movimiento" + Compact Type Dropdown (Gasto ▾)
+            // Unified Nothing Top Bar: Close + Red dot + Ndot57 "REGISTRO" + Borderless 3-mode tabs
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -235,53 +239,75 @@ fun QuickEntryScreen(
                             size = 16.dp,
                         )
                     }
+                    Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
                     BasicText(
-                        text = "Nuevo movimiento",
-                        style = typography.title.copy(color = colors.onSurface),
+                        text = "REGISTRO",
+                        style = typography.display.copy(fontSize = 15.sp, color = colors.onSurface),
                     )
                 }
 
-                // Compact type dropdown pill (Gasto ▾ / Ingreso ▾ / Cambio ▾)
-                val modeBg = if (state.mode == QuickEntryMode.EXPENSE) colors.primary else colors.surface3
-                val modeFg = if (state.mode == QuickEntryMode.EXPENSE) onColorFor(colors.primary) else colors.onSurface
+                // Borderless GASTO · INGRESO · TRANSFER tabs with Signal Red active dot
                 Row(
-                    modifier = Modifier
-                        .clip(BiyuyoTheme.shapes.pill)
-                        .background(modeBg, BiyuyoTheme.shapes.pill)
-                        .clickable { activeSheet = QuickEntrySheet.ModePicker }
-                        .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BasicText(
-                        text = state.mode.label.uppercase(),
-                        style = typography.monoLabel.copy(color = modeFg),
-                    )
-                    BiyuyoIcon(
-                        icon = PhosphorIcons.Regular.CaretDown,
-                        contentDescription = "Cambiar tipo",
-                        tint = modeFg,
-                        size = 13.dp,
-                    )
+                    QuickEntryMode.entries.forEach { tab ->
+                        val active = state.mode == tab
+                        val tabLabel = when (tab) {
+                            QuickEntryMode.EXPENSE -> "GASTO"
+                            QuickEntryMode.INCOME -> "INGRESO"
+                            QuickEntryMode.TRANSFER -> "TRANSFER"
+                        }
+                        val tabColor = when {
+                            active && tab == QuickEntryMode.INCOME -> semanticColors.income.fg
+                            active -> colors.onSurface
+                            else -> colors.onSurface3
+                        }
+                        Column(
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onModeSelected(tab) },
+                            ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            BasicText(
+                                text = tabLabel,
+                                style = typography.monoLabel.copy(fontSize = 9.5.sp, color = tabColor),
+                            )
+                            if (active) {
+                                Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                            } else {
+                                Spacer(modifier = Modifier.size(4.dp))
+                            }
+                        }
+                    }
                 }
             }
 
-            // Scrollable form body above keypad
-            Column(
+            // Vertically centered form body above keypad with generous breathing room
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    .fillMaxWidth(),
             ) {
-                // Hero Amount Card
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(style.surfaceModifier(BiyuyoTheme.shapes.card, SurfaceRole.Card))
-                        .padding(spacing.xl),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacing.md),
+                        .heightIn(min = maxHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xl, Alignment.CenterVertically),
                 ) {
+                    // Borderless Hero Amount breathing directly on the dot-matrix canvas (matches widgets)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = spacing.md),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    ) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                         verticalAlignment = Alignment.Bottom,
@@ -297,22 +323,45 @@ fun QuickEntryScreen(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                        listOf("USD" to "$ USD", "VES" to "Bs. VES", "USDT" to "₮ USDT").forEach { (code, label) ->
-                            GrayDotChip(
-                                label = label,
-                                selected = state.currencyCode == code,
-                                onClick = { onCurrencySelected(code) },
-                            )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xl),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        listOf("USD", "VES", "USDT").forEach { code ->
+                            val selected = state.currencyCode == code
+                            Column(
+                                modifier = Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { onCurrencySelected(code) },
+                                ),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                BasicText(
+                                    text = code,
+                                    style = typography.monoLabel.copy(
+                                        fontSize = 10.sp,
+                                        color = if (selected) colors.onSurface else colors.onSurface3,
+                                    ),
+                                )
+                                if (selected) {
+                                    Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                                } else {
+                                    Spacer(modifier = Modifier.size(4.dp))
+                                }
+                            }
                         }
                     }
 
                     BasicText(
                         text = rateHintText(state, activeAccount?.name),
-                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                        style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
                         maxLines = 1,
                     )
                 }
+
+                NothingDottedHorizontalDivider()
 
                 // Accounts row
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
@@ -497,6 +546,7 @@ fun QuickEntryScreen(
                         text = state.errorMessage.uppercase(),
                         style = typography.monoLabel.copy(color = semanticColors.expense.fg),
                     )
+                }
                 }
             }
 

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretRight
@@ -51,6 +52,7 @@ import com.myfinances.ui.badge.StatusBadge
 import com.myfinances.ui.card.GroupedCard
 import com.myfinances.ui.color.onColorFor
 import com.myfinances.ui.detail.DetailRow
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
 import com.myfinances.ui.form.FormSectionLabel
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.mascot.BiyuyoEmote
@@ -84,6 +86,7 @@ fun SettingsScreen(
     state: SettingsUiState,
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onThemeModeSelected: (AppThemeMode) -> Unit = {},
+    onBaseCurrencySelected: (String) -> Unit = {},
     widgetPresets: List<WidgetPresetItem> = emptyList(),
     onWidgetPresetSaved: (index: Int, preset: WidgetPresetItem) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
@@ -102,10 +105,16 @@ fun SettingsScreen(
                 .padding(horizontal = spacing.xl, vertical = spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.xl),
         ) {
-            BasicText(
-                text = SettingsLabels.TITLE,
-                style = typography.headline.copy(color = colors.onSurface),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                BasicText(
+                    text = SettingsLabels.TITLE.uppercase(),
+                    style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                )
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 FormSectionLabel(text = SettingsLabels.APPEARANCE_SECTION)
@@ -115,17 +124,10 @@ fun SettingsScreen(
                 )
             }
 
-            if (widgetPresets.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                    FormSectionLabel(text = SettingsLabels.WIDGET_PRESETS_SECTION)
-                    WidgetPresetsSection(
-                        presets = widgetPresets,
-                        onPresetClick = { index -> editingPresetIndex = index },
-                    )
-                }
-            }
-
-            BaseCurrencyCard(state.baseCurrency)
+            BaseCurrencyCard(
+                currency = state.baseCurrency,
+                onSelectCurrency = onBaseCurrencySelected,
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 FormSectionLabel(text = SettingsLabels.SECURITY_SECTION)
@@ -216,52 +218,59 @@ private fun WidgetPresetsSection(
     val typography = BiyuyoTheme.typography
     val style = LocalSurfaceStyle.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
-        presets.forEachIndexed { index, preset ->
-            val symbol = when (preset.currency) {
-                "VES" -> "Bs."
-                "USDT" -> "₮"
-                "EUR" -> "€"
-                else -> "$"
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(BiyuyoTheme.shapes.formCard)
-                    .then(style.surfaceModifier(BiyuyoTheme.shapes.formCard, SurfaceRole.Card))
-                    .clickable { onPresetClick(index) }
-                    .padding(horizontal = spacing.xl, vertical = spacing.lg),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BasicText(
-                        text = preset.title,
-                        style = typography.bodyStrong.copy(color = colors.onSurface),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    BasicText(
-                        text = "${preset.category.uppercase()} · ${preset.currency}",
-                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-                        maxLines = 1,
-                    )
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(BiyuyoTheme.shapes.card)
+                .then(style.surfaceModifier(BiyuyoTheme.shapes.card, SurfaceRole.Card))
+                .padding(horizontal = spacing.xl, vertical = spacing.sm),
+        ) {
+            presets.forEachIndexed { index, preset ->
+                if (index > 0) NothingDottedHorizontalDivider()
+                val symbol = when (preset.currency) {
+                    "VES" -> "Bs."
+                    "USDT" -> "₮"
+                    "EUR" -> "€"
+                    else -> "$"
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onPresetClick(index) }
+                        .padding(vertical = spacing.md),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BasicText(
-                        text = "$symbol ${preset.amount}",
-                        style = typography.display.copy(color = colors.onSurface),
-                        maxLines = 1,
-                    )
-                    BiyuyoIcon(
-                        icon = PhosphorIcons.Regular.CaretRight,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
-                        size = 16.dp,
-                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        BasicText(
+                            text = preset.title,
+                            style = typography.bodyStrong.copy(color = colors.onSurface),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        BasicText(
+                            text = "${preset.category.uppercase()} · ${preset.currency}",
+                            style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                            maxLines = 1,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicText(
+                            text = "$symbol ${preset.amount}",
+                            style = typography.bodyStrong.copy(fontSize = 15.sp, color = colors.onSurface),
+                            maxLines = 1,
+                        )
+                        BiyuyoIcon(
+                            icon = PhosphorIcons.Regular.CaretRight,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariant,
+                            size = 15.dp,
+                        )
+                    }
                 }
             }
         }
@@ -413,44 +422,90 @@ private fun SettingsSheetField(
 }
 
 @Composable
-private fun BaseCurrencyCard(currency: CurrencyDefinition) {
+private fun BaseCurrencyCard(
+    currency: CurrencyDefinition,
+    onSelectCurrency: (String) -> Unit,
+) {
     val colors = BiyuyoTheme.colors
+    val spacing = BiyuyoTheme.spacing
+    val typography = BiyuyoTheme.typography
 
-    GroupedCard {
-        DetailRow(
-            label = SettingsLabels.BASE_CURRENCY_LABEL,
-            value = "${currency.code} · ${currency.displayName}",
-            showDivider = false,
-            leading = {
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        FormSectionLabel(text = SettingsLabels.BASE_CURRENCY_LABEL.uppercase())
+        NothingDottedHorizontalDivider()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = spacing.md),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
                 BiyuyoIcon(
                     icon = PhosphorIcons.Regular.Coin,
                     contentDescription = null,
                     tint = colors.primary,
+                    size = 18.dp,
                 )
-            },
-            // Display-only, with NO caret and no click: the row states a fact
-            // the user cannot change, and an affordance here would promise an
-            // action the domain refuses.
-            trailing = {
-                StatusBadge(
-                    text = SettingsLabels.BASE_CURRENCY_FIXED,
-                    colors = BiyuyoTheme.semanticColors.adjustment,
+                BasicText(
+                    text = "${currency.code} · ${currency.displayName}",
+                    style = typography.bodyStrong.copy(color = colors.onSurface),
                 )
-            },
-        )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                listOf("USD", "VES", "USDT", "EUR").forEach { code ->
+                    val active = currency.code.equals(code, ignoreCase = true)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(BiyuyoTheme.shapes.pill)
+                            .background(if (active) colors.surface3 else colors.surfaceVariant, BiyuyoTheme.shapes.pill)
+                            .clickable { onSelectCurrency(code) }
+                            .padding(vertical = spacing.sm),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (active) {
+                            Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                        }
+                        BasicText(
+                            text = code,
+                            style = typography.monoLabel.copy(
+                                color = if (active) colors.onSurface else colors.onSurfaceVariant,
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            BasicText(
+                text = "Los movimientos conservan su moneda original; los totales y reportes se consolidan en esta divisa.",
+                style = typography.caption.copy(color = colors.onSurfaceVariant),
+            )
+        }
+        NothingDottedHorizontalDivider()
     }
 }
 
 @Composable
 private fun SecurityRow() {
     val colors = BiyuyoTheme.colors
+    val spacing = BiyuyoTheme.spacing
 
-    GroupedCard {
-        // Faded and inert as a whole. `:shared:security` is an empty
-        // placeholder — build script only, no source — so there is nothing to
-        // switch on. A row that looked operable would misreport the product's
-        // security, which is the one thing a settings screen must not do.
-        Column(modifier = Modifier.alpha(BiyuyoOpacity.disabled)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        NothingDottedHorizontalDivider()
+        Column(
+            modifier = Modifier
+                .alpha(BiyuyoOpacity.disabled)
+                .padding(vertical = spacing.xs),
+        ) {
             DetailRow(
                 label = SettingsLabels.SECURITY_TITLE,
                 value = SettingsLabels.SECURITY_SUBTITLE,
@@ -470,6 +525,7 @@ private fun SecurityRow() {
                 },
             )
         }
+        NothingDottedHorizontalDivider()
     }
 }
 

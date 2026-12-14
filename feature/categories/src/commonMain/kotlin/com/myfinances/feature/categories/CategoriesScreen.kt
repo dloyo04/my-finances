@@ -7,7 +7,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +24,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Archive
@@ -52,11 +58,11 @@ import com.myfinances.designsystem.dimension.emptyStateIconSize
 import com.myfinances.designsystem.dimension.rowActionIconSize
 import com.myfinances.designsystem.icon.BiyuyoSemanticIcons
 import com.myfinances.designsystem.icon.entityIconFor
-import com.myfinances.ui.button.FilledIconButton
 import com.myfinances.ui.button.IconActionButton
 import com.myfinances.ui.button.TextButton
 import com.myfinances.ui.card.CollapseCaret
-import com.myfinances.ui.card.CollapsibleGroupCard
+import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.AlertTone
 import com.myfinances.ui.modal.BiyuyoAlertDialog
@@ -161,49 +167,96 @@ private fun CategoriesContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = spacing.xl)
-                .padding(top = spacing.md),
+                .padding(top = spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            BasicText(
-                text = CategoriesLabels.TITLE,
-                style = typography.headline.copy(color = colors.onSurface),
-            )
-            FilledIconButton(
-                icon = PhosphorIcons.Regular.Plus,
-                contentDescription = CategoriesLabels.ADD_DESCRIPTION,
-                onClick = onAddClick,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                BasicText(
+                    text = CategoriesLabels.TITLE.uppercase(),
+                    style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary, CircleShape)
+                    .clickable(onClick = onAddClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                BiyuyoIcon(
+                    icon = PhosphorIcons.Regular.Plus,
+                    contentDescription = CategoriesLabels.ADD_DESCRIPTION,
+                    tint = onColorFor(colors.primary),
+                    size = 16.dp,
+                )
+            }
         }
 
-        SegmentedToggle(
-            options = listOf(CategoriesLabels.TAB_ACTIVE, CategoriesLabels.TAB_ARCHIVED),
-            selectedIndex = CategoriesTab.entries.indexOf(state.tab),
-            onSelect = { index -> onTabSelect(CategoriesTab.entries[index]) },
-            modifier = Modifier.padding(horizontal = spacing.xl),
-        )
+        // Borderless Nothing tabs with Signal Red active dot
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xl),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                CategoriesTab.Active to CategoriesLabels.TAB_ACTIVE.uppercase(),
+                CategoriesTab.Archived to CategoriesLabels.TAB_ARCHIVED.uppercase(),
+            ).forEach { (tab, label) ->
+                val selected = state.tab == tab
+                Column(
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onTabSelect(tab) },
+                        )
+                        .padding(vertical = spacing.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    BasicText(
+                        text = label,
+                        style = typography.monoLabel.copy(
+                            fontSize = 10.sp,
+                            color = if (selected) colors.onSurface else colors.onSurface3,
+                        ),
+                    )
+                    if (selected) {
+                        Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                    } else {
+                        Spacer(modifier = Modifier.size(4.dp))
+                    }
+                }
+            }
+        }
 
         if (state.emptyReason != null) {
             EmptyState(reason = state.emptyReason, modifier = Modifier.weight(1f))
         } else {
             LazyColumn(
-                // The REMAINING height, not the whole of it. Both read the
-                // same today because a Column already subtracts what it has
-                // measured, but only one of them says so.
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(
                     start = spacing.xl,
                     end = spacing.xl,
                     bottom = dockClearance + spacing.xxl,
                 ),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 items(items = state.groups, key = { group -> group.root.id }) { group ->
                     val expanded = group.root.id !in state.collapsedIds
-                    CollapsibleGroupCard(
-                        expanded = expanded && group.descendants.isNotEmpty(),
-                        onHeaderClick = { onRowClick(group.root.id) },
-                        header = {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onRowClick(group.root.id) },
+                        ) {
                             CategoryRootRow(
                                 row = group.root,
                                 expanded = expanded,
@@ -211,15 +264,17 @@ private fun CategoriesContent(
                                 onToggle = { onToggleGroup(group.root.id) },
                                 onActionClick = { onArchiveClick(group.root.id) },
                             )
-                        },
-                    ) {
-                        group.descendants.forEach { descendant ->
-                            CategoryChildRow(
-                                row = descendant,
-                                onClick = { onRowClick(descendant.id) },
-                                onActionClick = { onArchiveClick(descendant.id) },
-                            )
                         }
+                        if (expanded && group.descendants.isNotEmpty()) {
+                            group.descendants.forEach { descendant ->
+                                CategoryChildRow(
+                                    row = descendant,
+                                    onClick = { onRowClick(descendant.id) },
+                                    onActionClick = { onArchiveClick(descendant.id) },
+                                )
+                            }
+                        }
+                        NothingDottedHorizontalDivider()
                     }
                 }
             }
@@ -328,13 +383,17 @@ private fun AddChoiceSheet(
                 }
             },
         ) { showKindStep ->
-            Column(modifier = Modifier.padding(horizontal = BiyuyoTheme.spacing.lg)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = BiyuyoTheme.spacing.xl, vertical = BiyuyoTheme.spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(BiyuyoTheme.spacing.md),
+            ) {
                 if (showKindStep) {
                     AddKindStep(onRootKindChosen = onRootKindChosen, onBack = onBackToAddChoice)
                 } else {
                     AddChoiceStep(onAddRootChosen = onAddRootChosen, onAddChild = onAddChild, onDismiss = onDismiss)
                 }
-                Spacer(modifier = Modifier.height(dockClearance))
             }
         }
     }
@@ -350,14 +409,17 @@ private fun AddChoiceStep(
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
 
-    BasicText(
-        text = CategoriesLabels.ADD_SHEET_TITLE,
-        modifier = Modifier.padding(bottom = spacing.xs),
-        style = typography.body.copy(
-            color = colors.onSurface,
-            fontWeight = FontWeight.Bold,
-        ),
-    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+        BasicText(
+            text = CategoriesLabels.ADD_SHEET_TITLE.uppercase(),
+            style = typography.display.copy(fontSize = 15.sp, color = colors.onSurface),
+        )
+    }
+    NothingDottedHorizontalDivider()
     SheetOptionRow(
         icon = PhosphorIcons.Regular.TreeStructure,
         title = CategoriesLabels.ADD_ROOT_TITLE,
@@ -365,6 +427,7 @@ private fun AddChoiceStep(
         trailingIcon = PhosphorIcons.Regular.CaretRight,
         onClick = onAddRootChosen,
     )
+    NothingDottedHorizontalDivider()
     SheetOptionRow(
         icon = PhosphorIcons.Regular.ArrowElbowDownRight,
         title = CategoriesLabels.ADD_CHILD_TITLE,
@@ -372,6 +435,7 @@ private fun AddChoiceStep(
         trailingIcon = PhosphorIcons.Regular.CaretRight,
         onClick = onAddChild,
     )
+    NothingDottedHorizontalDivider()
     TextButton(
         label = CategoriesLabels.CANCEL,
         onClick = onDismiss,
@@ -388,14 +452,17 @@ private fun AddKindStep(
     val typography = BiyuyoTheme.typography
     val spacing = BiyuyoTheme.spacing
 
-    BasicText(
-        text = CategoriesLabels.ADD_KIND_STEP_TITLE,
-        modifier = Modifier.padding(bottom = spacing.xs),
-        style = typography.body.copy(
-            color = colors.onSurface,
-            fontWeight = FontWeight.Bold,
-        ),
-    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+        BasicText(
+            text = CategoriesLabels.ADD_KIND_STEP_TITLE.uppercase(),
+            style = typography.display.copy(fontSize = 15.sp, color = colors.onSurface),
+        )
+    }
+    NothingDottedHorizontalDivider()
     SheetOptionRow(
         icon = BiyuyoSemanticIcons.income,
         title = CategoriesLabels.ADD_KIND_INCOME_TITLE,
@@ -403,6 +470,7 @@ private fun AddKindStep(
         trailingIcon = PhosphorIcons.Regular.CaretRight,
         onClick = { onRootKindChosen(CategoryKind.INCOME) },
     )
+    NothingDottedHorizontalDivider()
     SheetOptionRow(
         icon = BiyuyoSemanticIcons.expense,
         title = CategoriesLabels.ADD_KIND_EXPENSE_TITLE,
@@ -410,6 +478,7 @@ private fun AddKindStep(
         trailingIcon = PhosphorIcons.Regular.CaretRight,
         onClick = { onRootKindChosen(CategoryKind.EXPENSE) },
     )
+    NothingDottedHorizontalDivider()
     TextButton(
         label = CategoriesLabels.BACK,
         onClick = onBack,

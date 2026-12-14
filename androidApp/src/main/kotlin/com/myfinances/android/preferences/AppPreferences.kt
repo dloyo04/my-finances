@@ -2,6 +2,7 @@ package com.myfinances.android.preferences
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.myfinances.feature.accounts.AccountVisualStyle
 import com.myfinances.feature.rates.PagoMovilProfile
 import com.myfinances.feature.settings.AppThemeMode
 import com.myfinances.feature.settings.WidgetPresetItem
@@ -20,6 +21,12 @@ private data class StoredPagoMovilProfile(
     val bank: String,
     val phone: String,
     val documentId: String,
+)
+
+@Serializable
+private data class StoredAccountVisual(
+    val colorKey: String? = null,
+    val monogram: String? = null,
 )
 
 /**
@@ -54,6 +61,23 @@ class AppPreferences(context: Context) {
 
     private val _activeProfileId = MutableStateFlow(readActiveProfileId(prefs))
     val activeProfileId: StateFlow<String?> = _activeProfileId.asStateFlow()
+
+    private val _accountVisuals = MutableStateFlow(readAccountVisuals(prefs))
+    val accountVisuals: StateFlow<Map<String, AccountVisualStyle>> = _accountVisuals.asStateFlow()
+
+    fun setAccountVisual(accountId: String, colorKey: String?, monogram: String?) {
+        val cleanMonogram = monogram?.trim()?.uppercase()?.take(4)?.takeIf { it.isNotEmpty() }
+        val updated = _accountVisuals.value.toMutableMap()
+        if (colorKey == null && cleanMonogram == null) {
+            updated.remove(accountId)
+        } else {
+            updated[accountId] = AccountVisualStyle(colorKey = colorKey, monogram = cleanMonogram)
+        }
+        val stored = updated.mapValues { (_, v) -> StoredAccountVisual(colorKey = v.colorKey, monogram = v.monogram) }
+        val raw = runCatching { json.encodeToString(stored) }.getOrDefault("{}")
+        prefs.edit().putString(KEY_ACCOUNT_VISUALS, raw).apply()
+        _accountVisuals.value = updated
+    }
 
     fun setActiveProfileId(profileId: String?) {
         prefs.edit().putString(KEY_ACTIVE_PROFILE, profileId ?: ALL_PROFILES_SENTINEL).apply()
@@ -124,6 +148,7 @@ class AppPreferences(context: Context) {
         private const val KEY_WALLET_ACCOUNTS = "wallet_account_ids"
         private const val KEY_PAGO_MOVIL_PROFILES = "pago_movil_profiles_json"
         private const val KEY_ACTIVE_PROFILE = "active_profile_id"
+        private const val KEY_ACCOUNT_VISUALS = "account_visuals_json"
         private const val ALL_PROFILES_SENTINEL = "__ALL__"
         private const val PRESET_COUNT = 3
 
@@ -174,6 +199,15 @@ class AppPreferences(context: Context) {
                     )
                 }
             }.getOrDefault(emptyList())
+        }
+
+        private fun readAccountVisuals(prefs: SharedPreferences): Map<String, AccountVisualStyle> {
+            val raw = prefs.getString(KEY_ACCOUNT_VISUALS, null) ?: return emptyMap()
+            return runCatching {
+                json.decodeFromString<Map<String, StoredAccountVisual>>(raw).mapValues { (_, v) ->
+                    AccountVisualStyle(colorKey = v.colorKey, monogram = v.monogram)
+                }
+            }.getOrDefault(emptyMap())
         }
 
         private fun presetKey(index: Int, field: String): String = "widget_preset_${index}_$field"

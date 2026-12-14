@@ -74,6 +74,7 @@ val ledgerFeatureModule = module {
                 }
                 entryRepo.update(existing.copy(debtInfo = updatedDebt))
             },
+            archiveTransaction = { id -> entryRepo.softDelete(id) },
         )
     }
     viewModel { (entryId: String) ->

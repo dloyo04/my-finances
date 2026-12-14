@@ -72,7 +72,9 @@ import com.myfinances.feature.sources.SourcesRoute as SourcesFeatureRoute
 import com.myfinances.ledger.domain.ActiveProfileConfig
 import com.myfinances.ledger.domain.Profile
 import com.myfinances.ledger.repository.ProfileRepository
+import com.myfinances.money.BaseCurrencyConfig
 import com.myfinances.money.CurrencyCode
+import com.myfinances.onboarding.domain.OnboardingStateRepository
 import com.myfinances.ui.button.FilledButton
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -112,6 +114,7 @@ class MainActivity : ComponentActivity() {
             val widgetPresets by appPreferences.widgetPresets.collectAsStateWithLifecycle()
             val favoriteAccountId by appPreferences.favoriteAccountId.collectAsStateWithLifecycle()
             val walletAccountIds by appPreferences.walletAccountIds.collectAsStateWithLifecycle()
+            val accountVisuals by appPreferences.accountVisuals.collectAsStateWithLifecycle()
             val pagoMovilProfiles by appPreferences.pagoMovilProfiles.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val darkTheme = when (themeMode) {
@@ -171,6 +174,8 @@ class MainActivity : ComponentActivity() {
                                 val dashboardViewModel: DashboardViewModel = koinViewModel()
                                 val profileRepository: ProfileRepository = koinInject()
                                 val activeProfileConfig: ActiveProfileConfig = koinInject()
+                                val baseCurrencyConfig: BaseCurrencyConfig = koinInject()
+                                val onboardingStateRepository: OnboardingStateRepository = koinInject()
                                 val profiles by profileRepository.getActive().collectAsStateWithLifecycle(initialValue = emptyList())
                                 val activeProfileId by activeProfileConfig.activeProfileIdFlow.collectAsStateWithLifecycle()
                                 val profileScope = rememberCoroutineScope()
@@ -247,12 +252,13 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 BiyuyoShell(
-                                    dashboard = { onAddEntry, onEntryClick, onSeeAllTransactions, onOpenConverter ->
+                                    dashboard = { onAddEntry, onEntryClick, onSeeAllTransactions, onOpenConverter, onOpenAccounts ->
                                         DashboardRoute(
                                             onAddEntry = onAddEntry,
                                             onEntryClick = onEntryClick,
                                             onSeeAllTransactions = onSeeAllTransactions,
                                             onOpenConverter = onOpenConverter,
+                                            onOpenAccounts = onOpenAccounts,
                                             ratesStrip = ratesStrip,
                                             profiles = profileOptions,
                                             activeProfileId = activeProfileId,
@@ -298,6 +304,15 @@ class MainActivity : ComponentActivity() {
                                         SettingsRoute(
                                             themeMode = themeMode,
                                             onThemeModeSelected = appPreferences::setThemeMode,
+                                            onBaseCurrencySelected = { code ->
+                                                val currency = CurrencyCode(code)
+                                                baseCurrencyConfig.baseCurrency = currency
+                                                profileScope.launch {
+                                                    onboardingStateRepository.persistBaseCurrency(currency)
+                                                    dashboardViewModel.retry()
+                                                    BiyuyoWidgetUpdater.updateAllAsync(applicationContext)
+                                                }
+                                            },
                                             widgetPresets = widgetPresets,
                                             onWidgetPresetSaved = { index, preset ->
                                                 appPreferences.updateWidgetPreset(index, preset)
@@ -329,7 +344,16 @@ class MainActivity : ComponentActivity() {
                                         SourceEditFeatureRoute(sourceId = sourceId, onClose = onClose, onSaved = onSaved)
                                     },
                                     transactionDetail = { entryId, onBack, onEdit ->
-                                        TransactionDetailRoute(entryId = entryId, onBack = onBack, onEdit = onEdit)
+                                        TransactionDetailRoute(
+                                            entryId = entryId,
+                                            onBack = onBack,
+                                            onEdit = onEdit,
+                                            onDeleted = {
+                                                dashboardViewModel.retry()
+                                                BiyuyoWidgetUpdater.updateAllAsync(applicationContext)
+                                                onBack()
+                                            },
+                                        )
                                     },
                                     editTransaction = { entryId, onBack, onSaved ->
                                         EditTransactionRoute(
@@ -353,7 +377,7 @@ class MainActivity : ComponentActivity() {
                                             viewModel = converterViewModel,
                                         )
                                     },
-                                    accounts = {
+                                    accounts = { initialCurrencyFilter, onCurrencyFilterConsumed ->
                                         AccountsFeatureRoute(
                                             bcvUsdRate = converterState.rates.bcvUsd,
                                             bcvEurRate = converterState.rates.bcvEur,
@@ -362,6 +386,10 @@ class MainActivity : ComponentActivity() {
                                             onToggleFavorite = appPreferences::toggleFavoriteAccount,
                                             walletAccountIds = walletAccountIds,
                                             onSetAccountWalletFlag = appPreferences::setAccountWalletFlag,
+                                            accountVisuals = accountVisuals,
+                                            onSetAccountVisual = appPreferences::setAccountVisual,
+                                            initialCurrencyFilter = initialCurrencyFilter,
+                                            onCurrencyFilterConsumed = onCurrencyFilterConsumed,
                                             onMutated = {
                                                 dashboardViewModel.retry()
                                                 BiyuyoWidgetUpdater.updateAllAsync(applicationContext)

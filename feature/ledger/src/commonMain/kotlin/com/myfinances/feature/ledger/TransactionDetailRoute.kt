@@ -36,6 +36,7 @@ fun TransactionDetailRoute(
     entryId: String,
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
+    onDeleted: () -> Unit = onBack,
     modifier: Modifier = Modifier,
     viewModel: TransactionDetailViewModel = koinViewModel { parametersOf(entryId) },
 ) {
@@ -51,6 +52,7 @@ fun TransactionDetailRoute(
         onRetry = viewModel::retry,
         onBack = onBack,
         onEdit = { onEdit(entryId) },
+        onDelete = { viewModel.onDelete(onDeleted) },
         onToggleDebtSettled = viewModel::onToggleDebtSettled,
         modifier = modifier,
     )

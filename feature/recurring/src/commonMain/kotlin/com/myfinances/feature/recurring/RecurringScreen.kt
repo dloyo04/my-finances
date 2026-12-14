@@ -67,7 +67,7 @@ import com.myfinances.ui.button.FilledButton
 import com.myfinances.ui.button.TonalButton
 import com.myfinances.ui.color.onColorFor
 import com.myfinances.ui.icon.BiyuyoIcon
-import com.myfinances.ui.modal.BiyuyoBottomSheet
+import com.myfinances.ui.modal.NothingFullScreenForm
 import org.koin.compose.viewmodel.koinViewModel
 
 private val cardInternalPadding: Dp = 20.dp
@@ -189,10 +189,16 @@ fun RecurringScreen(
                                 size = 18.dp,
                             )
                         }
-                        BasicText(
-                            text = "Recurrentes",
-                            style = typography.headline.copy(color = colors.onSurface),
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        ) {
+                            Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                            BasicText(
+                                text = "RECURRENTES",
+                                style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                            )
+                        }
                     }
 
                     Box(
@@ -406,8 +412,9 @@ fun RecurringScreen(
             }
         }
 
-        BiyuyoBottomSheet(
+        NothingFullScreenForm(
             visible = showCreateSheet,
+            title = "NUEVO RECURRENTE",
             onDismiss = { showCreateSheet = false },
         ) {
             CreateRecurringSheetContent(
@@ -424,8 +431,9 @@ fun RecurringScreen(
         }
 
         val currentEdit = editingItem
-        BiyuyoBottomSheet(
+        NothingFullScreenForm(
             visible = currentEdit != null,
+            title = "EDITAR RECURRENTE",
             onDismiss = { editingItem = null },
         ) {
             if (currentEdit != null) {
@@ -659,19 +667,9 @@ private fun CreateRecurringSheetContent(
     val selectedAccount = accounts.firstOrNull { it.id == selectedAccountId }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(
-            text = "Nuevo recurrente",
-            style = typography.headline.copy(color = colors.onSurface),
-        )
-
         if (accounts.isEmpty()) {
             BasicText(
                 text = "Primero crea al menos una cuenta activa para programar pagos o ingresos recurrentes.",
@@ -893,19 +891,9 @@ private fun EditRecurringSheetContent(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(
-            text = "Editar recurrente",
-            style = typography.headline.copy(color = colors.onSurface),
-        )
-
         BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
         Box(
             modifier = Modifier

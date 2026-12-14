@@ -4,12 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -51,8 +53,10 @@ import com.myfinances.designsystem.LocalSurfaceStyle
 import com.myfinances.designsystem.dimension.dockClearance
 import com.myfinances.designsystem.surface.SurfaceRole
 import com.myfinances.ui.color.onColorFor
+import com.myfinances.ui.divider.NothingDottedHorizontalDivider
 import com.myfinances.ui.icon.BiyuyoIcon
 import com.myfinances.ui.modal.BiyuyoBottomSheet
+import com.myfinances.ui.modal.NothingFullScreenForm
 import org.koin.compose.viewmodel.koinViewModel
 
 private val calcCardPadding: Dp = 20.dp
@@ -161,20 +165,24 @@ fun ConverterScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
                 .padding(horizontal = spacing.xl, vertical = spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
-            // Header: Title Case "Conversor" + Pago Móvil + Refresh
+            // Header: Red dot + Ndot57 "CONVERSOR" + Pago Móvil + Refresh
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BasicText(
-                    text = "Conversor",
-                    style = typography.headline.copy(color = colors.onSurface),
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                    BasicText(
+                        text = "CONVERSOR",
+                        style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     verticalAlignment = Alignment.CenterVertically,
@@ -217,7 +225,22 @@ fun ConverterScreen(
                 }
             }
 
-            // Compact Display Card: 2 dropdown selectors + swap + big numbers + Copy/Share
+            // Vertically centered calculator stage between header and bottom dock
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(bottom = dockClearance),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = maxHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(vertical = spacing.md),
+                    verticalArrangement = Arrangement.spacedBy(spacing.lg, Alignment.CenterVertically),
+                ) {
+                    // Compact Display Card: 2 dropdown selectors + swap + big numbers + Copy/Share
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -240,14 +263,14 @@ fun ConverterScreen(
                         modifier = Modifier
                             .size(swapCircleSize)
                             .clip(CircleShape)
-                            .background(colors.surface3, CircleShape)
+                            .background(colors.primary, CircleShape)
                             .clickable(onClick = onSwap),
                         contentAlignment = Alignment.Center,
                     ) {
                         BiyuyoIcon(
                             icon = PhosphorIcons.Regular.ArrowsLeftRight,
                             contentDescription = "Invertir monedas",
-                            tint = colors.onSurface,
+                            tint = onColorFor(colors.primary),
                             size = 16.dp,
                         )
                     }
@@ -275,13 +298,8 @@ fun ConverterScreen(
                     )
                 }
 
-                // Subtle separator
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.surface3),
-                )
+                // Nothing dotted separator echoing ConverterWidget
+                NothingDottedHorizontalDivider()
 
                 // Output figure + 1-tap Copy & Share
                 Row(
@@ -472,8 +490,8 @@ fun ConverterScreen(
                     size = 15.dp,
                 )
             }
-
-            Spacer(modifier = Modifier.height(dockClearance + spacing.xl))
+                }
+            }
         }
 
         // Sheet: Currency Picker (From / To)
@@ -494,9 +512,10 @@ fun ConverterScreen(
             )
         }
 
-        // Sheet: Pago Móvil Profiles
-        BiyuyoBottomSheet(
+        // Full-Screen Nothing OS Form: Pago Móvil Profiles
+        NothingFullScreenForm(
             visible = activeSheet == ConverterSheet.PagoMovil,
+            title = "PAGO MÓVIL",
             onDismiss = { activeSheet = ConverterSheet.None },
         ) {
             PagoMovilSheetContent(
@@ -632,11 +651,8 @@ private fun PagoMovilSheetContent(
     var docId by rememberSaveable { mutableStateOf("") }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = spacing.xl, vertical = spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -644,8 +660,8 @@ private fun PagoMovilSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
-                text = "Perfiles Pago Móvil",
-                style = typography.title.copy(color = colors.onSurface),
+                text = if (creating) "NUEVO PERFIL" else "PERFILES GUARDADOS",
+                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
             )
             Box(
                 modifier = Modifier

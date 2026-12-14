@@ -274,6 +274,7 @@ fun BiyuyoShell(
         onEntryClick: (String) -> Unit,
         onSeeAllTransactions: () -> Unit,
         onOpenConverter: () -> Unit,
+        onOpenAccounts: (currencyCode: String?) -> Unit,
     ) -> Unit,
     movements: @Composable (onEntryClick: (String) -> Unit, onBack: (() -> Unit)?) -> Unit,
     settings: @Composable () -> Unit,
@@ -289,7 +290,7 @@ fun BiyuyoShell(
     transactionDetail: @Composable (entryId: String, onBack: () -> Unit, onEdit: (String) -> Unit) -> Unit,
     editTransaction: @Composable (entryId: String, onBack: () -> Unit, onSaved: () -> Unit) -> Unit,
     converter: @Composable (onLogAmount: (String, String) -> Unit) -> Unit = {},
-    accounts: @Composable () -> Unit = {},
+    accounts: @Composable (initialCurrencyFilter: String?, onCurrencyFilterConsumed: () -> Unit) -> Unit = { _, _ -> },
     backup: @Composable (onBack: () -> Unit) -> Unit = {},
     budgets: @Composable (onBack: () -> Unit) -> Unit = {},
     reports: @Composable (onBack: () -> Unit) -> Unit = {},
@@ -307,6 +308,7 @@ fun BiyuyoShell(
     val spacing = BiyuyoTheme.spacing
     val backStackEntry by navController.currentBackStackEntryAsState()
     var moreMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var pendingAccountsCurrency by rememberSaveable { mutableStateOf<String?>(null) }
     val moreIndex = shellDestinations.indexOfFirst { it.route == null }
     val routeIndex = shellDestinations.indexOf(shellDestinationFor(backStackEntry))
     // "Más" reads as selected for as long as its sheet is open, matching the
@@ -357,9 +359,15 @@ fun BiyuyoShell(
                     onEntryClick,
                     { navController.navigate(TransactionsSeeAllRoute) { launchSingleTop = true } },
                     { navController.openTab(ConverterRoute) },
+                    { currencyCode ->
+                        pendingAccountsCurrency = currencyCode
+                        navController.openTab(AccountsRoute)
+                    },
                 )
             }
-            composable<AccountsRoute> { accounts() }
+            composable<AccountsRoute> {
+                accounts(pendingAccountsCurrency) { pendingAccountsCurrency = null }
+            }
             composable<BackupRoute> { backup { navController.popBackStack() } }
             composable<BudgetsRoute> { budgets { navController.popBackStack() } }
             composable<ReportsRoute> { reports { navController.popBackStack() } }
@@ -591,8 +599,8 @@ private fun NavHostController.openPlaceholder(key: ShellDestinationKey) {
  */
 private fun NavHostController.openTab(route: Any) {
     navigate(route) {
-        popUpTo(graph.findStartDestination().id) { saveState = true }
+        popUpTo(graph.findStartDestination().id) { saveState = false }
         launchSingleTop = true
-        restoreState = true
+        restoreState = false
     }
 }

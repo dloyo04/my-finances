@@ -17,11 +17,13 @@ import kotlinx.coroutines.launch
  */
 typealias LoadTransactionDetail = suspend (String) -> TransactionDetail?
 typealias ToggleDebtSettled = suspend (String) -> Unit
+typealias ArchiveTransaction = suspend (String) -> Unit
 
 class TransactionDetailViewModel(
     private val entryId: String,
     private val loadTransactionDetail: LoadTransactionDetail,
     private val toggleDebtSettled: ToggleDebtSettled = {},
+    private val archiveTransaction: ArchiveTransaction = {},
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<TransactionDetailUiState>(TransactionDetailUiState.Loading)
@@ -39,6 +41,13 @@ class TransactionDetailViewModel(
         viewModelScope.launch {
             runCatching { toggleDebtSettled(entryId) }
             load()
+        }
+    }
+
+    fun onDelete(onDeleted: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { archiveTransaction(entryId) }
+                .onSuccess { onDeleted() }
         }
     }
 

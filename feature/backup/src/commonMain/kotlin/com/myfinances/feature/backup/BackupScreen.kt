@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
@@ -109,10 +110,16 @@ fun BackupScreen(
                     size = 18.dp,
                 )
             }
-            BasicText(
-                text = "Backup local",
-                style = typography.headline.copy(color = colors.onSurface),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                BasicText(
+                    text = "BACKUP LOCAL",
+                    style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                )
+            }
         }
 
         Column(
