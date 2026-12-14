@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.ui"
+        namespace = "com.nomoney.ui"
         compileSdk = 37
         minSdk = 26
 
@@ -37,7 +37,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation(compose.components.uiToolingPreview)
             // The only capability core/ui is allowed to depend on: tokens,
-            // BiyuyoTheme, and the SurfaceStyle contract. Never :shared:*,
+            // NoMoneyTheme, and the SurfaceStyle contract. Never :shared:*,
             // never core/ui-glass.
             implementation(project(":core:designsystem"))
         }

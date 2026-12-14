@@ -7,7 +7,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.feature.quickentry"
+        namespace = "com.nomoney.feature.quickentry"
         compileSdk = 37
         minSdk = 26
 

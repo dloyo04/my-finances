@@ -7,7 +7,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.designsystem"
+        namespace = "com.nomoney.designsystem"
         compileSdk = 37
         minSdk = 26
 
@@ -33,7 +33,7 @@ kotlin {
             // callers naming their own icons (a category picker, a nav bar) need
             // the same types. Same reasoning as re-exporting a token type.
             api(libs.phosphor.icon)
-            // `implementation`, not `api`: `BiyuyoShapes` types every member as
+            // `implementation`, not `api`: `NoMoneyShapes` types every member as
             // Compose's own `Shape`, so no consumer ever names a
             // `com.kyant.shapes` type and none needs it on their classpath.
             implementation(libs.kyant.shapes)
@@ -51,7 +51,7 @@ kotlin {
 }
 
 compose.resources {
-    packageOfResClass = "com.myfinances.designsystem.generated.resources"
+    packageOfResClass = "com.nomoney.designsystem.generated.resources"
 }
 
 // Overlay gitignored personal font files (e.g. local Nothing typefaces) onto the

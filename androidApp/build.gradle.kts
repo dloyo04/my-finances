@@ -26,7 +26,7 @@ plugins {
  * `androidMainResourceCollectors` code generator.
  *
  * The consequence was silent and total: `Res.font.*` accessors ARE generated for
- * Android, so `biyuyoFontFamilies()` compiled and ran without error, but the
+ * Android, so `nomoneyFontFamilies()` compiled and ran without error, but the
  * font bytes never reached the APK (confirmed: zero `.ttf` entries, the only
  * asset present coming from OkHttp). `Font(FontResource)` resolves
  * asynchronously and keeps the platform fallback when a resource is missing —
@@ -57,7 +57,7 @@ val packageDesignSystemComposeResources = tasks.register<Copy>("packageDesignSys
     from(designSystemLocalFontsDir)
     into(
         designSystemAssetsDir.map {
-            it.dir("composeResources/com.myfinances.designsystem.generated.resources")
+            it.dir("composeResources/com.nomoney.designsystem.generated.resources")
         },
     )
 }
@@ -87,7 +87,7 @@ tasks.matching { it.name.lowercase().contains("lint") }.configureEach {
 }
 
 android {
-    namespace = "com.myfinances.android"
+    namespace = "com.nomoney.android"
     compileSdk = 37
 
     // Same reason core/* modules set it: without Android resources on the unit
@@ -98,7 +98,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.myfinances.android"
+        applicationId = "com.nomoney.android"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.security"
+        namespace = "com.nomoney.security"
         compileSdk = 37
         minSdk = 26
 

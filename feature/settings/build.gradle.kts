@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.feature.settings"
+        namespace = "com.nomoney.feature.settings"
         compileSdk = 37
         minSdk = 26
 

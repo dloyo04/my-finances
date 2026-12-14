@@ -26,7 +26,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MyFinances"
+rootProject.name = "NoMoney"
 
 include(":androidApp")
 include(":core:designsystem")

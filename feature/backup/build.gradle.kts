@@ -7,7 +7,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.feature.backup"
+        namespace = "com.nomoney.feature.backup"
         compileSdk = 37
         minSdk = 26
 

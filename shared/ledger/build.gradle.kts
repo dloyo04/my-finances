@@ -10,7 +10,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.ledger"
+        namespace = "com.nomoney.ledger"
         compileSdk = 37
         minSdk = 26
 

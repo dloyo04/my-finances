@@ -7,7 +7,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.recurring"
+        namespace = "com.nomoney.recurring"
         compileSdk = 37
         minSdk = 26
 

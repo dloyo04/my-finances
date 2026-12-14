@@ -7,7 +7,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.categorization"
+        namespace = "com.nomoney.categorization"
         compileSdk = 37
         minSdk = 26
 

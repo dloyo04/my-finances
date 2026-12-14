@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.shared"
+        namespace = "com.nomoney.shared"
         compileSdk = 37
         minSdk = 26
 

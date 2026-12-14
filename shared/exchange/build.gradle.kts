@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.exchange"
+        namespace = "com.nomoney.exchange"
         compileSdk = 37
         minSdk = 26
 
