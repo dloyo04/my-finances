@@ -555,7 +555,7 @@ private fun TransactionsMonthlyContent(
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(bottom = dockClearance + spacing.xxl),
-        verticalArrangement = Arrangement.spacedBy(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.xxl),
     ) {
         // 1. Month navigator + Monthly Income/Expense summary
         item(key = "month-header-summary") {
@@ -697,8 +697,10 @@ private fun TransactionsMonthlyContent(
             visibleSections.forEachIndexed { index, section ->
                 item(key = "section-${selectedYear}-${selectedMonth}-${selectedCalendarDay}-$index") {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = if (index > 0) spacing.sm else 0.dp),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
                         DateSectionHeader(label = section.label)
                         Column(modifier = Modifier.fillMaxWidth()) {

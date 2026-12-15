@@ -35,7 +35,12 @@ class TransactionsListViewModel(
     }
 
     fun retry() {
-        load()
+        load(showLoading = true)
+    }
+
+    /** Silently reloads from the repository so deletions, edits, or widget entries reflect immediately. */
+    fun refresh() {
+        load(showLoading = false)
     }
 
     /** Re-filters the cached list — never re-fetches (R6). No-op while [cachedItems] is still null. */
@@ -65,8 +70,8 @@ class TransactionsListViewModel(
         _state.value = buildState(items)
     }
 
-    private fun load() {
-        _state.value = TransactionsListUiState.Loading
+    private fun load(showLoading: Boolean = true) {
+        if (showLoading) _state.value = TransactionsListUiState.Loading
         viewModelScope.launch {
             try {
                 val items = loadTransactionsList()

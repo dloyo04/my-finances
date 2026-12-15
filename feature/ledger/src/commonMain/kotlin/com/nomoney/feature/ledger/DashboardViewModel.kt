@@ -58,11 +58,16 @@ class DashboardViewModel(
     }
 
     fun retry() {
-        load()
+        load(showLoading = true)
     }
 
-    private fun load() {
-        _state.value = DashboardUiState.Loading
+    /** Silently reloads from the repository so deletions, edits, or widget entries reflect immediately. */
+    fun refresh() {
+        load(showLoading = false)
+    }
+
+    private fun load(showLoading: Boolean = true) {
+        if (showLoading) _state.value = DashboardUiState.Loading
         viewModelScope.launch {
             try {
                 val to = today()
