@@ -4,9 +4,19 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.nomoney.backup.data.serialization.BigDecimalSerializer
 import com.nomoney.backup.data.serialization.InstantIsoSerializer
 import com.nomoney.backup.data.serialization.LocalDateIsoSerializer
+import com.nomoney.ledger.domain.Profile
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+
+@Serializable
+data class ProfileDto(
+    val id: String,
+    val name: String,
+    val icon: String? = null,
+    val defaultCurrency: String = "USD",
+    val isArchived: Boolean = false,
+)
 
 @Serializable
 data class AccountDto(
@@ -21,6 +31,7 @@ data class AccountDto(
     val archivedAt: Instant? = null,
     val v2BankInstitutionId: String? = null,
     val v2BankAccountId: String? = null,
+    val profileId: String = Profile.DEFAULT_PROFILE_ID,
 )
 
 @Serializable
@@ -65,4 +76,5 @@ data class LedgerEntryDto(
 data class LedgerPayload(
     val accounts: List<AccountDto>,
     val entries: List<LedgerEntryDto>,
+    val profiles: List<ProfileDto> = emptyList(),
 )

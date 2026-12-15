@@ -4,6 +4,7 @@ import com.nomoney.backup.data.dto.AccountDto
 import com.nomoney.backup.data.dto.CategoryAllocationDto
 import com.nomoney.backup.data.dto.LedgerEntryDto
 import com.nomoney.backup.data.dto.PostingDto
+import com.nomoney.backup.data.dto.ProfileDto
 import com.nomoney.backup.data.dto.toDomain
 import com.nomoney.backup.data.dto.toDto
 import com.nomoney.ledger.domain.Account
@@ -12,9 +13,26 @@ import com.nomoney.ledger.domain.CategoryAllocation
 import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
 import com.nomoney.ledger.domain.Posting
+import com.nomoney.ledger.domain.Profile
 import com.nomoney.ledger.domain.ReconciliationStatus
 import com.nomoney.ledger.domain.SourceOfEntry
 import com.nomoney.money.CurrencyCode
+
+fun Profile.toDto(): ProfileDto = ProfileDto(
+    id = id,
+    name = name,
+    icon = icon,
+    defaultCurrency = defaultCurrency.value,
+    isArchived = isArchived,
+)
+
+fun ProfileDto.toDomain(): Profile = Profile(
+    id = id,
+    name = name,
+    icon = icon,
+    defaultCurrency = CurrencyCode(defaultCurrency),
+    isArchived = isArchived,
+)
 
 fun Account.toDto(): AccountDto = AccountDto(
     id = id,
@@ -26,6 +44,7 @@ fun Account.toDto(): AccountDto = AccountDto(
     archivedAt = archivedAt,
     v2BankInstitutionId = v2BankInstitutionId,
     v2BankAccountId = v2BankAccountId,
+    profileId = profileId,
 )
 
 fun AccountDto.toDomain(): Account = Account(
@@ -38,6 +57,7 @@ fun AccountDto.toDomain(): Account = Account(
     archivedAt = archivedAt,
     v2BankInstitutionId = v2BankInstitutionId,
     v2BankAccountId = v2BankAccountId,
+    profileId = profileId,
 )
 
 fun Posting.toDto(): PostingDto = PostingDto(

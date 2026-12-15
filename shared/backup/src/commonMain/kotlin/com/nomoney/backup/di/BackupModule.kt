@@ -49,6 +49,7 @@ val backupModule = module {
             exportService = get(),
             appVersion = get(named("backupAppVersion")),
             clock = get(named("backupClock")),
+            profileRepository = get(),
         )
     }
 
@@ -62,6 +63,7 @@ val backupModule = module {
             recurringBackupWriter = get(),
             budgetsBackupWriter = get(),
             goalsBackupWriter = get(),
+            profileRepository = get(),
         )
     }
 }

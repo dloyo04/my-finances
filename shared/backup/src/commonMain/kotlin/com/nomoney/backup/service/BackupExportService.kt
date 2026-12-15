@@ -45,6 +45,7 @@ class BackupExportService {
             ledger = LedgerPayload(
                 accounts = snapshot.accounts.map { it.toDto() },
                 entries = snapshot.ledgerEntries.map { it.toDto() },
+                profiles = snapshot.profiles.map { it.toDto() },
             ),
             categorization = CategorizationPayload(
                 categories = snapshot.categories.map { it.toDto() },

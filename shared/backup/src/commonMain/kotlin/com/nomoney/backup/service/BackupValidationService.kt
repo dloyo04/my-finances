@@ -196,6 +196,7 @@ class BackupValidationService {
                 recurringOccurrences = document.recurring.occurrences.map { it.toDomain() },
                 savingsGoals = document.goals.goals.map { it.toDomain() },
                 goalContributions = document.goals.contributions.map { it.toDomain() },
+                profiles = document.ledger.profiles.map { it.toDomain() },
             )
         } catch (e: IllegalArgumentException) {
             // a DTO can carry a shape that passes every cross-reference check above but

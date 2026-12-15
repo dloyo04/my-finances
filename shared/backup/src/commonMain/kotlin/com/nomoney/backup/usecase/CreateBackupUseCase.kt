@@ -9,24 +9,13 @@ import com.nomoney.goals.repository.GoalContributionRepository
 import com.nomoney.goals.repository.SavingsGoalRepository
 import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
+import com.nomoney.ledger.repository.ProfileRepository
 import com.nomoney.recurring.repository.RecurringOccurrenceRepository
 import com.nomoney.recurring.repository.RecurringTemplateRepository
 import com.nomoney.sources.repository.IncomeSourceRepository
 import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 
-/**
- * I/O wrapper use case that assembles a portable backup bundle: the only place in the
- * backup module (besides [RestoreBackupUseCase]) that touches a repository port directly.
- *
- * Reads every in-scope repository's [getAll][AccountRepository.getAll]-style stream
- * (including archived rows — a backup must be a full snapshot, not just the active set),
- * assembles them into a [BackupSnapshot], hands that to the pure [BackupExportService],
- * and serializes the result with [BackupCodec]. Returns the encoded JSON string; actual
- * file/storage I/O, the file picker, and any encryption wrapping are deliberately left to
- * a future platform-specific adapter — this use case only ever produces or consumes a
- * plain string.
- */
 class CreateBackupUseCase(
     private val accountRepository: AccountRepository,
     private val ledgerEntryRepository: LedgerEntryRepository,
@@ -40,6 +29,7 @@ class CreateBackupUseCase(
     private val exportService: BackupExportService,
     private val appVersion: String,
     private val clock: Clock,
+    private val profileRepository: ProfileRepository? = null,
 ) {
 
     suspend operator fun invoke(): String {
@@ -53,6 +43,7 @@ class CreateBackupUseCase(
             budgets = budgetRepository.getAll().first(),
             savingsGoals = savingsGoalRepository.getAll().first(),
             goalContributions = goalContributionRepository.getAll().first(),
+            profiles = profileRepository?.getAll()?.first().orEmpty(),
         )
         val document = exportService.export(snapshot, appVersion, clock.now())
         return BackupCodec.encode(document)

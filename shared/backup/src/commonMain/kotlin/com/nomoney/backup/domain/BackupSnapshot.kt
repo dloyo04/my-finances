@@ -5,6 +5,7 @@ import com.nomoney.goals.domain.GoalContribution
 import com.nomoney.goals.domain.SavingsGoal
 import com.nomoney.ledger.domain.Account
 import com.nomoney.ledger.domain.LedgerEntry
+import com.nomoney.ledger.domain.Profile
 import com.nomoney.budgets.domain.Budget
 import com.nomoney.recurring.domain.RecurringOccurrence
 import com.nomoney.recurring.domain.RecurringTemplate
@@ -27,4 +28,5 @@ data class BackupSnapshot(
     val budgets: List<Budget>,
     val savingsGoals: List<SavingsGoal>,
     val goalContributions: List<GoalContribution>,
+    val profiles: List<Profile> = emptyList(),
 )
