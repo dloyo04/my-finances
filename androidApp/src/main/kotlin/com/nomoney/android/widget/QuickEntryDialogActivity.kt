@@ -1,6 +1,16 @@
 package com.nomoney.android.widget
 
+import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
@@ -430,10 +440,15 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 ),
                             )
                             if (result is CreateTransferResult.Created) {
+                                val summary = "⇄ $activeSymbol ${amount.formatQuickMoney()}"
                                 QuickEntryWidget.recordSavedEntryAcrossWidgets(
                                     context = applicationContext,
                                     isIncome = false,
-                                    summaryText = "⇄ $activeSymbol ${amount.formatQuickMoney()}",
+                                    summaryText = summary,
+                                )
+                                notifyWidgetRecordSaved(
+                                    context = applicationContext,
+                                    message = "Transferencia registrada: $activeSymbol ${amount.formatQuickMoney()} (${src.name} → ${dst.name})",
                                 )
                                 finish()
                             } else {
@@ -471,11 +486,18 @@ class QuickEntryDialogActivity : ComponentActivity() {
                             val saved = runCatching { createTransactionUseCase(entry) }.isSuccess
                             if (saved) {
                                 val sign = if (isIncome) "+" else "−"
+                                val formatted = "$sign $activeSymbol ${roundedAmount.formatQuickMoney()}"
                                 QuickEntryWidget.recordSavedEntryAcrossWidgets(
                                     context = applicationContext,
                                     isIncome = isIncome,
-                                    summaryText = "$sign $activeSymbol ${roundedAmount.formatQuickMoney()}",
+                                    summaryText = formatted,
                                     categoryId = resolvedCategory?.id,
+                                )
+                                val kindLabel = if (isIncome) "Ingreso registrado" else "Gasto registrado"
+                                val detail = resolvedCategory?.name ?: src.name
+                                notifyWidgetRecordSaved(
+                                    context = applicationContext,
+                                    message = "$kindLabel: $formatted · $detail",
                                 )
                                 finish()
                             } else {
@@ -1204,4 +1226,40 @@ private fun BigDecimal.formatQuickMoney(): String {
         }
     }
     return "$grouped.$frac"
+}
+
+/**
+ * Gives the user immediate, minimal multi-sensory confirmation when a widget record succeeds:
+ * 1. Crisp haptic pulse (double-click on Android 10+, 35ms one-shot fallback).
+ * 2. Subtle acknowledgement tone when the device is in normal ringer mode.
+ * 3. Short system toast that stays visible briefly after the popup closes.
+ */
+private fun notifyWidgetRecordSaved(context: Context, message: String) {
+    runCatching {
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator?.hasVibrator() == true) {
+            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
+            } else {
+                VibrationEffect.createOneShot(35L, VibrationEffect.DEFAULT_AMPLITUDE)
+            }
+            vibrator.vibrate(effect)
+        }
+    }
+
+    runCatching {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        if (audioManager?.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 55)
+            tone.startTone(ToneGenerator.TONE_PROP_ACK, 120)
+            Handler(Looper.getMainLooper()).postDelayed({ runCatching { tone.release() } }, 250L)
+        }
+    }
+
+    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
