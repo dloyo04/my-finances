@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -30,6 +31,7 @@ fun CategoriesRoute(
     viewModel: CategoriesViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val feedback = LocalNoMoneyFeedback.current
 
     CategoriesScreen(
         state = state,
@@ -39,7 +41,10 @@ fun CategoriesRoute(
         onArchiveClick = viewModel::onArchiveClick,
         onAddClick = viewModel::onAddClick,
         onDismissDialog = viewModel::onDismissDialog,
-        onConfirmArchive = viewModel::onConfirmArchive,
+        onConfirmArchive = { categoryId ->
+            viewModel.onConfirmArchive(categoryId)
+            feedback.delete("Categoría archivada")
+        },
         onAddRootChosen = viewModel::onAddRootChosen,
         onRootKindChosen = { kind ->
             viewModel.onRootKindChosen()

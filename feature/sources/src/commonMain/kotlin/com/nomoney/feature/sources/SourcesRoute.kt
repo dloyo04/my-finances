@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -24,6 +25,7 @@ fun SourcesRoute(
     viewModel: SourcesViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val feedback = LocalNoMoneyFeedback.current
 
     SourcesScreen(
         state = state,
@@ -32,7 +34,10 @@ fun SourcesRoute(
         onArchiveClick = viewModel::onArchiveClick,
         onAddClick = onAddClick,
         onDismissDialog = viewModel::onDismissDialog,
-        onConfirmArchive = viewModel::onConfirmArchive,
+        onConfirmArchive = { sourceId ->
+            viewModel.onConfirmArchive(sourceId)
+            feedback.delete("Fuente archivada")
+        },
         modifier = modifier,
     )
 }

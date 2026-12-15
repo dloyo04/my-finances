@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nomoney.android.feedback.AndroidNoMoneyFeedback
 import com.nomoney.android.preferences.AppPreferences
 import com.nomoney.android.shell.AccountsRoute as ShellAccountsRoute
 import com.nomoney.android.shell.NoMoneyShell
@@ -42,6 +44,7 @@ import com.nomoney.android.widget.NoMoneyWidgetUpdater
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.background.nothingDotMatrixBackground
 import com.nomoney.designsystem.surface.NothingSurfaceStyle
+import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.feature.accounts.AccountsRoute as AccountsFeatureRoute
 import com.nomoney.feature.backup.BackupRoute as BackupFeatureRoute
 import com.nomoney.feature.budgets.BudgetsRoute as BudgetsFeatureRoute
@@ -137,6 +140,8 @@ class MainActivity : ComponentActivity() {
                 controller.isAppearanceLightNavigationBars = !darkTheme
             }
 
+            val feedback = remember { AndroidNoMoneyFeedback(applicationContext) }
+            CompositionLocalProvider(LocalNoMoneyFeedback provides feedback) {
             NoMoneyTheme(darkTheme = darkTheme, surfaceStyle = NothingSurfaceStyle) {
                 Box(
                     modifier = Modifier
@@ -183,14 +188,17 @@ class MainActivity : ComponentActivity() {
                                                         is RestoreResult.Success -> {
                                                             onboardingStateRepository.markSetupComplete()
                                                             NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                            feedback.success("Respaldo restaurado")
                                                             startupViewModel.resolve()
                                                         }
                                                         is RestoreResult.Failed -> {
                                                             restoreError = "No se pudo restaurar el respaldo."
+                                                            feedback.error("No se pudo restaurar el respaldo")
                                                         }
                                                     }
                                                 }.onFailure { err ->
                                                     restoreError = err.message ?: "Archivo de respaldo inválido."
+                                                    feedback.error("Archivo de respaldo inválido")
                                                 }
                                             }
                                         }
@@ -325,6 +333,7 @@ class MainActivity : ComponentActivity() {
                                                     activeProfileConfig.selectProfile(newId)
                                                     dashboardViewModel.retry()
                                                     NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                    feedback.success("Perfil creado")
                                                 }
                                             },
                                             onArchiveProfile = { profileId ->
@@ -336,6 +345,7 @@ class MainActivity : ComponentActivity() {
                                                         dashboardViewModel.retry()
                                                     }
                                                     NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                    feedback.delete("Perfil archivado")
                                                 }
                                             },
                                             viewModel = dashboardViewModel,
@@ -355,6 +365,7 @@ class MainActivity : ComponentActivity() {
                                                     onboardingStateRepository.persistBaseCurrency(currency)
                                                     dashboardViewModel.retry()
                                                     NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                    feedback.success("Moneda principal: $code")
                                                 }
                                             },
                                             widgetPresets = widgetPresets,
@@ -380,12 +391,24 @@ class MainActivity : ComponentActivity() {
                                             onClose = onClose,
                                             onSaved = {
                                                 NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                feedback.success(
+                                                    if (categoryId == null) "Categoría creada" else "Categoría actualizada",
+                                                )
                                                 onSaved()
                                             },
                                         )
                                     },
                                     sourceForm = { sourceId, onClose, onSaved ->
-                                        SourceEditFeatureRoute(sourceId = sourceId, onClose = onClose, onSaved = onSaved)
+                                        SourceEditFeatureRoute(
+                                            sourceId = sourceId,
+                                            onClose = onClose,
+                                            onSaved = {
+                                                feedback.success(
+                                                    if (sourceId == null) "Fuente creada" else "Fuente actualizada",
+                                                )
+                                                onSaved()
+                                            },
+                                        )
                                     },
                                     transactionDetail = { entryId, onBack, onEdit ->
                                         TransactionDetailRoute(
@@ -395,6 +418,7 @@ class MainActivity : ComponentActivity() {
                                             onDeleted = {
                                                 dashboardViewModel.retry()
                                                 NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                feedback.delete("Movimiento eliminado")
                                                 onBack()
                                             },
                                         )
@@ -406,6 +430,7 @@ class MainActivity : ComponentActivity() {
                                             onSaved = {
                                                 dashboardViewModel.retry()
                                                 NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                feedback.success("Movimiento actualizado")
                                                 onSaved()
                                             },
                                         )
@@ -413,11 +438,20 @@ class MainActivity : ComponentActivity() {
                                     converter = { onLogAmount ->
                                         RatesConverterRoute(
                                             onLogAmount = onLogAmount,
-                                            onCopyText = { text -> copyToClipboard(text) },
+                                            onCopyText = { text ->
+                                                copyToClipboard(text)
+                                                feedback.success("Copiado al portapapeles")
+                                            },
                                             onShareText = { text -> sharePlainText(text) },
                                             pagoMovilProfiles = pagoMovilProfiles,
-                                            onSavePagoMovilProfile = appPreferences::savePagoMovilProfile,
-                                            onDeletePagoMovilProfile = appPreferences::deletePagoMovilProfile,
+                                            onSavePagoMovilProfile = { profile ->
+                                                appPreferences.savePagoMovilProfile(profile)
+                                                feedback.success("Pago Móvil guardado")
+                                            },
+                                            onDeletePagoMovilProfile = { id ->
+                                                appPreferences.deletePagoMovilProfile(id)
+                                                feedback.delete("Pago Móvil eliminado")
+                                            },
                                             viewModel = converterViewModel,
                                         )
                                     },
@@ -499,6 +533,7 @@ class MainActivity : ComponentActivity() {
                                             onSaved = {
                                                 dashboardViewModel.retry()
                                                 NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                feedback.success("Movimiento registrado")
                                                 onSaved()
                                             },
                                         )
@@ -509,6 +544,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
             }
         }
     }

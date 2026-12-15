@@ -1,17 +1,8 @@
 package com.nomoney.android.widget
 
-import android.content.Context
-import android.media.AudioManager
-import android.media.ToneGenerator
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
+import com.nomoney.android.feedback.AndroidNoMoneyFeedback
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -222,6 +213,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                 val spacing = NoMoneyTheme.spacing
                 val typography = NoMoneyTheme.typography
                 val scope = rememberCoroutineScope()
+                val feedback = remember { AndroidNoMoneyFeedback(applicationContext) }
 
                 var widgetPreset by remember { mutableStateOf(WidgetBgPreset.fromId(initialPresetId)) }
                 var widgetOpacity by remember { mutableStateOf(initialOpacity) }
@@ -368,14 +360,17 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 categorySearch = ""
                                 activeSheet = QuickPopupSheet.KEYPAD
                                 errorMessage = null
+                                feedback.success("Categoría creada")
                             }
 
                             CreateCategoryUseCase.Result.DuplicateSiblingName -> {
                                 errorMessage = "YA EXISTE ESA CATEGORÍA"
+                                feedback.error("Ya existe esa categoría")
                             }
 
                             else -> {
                                 errorMessage = "NO SE PUDO CREAR"
+                                feedback.error("No se pudo crear la categoría")
                             }
                         }
                     }
@@ -386,11 +381,13 @@ class QuickEntryDialogActivity : ComponentActivity() {
                     val amount = evaluateCalculatorExpression(expression)
                     if (amount == null || amount <= BigDecimal.ZERO) {
                         errorMessage = "INGRESA UN MONTO"
+                        feedback.error("Ingresa un monto")
                         return
                     }
                     val src = sourceAccount?.account
                     if (src == null) {
                         errorMessage = "CREA UNA CUENTA EN LA APP"
+                        feedback.error("Crea una cuenta en la app")
                         return
                     }
 
@@ -446,14 +443,14 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                     isIncome = false,
                                     summaryText = summary,
                                 )
-                                notifyWidgetRecordSaved(
-                                    context = applicationContext,
-                                    message = "Transferencia registrada: $activeSymbol ${amount.formatQuickMoney()} (${src.name} → ${dst.name})",
+                                feedback.success(
+                                    "Transferencia registrada: $activeSymbol ${amount.formatQuickMoney()} (${src.name} → ${dst.name})",
                                 )
                                 finish()
                             } else {
                                 isSaving = false
                                 errorMessage = "ERROR EN TRANSFERENCIA"
+                                feedback.error("Error en transferencia")
                             }
                         } else {
                             val isIncome = mode == QuickDialogMode.INCOME
@@ -495,14 +492,12 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 )
                                 val kindLabel = if (isIncome) "Ingreso registrado" else "Gasto registrado"
                                 val detail = resolvedCategory?.name ?: src.name
-                                notifyWidgetRecordSaved(
-                                    context = applicationContext,
-                                    message = "$kindLabel: $formatted · $detail",
-                                )
+                                feedback.success("$kindLabel: $formatted · $detail")
                                 finish()
                             } else {
                                 isSaving = false
                                 errorMessage = "ERROR AL GUARDAR"
+                                feedback.error("Error al guardar")
                             }
                         }
                     }
@@ -1226,40 +1221,4 @@ private fun BigDecimal.formatQuickMoney(): String {
         }
     }
     return "$grouped.$frac"
-}
-
-/**
- * Gives the user immediate, minimal multi-sensory confirmation when a widget record succeeds:
- * 1. Crisp haptic pulse (double-click on Android 10+, 35ms one-shot fallback).
- * 2. Subtle acknowledgement tone when the device is in normal ringer mode.
- * 3. Short system toast that stays visible briefly after the popup closes.
- */
-private fun notifyWidgetRecordSaved(context: Context, message: String) {
-    runCatching {
-        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(VibratorManager::class.java)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-        }
-        if (vibrator?.hasVibrator() == true) {
-            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK)
-            } else {
-                VibrationEffect.createOneShot(35L, VibrationEffect.DEFAULT_AMPLITUDE)
-            }
-            vibrator.vibrate(effect)
-        }
-    }
-
-    runCatching {
-        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        if (audioManager?.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 55)
-            tone.startTone(ToneGenerator.TONE_PROP_ACK, 120)
-            Handler(Looper.getMainLooper()).postDelayed({ runCatching { tone.release() } }, 250L)
-        }
-    }
-
-    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }

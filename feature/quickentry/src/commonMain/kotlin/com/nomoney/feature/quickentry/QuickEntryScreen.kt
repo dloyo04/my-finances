@@ -79,6 +79,7 @@ import com.nomoney.designsystem.surface.SurfaceRole
 import com.nomoney.ledger.domain.DebtDirection
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
+import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import kotlinx.datetime.TimeZone
@@ -111,6 +112,10 @@ fun QuickEntryRoute(
     }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val feedback = LocalNoMoneyFeedback.current
+    LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let { feedback.error(it) }
+    }
     QuickEntryScreen(
         state = state,
         templates = templates,
@@ -120,7 +125,12 @@ fun QuickEntryRoute(
         onAccountSelected = viewModel::selectAccount,
         onDestinationAccountSelected = viewModel::selectDestinationAccount,
         onCategorySelected = viewModel::selectCategory,
-        onCreateInlineCategory = viewModel::createInlineCategory,
+        onCreateInlineCategory = { name, parentId, onResult ->
+            viewModel.createInlineCategory(name, parentId) { err ->
+                if (err == null) feedback.success("Categoría creada") else feedback.error(err)
+                onResult(err)
+            }
+        },
         onAddTag = viewModel::addTag,
         onRemoveTag = viewModel::removeTag,
         onSetDebt = viewModel::setDebt,
