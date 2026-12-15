@@ -17,11 +17,11 @@ import com.nomoney.designsystem.color.NoMoneyColors
  */
 private fun nothingNeutralBackground(role: SurfaceRole, colors: NoMoneyColors): Color =
     when (role) {
-        SurfaceRole.Card -> colors.surface
+        SurfaceRole.Card -> colors.surface.copy(alpha = 0.40f)
         SurfaceRole.Modal -> colors.surface
-        SurfaceRole.Dock -> colors.surfaceVariant
-        SurfaceRole.Button -> colors.surfaceVariant
-        SurfaceRole.Selection -> colors.surface3
+        SurfaceRole.Dock -> colors.surfaceVariant.copy(alpha = 0.70f)
+        SurfaceRole.Button -> colors.surfaceVariant.copy(alpha = 0.70f)
+        SurfaceRole.Selection -> colors.surface3.copy(alpha = 0.70f)
     }
 
 /**

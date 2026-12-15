@@ -615,12 +615,16 @@ fun AccountsScreen(
                     }
                 } else {
                     Column(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(NoMoneyTheme.shapes.card)
+                            .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card),
                     ) {
-                        NothingDottedHorizontalDivider()
                         filteredAccounts.forEachIndexed { index, item ->
                             if (index > 0) {
-                                NothingDottedHorizontalDivider()
+                                NothingDottedHorizontalDivider(
+                                    modifier = Modifier.padding(horizontal = spacing.xl),
+                                )
                             }
                             val isWallet = isWalletAccount(item.account, walletAccountIds)
                             AccountGroupedRow(
@@ -637,7 +641,6 @@ fun AccountsScreen(
                                 },
                             )
                         }
-                        NothingDottedHorizontalDivider()
                     }
                 }
             }
@@ -737,7 +740,7 @@ private fun DiscreetActionPill(
     Row(
         modifier = modifier
             .clip(NoMoneyTheme.shapes.pill)
-            .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = spacing.sm, vertical = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
@@ -796,7 +799,6 @@ private fun AccountGroupedRow(
 
     val monogram = visualStyle?.monogram?.takeIf { it.isNotBlank() } ?: institutionMonogram(item.account.name)
     val customSwatch = visualStyle?.colorKey?.let(::entitySwatchFor)
-    val badgeBg = customSwatch?.tint() ?: colors.surfaceVariant
     val badgeFg = customSwatch?.swatch ?: colors.onSurface
     val kindLabel = if (isWallet) "WALLET / CRYPTO" else labelFor(item.account.accountType)
 
@@ -804,7 +806,7 @@ private fun AccountGroupedRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = spacing.lg),
+            .padding(horizontal = spacing.xl, vertical = spacing.lg),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         // Line 1: Differentiated icon/monogram + FULL account name + favorite star
@@ -814,15 +816,13 @@ private fun AccountGroupedRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier
-                    .size(rowIconCircleSize)
-                    .background(badgeBg, CircleShape),
+                modifier = Modifier.size(rowIconCircleSize),
                 contentAlignment = Alignment.Center,
             ) {
                 if (monogram != null) {
                     BasicText(
                         text = monogram,
-                        style = typography.monoLabel.copy(color = badgeFg),
+                        style = typography.display.copy(fontSize = 14.sp, color = badgeFg),
                         maxLines = 1,
                     )
                 } else {
@@ -830,7 +830,7 @@ private fun AccountGroupedRow(
                         icon = if (isWallet) PhosphorIcons.Regular.CurrencyBtc else iconFor(item.account.accountType),
                         contentDescription = null,
                         tint = badgeFg,
-                        size = 18.dp,
+                        size = 22.dp,
                     )
                 }
             }
@@ -1465,7 +1465,7 @@ private fun NothingSelectablePill(
     Row(
         modifier = Modifier
             .clip(NoMoneyTheme.shapes.pill)
-            .background(if (selected) colors.surface3 else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+            .background(if (selected) colors.surface3.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
             .clickable(onClick = onClick)
             .padding(horizontal = spacing.md, vertical = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -1506,7 +1506,7 @@ private fun NothingSheetInput(
             textStyle = typography.bodyStrong.copy(color = colors.onSurface),
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
             decorationBox = { inner ->
                 if (value.isEmpty()) {
@@ -1528,7 +1528,7 @@ private fun NothingPrimaryCta(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(NoMoneyTheme.shapes.pill)
-            .background(colors.primary, NoMoneyTheme.shapes.pill)
+            .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
             .clickable(onClick = onClick)
             .padding(vertical = spacing.md),
         contentAlignment = Alignment.Center,

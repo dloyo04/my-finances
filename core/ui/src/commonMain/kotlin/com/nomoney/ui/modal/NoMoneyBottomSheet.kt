@@ -106,6 +106,7 @@ fun NoMoneyBottomSheet(
                     .fillMaxWidth()
                     .clip(NoMoneyTheme.shapes.sheet)
                     .nothingDotMatrixBackground(NoMoneyTheme.isDark)
+                    .background(NoMoneyTheme.colors.surface.copy(alpha = 0.82f))
                     .draggable(
                         orientation = Orientation.Vertical,
                         state = rememberDraggableState { delta ->

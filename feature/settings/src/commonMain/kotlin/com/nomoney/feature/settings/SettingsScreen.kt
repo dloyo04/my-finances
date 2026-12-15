@@ -465,7 +465,7 @@ private fun BaseCurrencyCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(NoMoneyTheme.shapes.pill)
-                            .background(if (active) colors.surface3 else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                            .background(if (active) colors.surface3.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                             .clickable { onSelectCurrency(code) }
                             .padding(vertical = spacing.sm),
                         horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),

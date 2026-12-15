@@ -124,6 +124,8 @@ import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.TextButton
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.field.NoMoneyTextField
+import com.nomoney.ui.mascot.NoMoneyEmote
+import com.nomoney.ui.mascot.NoMoneyMascot
 import com.nomoney.ui.motion.pressGrowth
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nomoney.ui.icon.NoMoneyIcon
@@ -142,11 +144,11 @@ object OnboardingLabels {
     const val WELCOME_SUBTITLE = "Control financiero personal, sin conexión y en múltiples monedas. " +
         "Configura tu espacio en unos pasos."
     const val WELCOME_CTA = "Comenzar"
+    const val WELCOME_RESTORE_CTA = "Restaurar desde respaldo"
 
     const val CURRENCY_TITLE = "Moneda principal"
-    const val CURRENCY_SUBTITLE_PREFIX = "Define la moneda base para consolidar tu balance total. " +
-        "Esta selección "
-    const val CURRENCY_SUBTITLE_EMPHASIS = "no se puede cambiar después"
+    const val CURRENCY_SUBTITLE_PREFIX = "Define la moneda base para consolidar tu balance total. "
+    const val CURRENCY_SUBTITLE_EMPHASIS = "Puedes cambiarla cuando quieras en Configuración"
     const val CURRENCY_CTA = "Continuar"
 
     const val ACCOUNT_INTRO_EYEBROW = "Paso 2 de 3"
@@ -426,20 +428,12 @@ private const val heroParagraphWidthFraction = 0.9f
  */
 @Composable
 private fun MascotCard(size: Dp, contentDescription: String, modifier: Modifier = Modifier) {
-    val colors = NoMoneyTheme.colors
-    Box(
-        modifier = modifier
-            .background(colors.primary, NoMoneyTheme.shapes.card)
-            .padding(NoMoneyTheme.spacing.xl),
-        contentAlignment = Alignment.Center,
-    ) {
-        NoMoneyIcon(
-            icon = PhosphorIcons.Regular.PiggyBank,
-            contentDescription = contentDescription,
-            tint = onColorFor(colors.primary),
-            size = size,
-        )
-    }
+    NoMoneyMascot(
+        emote = NoMoneyEmote.Greeting,
+        contentDescription = contentDescription,
+        size = size + 36.dp,
+        modifier = modifier,
+    )
 }
 
 /** The 3-dot tracker shown only while collecting Currency/Account/Source — [activeIndex] is 0..2. */
@@ -509,7 +503,7 @@ private fun CurrencyOptionRow(
     val shape = NoMoneyTheme.shapes.formCard
     val motionQuick = NoMoneyTheme.motion.quick
     val rowTint by animateColorAsState(
-        targetValue = if (selected) colors.surface3 else colors.surface,
+        targetValue = if (selected) colors.surface3.copy(alpha = 0.65f) else colors.surface.copy(alpha = 0.40f),
         animationSpec = tween(motionQuick),
         label = "currencyOptionTint",
     )
@@ -1252,29 +1246,56 @@ private fun StepScaffold(
 }
 
 @Composable
-private fun WelcomeStepBody(onStart: () -> Unit) {
+private fun WelcomeStepBody(
+    onStart: () -> Unit,
+    onRestoreBackup: (() -> Unit)? = null,
+    restoreErrorMessage: String? = null,
+) {
     val typography = NoMoneyTheme.typography
     val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
     StepScaffold(
         centerWhenShort = true,
         footer = {
-            PrimaryCtaButton(
-                label = OnboardingLabels.WELCOME_CTA,
-                onClick = onStart,
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                PrimaryCtaButton(
+                    label = OnboardingLabels.WELCOME_CTA,
+                    onClick = onStart,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (onRestoreBackup != null) {
+                    TextButton(
+                        label = OnboardingLabels.WELCOME_RESTORE_CTA,
+                        onClick = onRestoreBackup,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         },
     ) {
         MascotCard(size = welcomeMascotSize, contentDescription = "NoMoney")
         BasicText(
             text = OnboardingLabels.WELCOME_TITLE,
-            style = typography.headline.copy(textAlign = TextAlign.Center),
+            style = typography.display.copy(fontSize = 28.sp, color = colors.onSurface, textAlign = TextAlign.Center),
         )
         BasicText(
             text = OnboardingLabels.WELCOME_SUBTITLE,
             style = onboardingSubtitleStyle(colors.onSurfaceVariant, textAlign = TextAlign.Center),
             modifier = Modifier.fillMaxWidth(heroParagraphWidthFraction),
         )
+        if (restoreErrorMessage != null) {
+            BasicText(
+                text = restoreErrorMessage,
+                style = typography.caption.copy(
+                    color = NoMoneyTheme.semanticColors.expense.fg,
+                    textAlign = TextAlign.Center,
+                ),
+                modifier = Modifier.fillMaxWidth(heroParagraphWidthFraction),
+            )
+        }
     }
 }
 
@@ -1729,6 +1750,8 @@ fun OnboardingScreen(
     onRetry: () -> Unit,
     onContinue: () -> Unit,
     modifier: Modifier = Modifier,
+    onRestoreBackup: (() -> Unit)? = null,
+    restoreErrorMessage: String? = null,
     // Not read ambiently: nothing in this module's composition local set carries
     // it, and `androidApp` (the only real caller) already holds it as explicit
     // state for the same reason `ComponentCatalog` takes it as a parameter
@@ -1817,7 +1840,11 @@ fun OnboardingScreen(
                 },
             ) { step ->
                 when (step) {
-                    OnboardingStep.Welcome -> WelcomeStepBody(onStart = onStart)
+                    OnboardingStep.Welcome -> WelcomeStepBody(
+                        onStart = onStart,
+                        onRestoreBackup = onRestoreBackup,
+                        restoreErrorMessage = restoreErrorMessage,
+                    )
                     OnboardingStep.Currency -> CurrencyStepBody(
                         form = state.form,
                         onFormChange = onFormChange,

@@ -23,6 +23,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun OnboardingRoute(
     onFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    onRestoreBackup: (() -> Unit)? = null,
+    restoreErrorMessage: String? = null,
     // Threaded explicitly rather than read ambiently, matching how
     // `androidApp`'s composition root already hands the same value to
     // `ComponentCatalog` — there is no dark/light CompositionLocal for a
@@ -44,6 +46,8 @@ fun OnboardingRoute(
         onSkipSource = viewModel::skipSource,
         onRetry = viewModel::finishSetup,
         onContinue = onFinished,
+        onRestoreBackup = onRestoreBackup,
+        restoreErrorMessage = restoreErrorMessage,
         modifier = modifier,
         darkTheme = darkTheme,
     )

@@ -178,7 +178,7 @@ fun RecurringScreen(
                             modifier = Modifier
                                 .size(headerButtonSize)
                                 .clip(CircleShape)
-                                .background(colors.surfaceVariant)
+                                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                                 .clickable(onClick = onBack),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -251,7 +251,7 @@ fun RecurringScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.card)
-                            .background(colors.surface)
+                            .background(colors.surface.copy(alpha = 0.40f))
                             .padding(spacing.md),
                     ) {
                         BasicText(
@@ -267,7 +267,7 @@ fun RecurringScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(shapes.pill)
-                        .background(colors.surface)
+                        .background(colors.surface.copy(alpha = 0.40f))
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -299,7 +299,7 @@ fun RecurringScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.card)
-                            .background(colors.surface)
+                            .background(colors.surface.copy(alpha = 0.40f))
                             .padding(cardInternalPadding),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -338,7 +338,7 @@ fun RecurringScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(shapes.card)
-                                .background(colors.surfaceVariant)
+                                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                                 .padding(cardInternalPadding),
                             verticalArrangement = Arrangement.spacedBy(spacing.md),
                         ) {
@@ -479,7 +479,7 @@ private fun RecurringTemplateCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shapes.card)
-            .background(colors.surface)
+            .background(colors.surface.copy(alpha = 0.40f))
             .clickable(onClick = onEditClick)
             .padding(cardInternalPadding),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -585,7 +585,7 @@ private fun MetaBadge(
     Row(
         modifier = Modifier
             .clip(shapes.pill)
-            .background(colors.surfaceVariant)
+            .background(colors.surfaceVariant.copy(alpha = 0.40f))
             .padding(horizontal = spacing.sm, vertical = spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -616,7 +616,7 @@ private fun ActionPill(
     Row(
         modifier = modifier
             .clip(shapes.pill)
-            .background(colors.surfaceVariant)
+            .background(colors.surfaceVariant.copy(alpha = 0.40f))
             .clickable(onClick = onClick)
             .padding(vertical = spacing.sm),
         horizontalArrangement = Arrangement.Center,
@@ -681,7 +681,7 @@ private fun CreateRecurringSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.pill)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -714,7 +714,7 @@ private fun CreateRecurringSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.card)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(horizontal = spacing.md, vertical = spacing.md),
             ) {
                 if (name.isEmpty()) {
@@ -741,7 +741,7 @@ private fun CreateRecurringSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.card)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(horizontal = spacing.md, vertical = spacing.md),
             ) {
                 if (amount.isEmpty()) {
@@ -899,7 +899,7 @@ private fun EditRecurringSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.card)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.md, vertical = spacing.md),
         ) {
             BasicTextField(
@@ -920,7 +920,7 @@ private fun EditRecurringSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.card)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.md, vertical = spacing.md),
         ) {
             BasicTextField(

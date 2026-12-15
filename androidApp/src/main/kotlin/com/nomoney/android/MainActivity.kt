@@ -69,6 +69,8 @@ import com.nomoney.feature.settings.AppThemeMode
 import com.nomoney.feature.settings.SettingsRoute
 import com.nomoney.feature.sources.SourceEditRoute as SourceEditFeatureRoute
 import com.nomoney.feature.sources.SourcesRoute as SourcesFeatureRoute
+import com.nomoney.backup.domain.RestoreResult
+import com.nomoney.backup.usecase.RestoreBackupUseCase
 import com.nomoney.ledger.domain.ActiveProfileConfig
 import com.nomoney.ledger.domain.Profile
 import com.nomoney.ledger.repository.ProfileRepository
@@ -158,11 +160,53 @@ class MainActivity : ComponentActivity() {
                             StartupState.FirstRun -> {
                                 val onboardingViewModel: OnboardingViewModel = koinViewModel()
                                 val onboardingState by onboardingViewModel.state.collectAsStateWithLifecycle()
+                                val restoreBackupUseCase: RestoreBackupUseCase = koinInject()
+                                val onboardingStateRepository: OnboardingStateRepository = koinInject()
+                                val restoreScope = rememberCoroutineScope()
+                                var restoreError by remember { mutableStateOf<String?>(null) }
+
+                                val firstRunRestoreLauncher = rememberLauncherForActivityResult(
+                                    contract = ActivityResultContracts.OpenDocument(),
+                                ) { uri ->
+                                    if (uri != null) {
+                                        val content = runCatching {
+                                            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                                        }.getOrNull()
+                                        if (content == null) {
+                                            restoreError = "No se pudo leer el archivo seleccionado."
+                                        } else {
+                                            restoreError = null
+                                            restoreScope.launch {
+                                                val result = runCatching { restoreBackupUseCase(content) }
+                                                result.onSuccess { res ->
+                                                    when (res) {
+                                                        is RestoreResult.Success -> {
+                                                            onboardingStateRepository.markSetupComplete()
+                                                            NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
+                                                            startupViewModel.resolve()
+                                                        }
+                                                        is RestoreResult.Failed -> {
+                                                            restoreError = "No se pudo restaurar el respaldo."
+                                                        }
+                                                    }
+                                                }.onFailure { err ->
+                                                    restoreError = err.message ?: "Archivo de respaldo inválido."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 BackHandler(enabled = onboardingState.canGoBack) {
                                     onboardingViewModel.goBack()
                                 }
                                 OnboardingRoute(
                                     onFinished = startupViewModel::resolve,
+                                    onRestoreBackup = {
+                                        restoreError = null
+                                        firstRunRestoreLauncher.launch(arrayOf("application/json", "text/plain"))
+                                    },
+                                    restoreErrorMessage = restoreError,
                                     darkTheme = darkTheme,
                                     viewModel = onboardingViewModel,
                                 )

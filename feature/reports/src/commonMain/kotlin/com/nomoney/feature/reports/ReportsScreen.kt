@@ -190,7 +190,7 @@ fun ReportsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.pill)
-                            .background(colors.surface)
+                            .background(colors.surface.copy(alpha = 0.40f))
                             .padding(horizontal = spacing.sm, vertical = spacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -350,7 +350,7 @@ fun ReportsScreen(
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
                         .clip(shapes.card)
-                        .background(colors.surface)
+                        .background(colors.surface.copy(alpha = 0.40f))
                         .padding(horizontal = spacing.md, vertical = spacing.lg),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -385,7 +385,7 @@ fun ReportsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(shapes.card)
-                        .background(colors.surface)
+                        .background(colors.surface.copy(alpha = 0.40f))
                         .padding(cardInternalPadding),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -545,7 +545,7 @@ fun ReportsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.card)
-                            .background(colors.surface)
+                            .background(colors.surface.copy(alpha = 0.40f))
                             .padding(cardInternalPadding),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -791,7 +791,7 @@ private fun SpendingHeatmapCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shapes.card)
-            .background(colors.surface)
+            .background(colors.surface.copy(alpha = 0.40f))
             .padding(cardInternalPadding),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
@@ -935,7 +935,7 @@ private fun CategoryRankingCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shapes.card)
-            .background(colors.surface)
+            .background(colors.surface.copy(alpha = 0.40f))
             .clickable(onClick = onClick)
             .padding(horizontal = cardInternalPadding, vertical = spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),

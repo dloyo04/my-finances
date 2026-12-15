@@ -90,16 +90,14 @@ fun EntitySwatchTile(
     contentDescription: String? = null,
 ) {
     Box(
-        modifier = modifier
-            .size(metrics.size)
-            .background(swatch.tint(), RoundedCornerShape(metrics.radius)),
+        modifier = modifier.size(metrics.size),
         contentAlignment = Alignment.Center,
     ) {
         NoMoneyIcon(
             icon = icon,
             contentDescription = contentDescription,
             tint = swatch.swatch,
-            size = metrics.glyph,
+            size = metrics.glyph + 3.dp,
         )
     }
 }

@@ -125,9 +125,9 @@ internal fun buttonFillTint(
     tint: Color?,
 ): Color? =
     when (variant) {
-        ButtonVariant.Filled -> tint ?: colors.primary
-        ButtonVariant.Tonal -> colors.surfaceVariant
-        ButtonVariant.Destructive -> semanticColors.destructive.fg
+        ButtonVariant.Filled -> (tint ?: colors.primary).copy(alpha = 0.70f)
+        ButtonVariant.Tonal -> colors.surfaceVariant.copy(alpha = 0.70f)
+        ButtonVariant.Destructive -> semanticColors.destructive.fg.copy(alpha = 0.70f)
         ButtonVariant.Outlined, ButtonVariant.Text -> null
     }
 

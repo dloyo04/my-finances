@@ -166,7 +166,7 @@ fun GoalsScreen(
                             modifier = Modifier
                                 .size(headerButtonSize)
                                 .clip(CircleShape)
-                                .background(colors.surfaceVariant)
+                                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                                 .clickable(onClick = onBack),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -246,7 +246,7 @@ fun GoalsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.card)
-                            .background(colors.surface)
+                            .background(colors.surface.copy(alpha = 0.40f))
                             .padding(spacing.md),
                     ) {
                         BasicText(
@@ -262,7 +262,7 @@ fun GoalsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(shapes.pill)
-                        .background(colors.surface)
+                        .background(colors.surface.copy(alpha = 0.40f))
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -294,7 +294,7 @@ fun GoalsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.card)
-                            .background(colors.surface)
+                            .background(colors.surface.copy(alpha = 0.40f))
                             .padding(cardInternalPadding),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -463,7 +463,7 @@ private fun GoalCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shapes.card)
-            .background(colors.surface)
+            .background(colors.surface.copy(alpha = 0.40f))
             .clickable(onClick = onOpenDetail)
             .padding(cardInternalPadding),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -477,7 +477,7 @@ private fun GoalCard(
                 modifier = Modifier
                     .size(badgeCircleSize)
                     .clip(CircleShape)
-                    .background(colors.surfaceVariant),
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f)),
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(text = initials, style = typography.monoLabel.copy(color = colors.onSurface))
@@ -549,7 +549,7 @@ private fun GoalCard(
                 .fillMaxWidth()
                 .height(8.dp)
                 .clip(shapes.pill)
-                .background(colors.surfaceVariant),
+                .background(colors.surfaceVariant.copy(alpha = 0.40f)),
         ) {
             if (fillFraction > 0f) {
                 Box(
@@ -578,7 +578,7 @@ private fun GoalCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.formCard)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(horizontal = spacing.md, vertical = spacing.sm),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -624,7 +624,7 @@ private fun GoalCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(shapes.pill)
-                        .background(colors.surfaceVariant)
+                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
                         .clickable(onClick = onArchiveClick)
                         .padding(vertical = spacing.sm),
                     horizontalArrangement = Arrangement.Center,
@@ -689,7 +689,7 @@ private fun GoalDetailAndEditSheetContent(
                 Box(
                     modifier = Modifier
                         .clip(shapes.pill)
-                        .background(colors.surfaceVariant)
+                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
                         .clickable { editing = !editing }
                         .padding(horizontal = spacing.md, vertical = spacing.xs),
                 ) {
@@ -707,7 +707,7 @@ private fun GoalDetailAndEditSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.card)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(horizontal = spacing.md, vertical = spacing.md),
             ) {
                 BasicTextField(
@@ -728,7 +728,7 @@ private fun GoalDetailAndEditSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.card)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(horizontal = spacing.md, vertical = spacing.md),
             ) {
                 BasicTextField(
@@ -789,7 +789,7 @@ private fun GoalDetailAndEditSheetContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(shapes.formCard)
-                                .background(colors.surfaceVariant)
+                                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                                 .padding(horizontal = spacing.lg, vertical = spacing.md),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
@@ -866,7 +866,7 @@ private fun CreateGoalSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.card)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.md, vertical = spacing.md),
         ) {
             if (name.isEmpty()) {
@@ -891,7 +891,7 @@ private fun CreateGoalSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.pill)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -972,7 +972,7 @@ private fun CreateGoalSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.card)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.md, vertical = spacing.md),
         ) {
             if (target.isEmpty()) {
@@ -1068,7 +1068,7 @@ private fun ContributeSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.pill)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -1101,7 +1101,7 @@ private fun ContributeSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.card)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.md, vertical = spacing.md),
         ) {
             if (amount.isEmpty()) {
@@ -1125,7 +1125,7 @@ private fun ContributeSheetContent(
                     modifier = Modifier
                         .weight(1f)
                         .clip(shapes.pill)
-                        .background(colors.surfaceVariant)
+                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
                         .clickable { amount = preset }
                         .padding(vertical = spacing.sm),
                     contentAlignment = Alignment.Center,
@@ -1140,7 +1140,7 @@ private fun ContributeSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.card)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.md, vertical = spacing.md),
         ) {
             if (note.isEmpty()) {

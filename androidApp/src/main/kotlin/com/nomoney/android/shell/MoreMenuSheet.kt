@@ -5,8 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +28,7 @@ import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.color.NavigationAccent
 import com.nomoney.designsystem.color.navigationAccentless
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
+import com.nomoney.ui.divider.NothingDottedVerticalDivider
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 
@@ -156,24 +160,35 @@ fun MoreMenuSheet(
 
             NothingDottedHorizontalDivider()
 
-            // Flat Nothing OS 3-column grid directly on the dot-matrix sheet (zero nested boxes)
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+            // Flat Nothing OS 3x3 dotted matrix grid (horizontal + vertical dotted dividers, zero icon boxes)
+            Column(modifier = Modifier.fillMaxWidth()) {
                 val rows = entries.chunked(MORE_MENU_COLUMNS)
                 rows.forEachIndexed { rowIdx, row ->
                     if (rowIdx > 0) NothingDottedHorizontalDivider()
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        row.forEach { entry ->
-                            MoreMenuTile(
-                                entry = entry,
-                                onSelect = onSelect,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(MORE_MENU_COLUMNS - row.size) {
-                            Box(modifier = Modifier.weight(1f))
+                        for (colIdx in 0 until MORE_MENU_COLUMNS) {
+                            if (colIdx > 0) {
+                                NothingDottedVerticalDivider(
+                                    modifier = Modifier
+                                        .padding(vertical = spacing.sm)
+                                        .fillMaxHeight(),
+                                )
+                            }
+                            val entry = row.getOrNull(colIdx)
+                            if (entry != null) {
+                                MoreMenuTile(
+                                    entry = entry,
+                                    onSelect = onSelect,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                Box(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -198,24 +213,16 @@ private fun MoreMenuTile(
     Column(
         modifier = modifier
             .clickable { onSelect(entry.destination) }
-            .padding(vertical = spacing.sm),
+            .padding(vertical = spacing.lg, horizontal = spacing.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        Box(
-            modifier = Modifier
-                .size(tileIconBoxSize)
-                .clip(CircleShape)
-                .background(colors.surfaceVariant, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            NoMoneyIcon(
-                icon = ShellIcons.forDestination(entry.destination),
-                contentDescription = null,
-                tint = colors.onSurface,
-                size = 20.dp,
-            )
-        }
+        NoMoneyIcon(
+            icon = ShellIcons.forDestination(entry.destination),
+            contentDescription = null,
+            tint = colors.onSurface,
+            size = 22.dp,
+        )
         BasicText(
             text = entry.label.uppercase(),
             style = typography.monoLabel.copy(

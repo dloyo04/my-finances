@@ -432,7 +432,7 @@ fun QuickEntryScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(NoMoneyTheme.shapes.formCard)
-                                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                                    .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                                     .clickable { activeSheet = QuickEntrySheet.SplitPicker }
                                     .padding(horizontal = spacing.lg, vertical = spacing.md),
                                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -527,7 +527,7 @@ fun QuickEntryScreen(
                         textStyle = typography.body.copy(color = colors.onSurface),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                            .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                             .padding(horizontal = spacing.lg, vertical = spacing.md),
                         decorationBox = { inner ->
                             if (state.note.isEmpty()) {
@@ -675,7 +675,7 @@ fun QuickEntryScreen(
                             .fillMaxWidth()
                             .height(keypadHeight)
                             .clip(NoMoneyTheme.shapes.pill)
-                            .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                             .clickable { onKeyPressed("C") },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -690,7 +690,7 @@ fun QuickEntryScreen(
                             .fillMaxWidth()
                             .height(keypadHeight)
                             .clip(NoMoneyTheme.shapes.pill)
-                            .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                             .clickable { onKeyPressed("del") },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -740,7 +740,7 @@ fun QuickEntryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(NoMoneyTheme.shapes.formCard)
-                            .background(if (active) colors.surface3 else colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                            .background(if (active) colors.surface3.copy(alpha = 0.65f) else colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                             .clickable {
                                 onModeSelected(mode)
                                 activeSheet = QuickEntrySheet.None
@@ -813,7 +813,7 @@ fun QuickEntryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(NoMoneyTheme.shapes.formCard)
-                            .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                            .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                             .clickable {
                                 onApplyTemplate(tpl)
                                 activeSheet = QuickEntrySheet.None
@@ -905,7 +905,7 @@ private fun ActionToolbarChip(
     Row(
         modifier = Modifier
             .clip(NoMoneyTheme.shapes.pill)
-            .background(if (highlighted) colors.surface3 else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+            .background(if (highlighted) colors.surface3.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
             .clickable(onClick = onClick)
             .padding(horizontal = spacing.md, vertical = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -997,7 +997,7 @@ private fun CategorySearchAndCreateSheet(
                 textStyle = typography.bodyStrong.copy(color = colors.onSurface),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                     .padding(horizontal = spacing.lg, vertical = spacing.md),
                 decorationBox = { inner ->
                     if (newName.isEmpty()) {
@@ -1053,7 +1053,7 @@ private fun CategorySearchAndCreateSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                    .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                     .padding(horizontal = spacing.lg, vertical = spacing.md),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1088,7 +1088,7 @@ private fun CategorySearchAndCreateSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(NoMoneyTheme.shapes.formCard)
-                            .background(if (active) colors.surface3 else colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                            .background(if (active) colors.surface3.copy(alpha = 0.65f) else colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                             .clickable { onSelect(cat.id) }
                             .padding(horizontal = spacing.lg, vertical = spacing.md),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1163,7 +1163,7 @@ private fun ChainedDateTimeSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(NoMoneyTheme.shapes.formCard)
-                            .background(if (active) colors.surface3 else colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                            .background(if (active) colors.surface3.copy(alpha = 0.65f) else colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                             .clickable { dayOffset = offset }
                             .padding(horizontal = spacing.lg, vertical = spacing.md),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1219,7 +1219,7 @@ private fun ChainedDateTimeSheet(
                     modifier = Modifier
                         .weight(1f)
                         .clip(NoMoneyTheme.shapes.pill)
-                        .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                        .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                         .clickable { step = 0 }
                         .padding(vertical = spacing.md),
                     contentAlignment = Alignment.Center,
@@ -1405,7 +1405,7 @@ private fun TagsPickerSheet(
                 textStyle = typography.body.copy(color = colors.onSurface),
                 modifier = Modifier
                     .weight(1f)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                     .padding(horizontal = spacing.lg, vertical = spacing.md),
                 decorationBox = { inner ->
                     if (tagInput.isEmpty()) {
@@ -1539,7 +1539,7 @@ private fun DebtPickerSheet(
                 textStyle = typography.bodyStrong.copy(color = colors.onSurface),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                     .padding(horizontal = spacing.lg, vertical = spacing.md),
                 decorationBox = { inner ->
                     if (counterparty.isEmpty()) {
@@ -1641,7 +1641,7 @@ private fun SplitCategoriesSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(NoMoneyTheme.shapes.formCard)
-                .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -1665,7 +1665,7 @@ private fun SplitCategoriesSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(NoMoneyTheme.shapes.formCard)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                     .padding(spacing.md),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
@@ -1730,7 +1730,7 @@ private fun SplitCategoriesSheet(
                 modifier = Modifier
                     .weight(1f)
                     .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                    .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                     .clickable {
                         val nextCat = categories.getOrNull(drafts.size % categories.size.coerceAtLeast(1))?.id.orEmpty()
                         drafts = drafts + QuickEntrySplitDraft(nextCat, "")
@@ -1744,7 +1744,7 @@ private fun SplitCategoriesSheet(
                 modifier = Modifier
                     .weight(1f)
                     .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                    .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                     .clickable {
                         if (totalAmount > BigDecimal.ZERO && drafts.isNotEmpty()) {
                             val count = drafts.size

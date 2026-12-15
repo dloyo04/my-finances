@@ -119,6 +119,9 @@ private val activeTabDotSize: Dp = 4.dp
 /** Circular privacy toggle & converter hardware disc diameter (`34dp`). */
 private val hardwareDiscSize: Dp = 34.dp
 
+/** Generous editorial vertical gap between major sections on Home (`40dp`). */
+private val homeSectionGap: Dp = 40.dp
+
 /** Internal padding for Nothing instrument panels on Home (`20dp` per design spec). */
 private val instrumentPanelPadding: Dp = 20.dp
 
@@ -542,7 +545,7 @@ private fun DashboardEmptyState(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.xl, vertical = spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(homeSectionGap),
     ) {
         DashboardHeader(
             privacyHidden = privacyHidden,
@@ -662,7 +665,7 @@ private fun DashboardPopulatedState(
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.xl, vertical = spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(spacing.xl),
+        verticalArrangement = Arrangement.spacedBy(homeSectionGap),
     ) {
         DashboardHeader(
             privacyHidden = privacyHidden,
@@ -677,7 +680,8 @@ private fun DashboardPopulatedState(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
+                    .clip(NoMoneyTheme.shapes.card)
+                    .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card)
                     .padding(instrumentPanelPadding),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
@@ -898,10 +902,6 @@ private fun DashboardPopulatedState(
                         style = typography.monoLabel.copy(fontSize = 8.5.sp, color = colors.onSurface3),
                     )
                     BasicText(
-                        text = "TOCA UN DÍA",
-                        style = typography.monoLabel.copy(fontSize = 8.5.sp, color = colors.onSurface3),
-                    )
-                    BasicText(
                         text = "HOY",
                         style = typography.monoLabel.copy(
                             fontSize = 8.5.sp,
@@ -912,83 +912,83 @@ private fun DashboardPopulatedState(
             }
         }
 
-        // 2. Flat Monthly Flow on dot-matrix canvas (Income | dotted vertical axis | Expense)
-        Column(modifier = Modifier.fillMaxWidth()) {
-            NothingDottedHorizontalDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = spacing.lg)
-                    .height(IntrinsicSize.Min),
-                verticalAlignment = Alignment.CenterVertically,
+        // 2. Monthly Flow translucent 80% card (Income | dotted vertical axis | Expense)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(NoMoneyTheme.shapes.card)
+                .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card)
+                .padding(instrumentPanelPadding)
+                .height(IntrinsicSize.Min),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                ) {
-                    BasicText(
-                        text = DashboardLabels.MONTH_INCOME,
-                        style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
-                        maxLines = 1,
-                    )
-                    BasicText(
-                        text = if (privacyHidden) {
-                            "+${DashboardLabels.MASKED_SHORT}"
-                        } else {
-                            "+${incomeFormatted.symbol} ${incomeFormatted.amount}"
-                        },
-                        style = typography.display.copy(
-                            fontSize = flowAmountFontSize,
-                            color = semanticColors.income.fg,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                NothingDottedVerticalDivider(
-                    modifier = Modifier
-                        .padding(horizontal = spacing.md)
-                        .fillMaxHeight(),
+                BasicText(
+                    text = DashboardLabels.MONTH_INCOME,
+                    style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                    maxLines = 1,
                 )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                ) {
-                    BasicText(
-                        text = DashboardLabels.MONTH_EXPENSE,
-                        style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
-                        maxLines = 1,
-                    )
-                    BasicText(
-                        text = if (privacyHidden) {
-                            "−${DashboardLabels.MASKED_SHORT}"
-                        } else {
-                            "−${expenseFormatted.symbol} ${expenseFormatted.amount}"
-                        },
-                        style = typography.display.copy(
-                            fontSize = flowAmountFontSize,
-                            color = semanticColors.expense.fg,
-                        ),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                BasicText(
+                    text = if (privacyHidden) {
+                        "+${DashboardLabels.MASKED_SHORT}"
+                    } else {
+                        "+${incomeFormatted.symbol} ${incomeFormatted.amount}"
+                    },
+                    style = typography.display.copy(
+                        fontSize = flowAmountFontSize,
+                        color = semanticColors.income.fg,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            NothingDottedHorizontalDivider()
+
+            NothingDottedVerticalDivider(
+                modifier = Modifier
+                    .padding(horizontal = spacing.md)
+                    .fillMaxHeight(),
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                BasicText(
+                    text = DashboardLabels.MONTH_EXPENSE,
+                    style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                    maxLines = 1,
+                )
+                BasicText(
+                    text = if (privacyHidden) {
+                        "−${DashboardLabels.MASKED_SHORT}"
+                    } else {
+                        "−${expenseFormatted.symbol} ${expenseFormatted.amount}"
+                    },
+                    style = typography.display.copy(
+                        fontSize = flowAmountFontSize,
+                        color = semanticColors.expense.fg,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
 
-        // 2b. Flat clickable "MIS BALANCES" section grouped by currency -> opens Cuentas filtered
+        // 2b. Clickable "MIS BALANCES" translucent 80% card grouped by currency -> opens Cuentas filtered
         if (currencyBuckets.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -1009,8 +1009,13 @@ private fun DashboardPopulatedState(
                     )
                 }
 
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    NothingDottedHorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(NoMoneyTheme.shapes.card)
+                        .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card)
+                        .padding(horizontal = instrumentPanelPadding, vertical = spacing.sm),
+                ) {
                     currencyBuckets.forEachIndexed { idx, bucket ->
                         if (idx > 0) NothingDottedHorizontalDivider()
                         Row(
@@ -1068,25 +1073,26 @@ private fun DashboardPopulatedState(
                             }
                         }
                     }
-                    NothingDottedHorizontalDivider()
                 }
             }
         }
 
-        // 3. Flat Live Rates Instrument Strip with Signal Red circular swap disc -> Converter
+        // 3. Live Rates translucent 80% card with Signal Red circular swap disc -> Converter
         LiveRatesInstrumentStrip(
             ratesStrip = ratesStrip,
             onClick = onOpenConverter,
         )
 
-        // 4. Flat Recent Movements directly on dot-matrix canvas separated by dotted hairlines
+        // 4. Recent Movements translucent 80% card separated by dotted hairlines
         if (home.recentEntries.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -1107,8 +1113,13 @@ private fun DashboardPopulatedState(
                     )
                 }
 
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    NothingDottedHorizontalDivider()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(NoMoneyTheme.shapes.card)
+                        .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card)
+                        .padding(horizontal = instrumentPanelPadding, vertical = spacing.sm),
+                ) {
                     home.recentEntries.forEachIndexed { idx, entry ->
                         if (idx > 0) NothingDottedHorizontalDivider()
                         DashboardEntryRow(
@@ -1118,7 +1129,6 @@ private fun DashboardPopulatedState(
                             onEntryClick = onEntryClick,
                         )
                     }
-                    NothingDottedHorizontalDivider()
                 }
             }
         }
@@ -1202,9 +1212,10 @@ private fun LiveRatesInstrumentStrip(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Row(
+            modifier = Modifier.padding(horizontal = spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1214,12 +1225,13 @@ private fun LiveRatesInstrumentStrip(
                 style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
             )
         }
-        NothingDottedHorizontalDivider()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(NoMoneyTheme.shapes.card)
+                .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card)
                 .clickable(onClick = onClick)
-                .padding(vertical = spacing.md),
+                .padding(horizontal = instrumentPanelPadding, vertical = spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
@@ -1234,7 +1246,6 @@ private fun LiveRatesInstrumentStrip(
                 RateColumn(DashboardLabels.RATE_USDT, ratesStrip?.usdt ?: DashboardLabels.RATE_PLACEHOLDER)
             }
             Spacer(modifier = Modifier.width(spacing.md))
-            // Signal Red circular hardware swap disc echoing ConverterWidget
             Box(
                 modifier = Modifier
                     .size(hardwareDiscSize)
@@ -1250,7 +1261,6 @@ private fun LiveRatesInstrumentStrip(
                 )
             }
         }
-        NothingDottedHorizontalDivider()
     }
 }
 

@@ -190,7 +190,7 @@ fun ConverterScreen(
                     Row(
                         modifier = Modifier
                             .clip(NoMoneyTheme.shapes.pill)
-                            .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                             .clickable { activeSheet = ConverterSheet.PagoMovil }
                             .padding(horizontal = spacing.md, vertical = spacing.sm),
                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -386,7 +386,7 @@ fun ConverterScreen(
                             .weight(1f)
                             .height(operatorKeyHeight)
                             .clip(NoMoneyTheme.shapes.pill)
-                            .background(colors.surface3, NoMoneyTheme.shapes.pill)
+                            .background(colors.surface3.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                             .clickable {
                                 copiedBanner = false
                                 onKeyPressed(op)
@@ -473,7 +473,7 @@ fun ConverterScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.primary, NoMoneyTheme.shapes.pill)
+                    .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                     .clickable(onClick = onLogAmount)
                     .padding(horizontal = spacing.lg, vertical = spacing.md),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
@@ -549,7 +549,7 @@ private fun CurrencyDropdownButton(
     Row(
         modifier = modifier
             .clip(NoMoneyTheme.shapes.pill)
-            .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
             .clickable(onClick = onClick)
             .padding(horizontal = spacing.md, vertical = spacing.sm),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -735,7 +735,7 @@ private fun PagoMovilSheetContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                        .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                         .padding(spacing.lg),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
@@ -765,7 +765,7 @@ private fun PagoMovilSheetContent(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(NoMoneyTheme.shapes.pill)
-                                .background(colors.surface3, NoMoneyTheme.shapes.pill)
+                                .background(colors.surface3.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                                 .clickable { onCopy(profile) }
                                 .padding(vertical = spacing.sm),
                             contentAlignment = Alignment.Center,
@@ -776,7 +776,7 @@ private fun PagoMovilSheetContent(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(NoMoneyTheme.shapes.pill)
-                                .background(colors.primary, NoMoneyTheme.shapes.pill)
+                                .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
                                 .clickable { onShare(profile) }
                                 .padding(vertical = spacing.sm),
                             contentAlignment = Alignment.Center,
@@ -816,7 +816,7 @@ private fun PagoMovilInput(
             textStyle = typography.bodyStrong.copy(color = colors.onSurface),
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
             decorationBox = { inner ->
                 if (value.isEmpty()) {

@@ -146,7 +146,7 @@ fun BudgetsScreen(
                             modifier = Modifier
                                 .size(headerButtonSize)
                                 .clip(CircleShape)
-                                .background(colors.surfaceVariant)
+                                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                                 .clickable(onClick = onBack),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -195,7 +195,7 @@ fun BudgetsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(shapes.pill)
-                        .background(colors.surface)
+                        .background(colors.surface.copy(alpha = 0.40f))
                         .padding(horizontal = spacing.sm, vertical = spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -266,7 +266,7 @@ fun BudgetsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(shapes.card)
-                                .background(colors.surface)
+                                .background(colors.surface.copy(alpha = 0.40f))
                                 .padding(cardInternalPadding),
                             verticalArrangement = Arrangement.spacedBy(spacing.md),
                         ) {
@@ -311,7 +311,7 @@ fun BudgetsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(shapes.formCard)
-                                    .background(colors.surfaceVariant)
+                                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                                     .padding(horizontal = spacing.lg, vertical = spacing.md),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -356,7 +356,7 @@ fun BudgetsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.card)
-                            .background(colors.surfaceVariant)
+                            .background(colors.surfaceVariant.copy(alpha = 0.40f))
                             .padding(spacing.md),
                     ) {
                         BasicText(
@@ -373,7 +373,7 @@ fun BudgetsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shapes.card)
-                            .background(colors.surface)
+                            .background(colors.surface.copy(alpha = 0.40f))
                             .padding(cardInternalPadding),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -549,7 +549,7 @@ private fun BudgetRowCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shapes.card)
-            .background(colors.surface)
+            .background(colors.surface.copy(alpha = 0.40f))
             .clickable(onClick = onClick)
             .padding(cardInternalPadding),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
@@ -563,7 +563,7 @@ private fun BudgetRowCard(
                 modifier = Modifier
                     .size(badgeCircleSize)
                     .clip(CircleShape)
-                    .background(colors.surfaceVariant),
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f)),
                 contentAlignment = Alignment.Center,
             ) {
                 BasicText(
@@ -621,7 +621,7 @@ private fun BudgetRowCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.formCard)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.md, vertical = spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -702,7 +702,7 @@ private fun CreateBudgetSheetContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shapes.card)
-                    .background(colors.surfaceVariant)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
                     .padding(horizontal = spacing.lg, vertical = spacing.md),
             ) {
                 if (limitInput.isEmpty()) {
@@ -729,7 +729,7 @@ private fun CreateBudgetSheetContent(
                         modifier = Modifier
                             .weight(1f)
                             .clip(shapes.pill)
-                            .background(colors.surfaceVariant)
+                            .background(colors.surfaceVariant.copy(alpha = 0.70f))
                             .clickable { limitInput = preset }
                             .padding(vertical = spacing.sm),
                         contentAlignment = Alignment.Center,
@@ -787,7 +787,7 @@ private fun EditBudgetSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.card)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .padding(horizontal = spacing.lg, vertical = spacing.md),
         ) {
             BasicTextField(
@@ -808,7 +808,7 @@ private fun EditBudgetSheetContent(
                     modifier = Modifier
                         .weight(1f)
                         .clip(shapes.pill)
-                        .background(colors.surfaceVariant)
+                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
                         .clickable {
                             val current = runCatching { BigDecimal.parseString(limitInput.replace(',', '.')) }
                                 .getOrDefault(BigDecimal.ZERO)
@@ -839,7 +839,7 @@ private fun EditBudgetSheetContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shapes.pill)
-                .background(colors.surfaceVariant)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
                 .clickable(onClick = onDelete)
                 .padding(vertical = spacing.md),
             horizontalArrangement = Arrangement.Center,

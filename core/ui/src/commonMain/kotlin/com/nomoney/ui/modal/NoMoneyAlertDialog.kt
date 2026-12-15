@@ -21,13 +21,16 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
+import com.nomoney.designsystem.background.nothingDotMatrixBackground
 import com.nomoney.designsystem.surface.SurfaceRole
 import com.nomoney.designsystem.surface.SurfaceStyle
 import com.nomoney.ui.button.DestructiveButton
@@ -40,11 +43,9 @@ import com.nomoney.ui.icon.NoMoneyIcon
  * circle holding a 26 glyph. Off the token scale in both figures, so a
  * calibration with this note rather than a rounding into `radii`/icon sizes.
  */
-private val alertIconBadgeSize: Dp = 52.dp
-private val alertIconGlyphSize: Dp = 26.dp
-
-/** The dialog never grows past this, even on a tablet — transcribed `max-width: 300px`. */
-private val alertMaxWidth: Dp = 300.dp
+private val alertIconGlyphSize: Dp = 36.dp
+private val alertMaxWidth: Dp = 340.dp
+private val alertInternalPadding: Dp = 28.dp
 
 /**
  * What an alert is FOR, which decides both the icon badge's tint and which
@@ -134,18 +135,29 @@ fun NoMoneyAlertDialog(
             Column(
                 modifier = Modifier
                     .padding(horizontal = spacing.xl)
+                    .fillMaxWidth()
                     .widthIn(max = alertMaxWidth)
-                    .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Modal))
-                    .padding(spacing.lg),
+                    .clip(NoMoneyTheme.shapes.card)
+                    .nothingDotMatrixBackground(NoMoneyTheme.isDark)
+                    .background(colors.surface.copy(alpha = 0.70f))
+                    .padding(alertInternalPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                verticalArrangement = Arrangement.spacedBy(spacing.xl),
             ) {
-                AlertIconBadge(icon = icon, content = badgeContent, fill = badgeFill)
+                NoMoneyIcon(
+                    icon = icon,
+                    contentDescription = null,
+                    tint = badgeContent,
+                    size = alertIconGlyphSize,
+                )
 
                 BasicText(
-                    text = title,
-                    modifier = Modifier.padding(top = spacing.sm),
-                    style = typography.title.copy(color = colors.onSurface, textAlign = TextAlign.Center),
+                    text = title.uppercase(),
+                    style = typography.display.copy(
+                        fontSize = 17.sp,
+                        color = colors.onSurface,
+                        textAlign = TextAlign.Center,
+                    ),
                 )
                 BasicText(
                     text = message,
@@ -155,13 +167,9 @@ fun NoMoneyAlertDialog(
                     ),
                 )
 
-                // Equal weights, so the two actions split the width rather than
-                // sizing to their labels — a short "No" beside a long
-                // "Cancelar plantilla" would otherwise read as the lesser
-                // choice purely because it is smaller.
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                    modifier = Modifier.fillMaxWidth().padding(top = spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
                     if (cancelLabel != null) {
                         TonalButton(
@@ -189,20 +197,5 @@ fun NoMoneyAlertDialog(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AlertIconBadge(icon: ImageVector, content: Color, fill: Color) {
-    Box(
-        modifier = Modifier.size(alertIconBadgeSize).background(fill, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        NoMoneyIcon(
-            icon = icon,
-            contentDescription = null,
-            tint = content,
-            size = alertIconGlyphSize,
-        )
     }
 }

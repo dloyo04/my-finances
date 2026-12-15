@@ -2,6 +2,7 @@ package com.nomoney.feature.sources
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +16,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Archive
@@ -36,9 +41,9 @@ import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.dimension.emptyStateIconSize
 import com.nomoney.designsystem.dimension.rowActionIconSize
 import com.nomoney.designsystem.icon.entityIconFor
-import com.nomoney.ui.button.FilledIconButton
 import com.nomoney.ui.button.IconActionButton
-import com.nomoney.ui.card.GroupedCard
+import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.AlertTone
 import com.nomoney.ui.modal.NoMoneyAlertDialog
@@ -124,27 +129,76 @@ private fun SourcesContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = spacing.xl)
-                .padding(top = spacing.md),
+                .padding(top = spacing.lg),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            BasicText(
-                text = SourcesLabels.TITLE,
-                style = typography.headline.copy(color = colors.onSurface),
-            )
-            FilledIconButton(
-                icon = PhosphorIcons.Regular.Plus,
-                contentDescription = SourcesLabels.ADD_DESCRIPTION,
-                onClick = onAddClick,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
+                BasicText(
+                    text = SourcesLabels.TITLE.uppercase(),
+                    style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary, CircleShape)
+                    .clickable(onClick = onAddClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                NoMoneyIcon(
+                    icon = PhosphorIcons.Regular.Plus,
+                    contentDescription = SourcesLabels.ADD_DESCRIPTION,
+                    tint = onColorFor(colors.primary),
+                    size = 16.dp,
+                )
+            }
         }
 
-        SegmentedToggle(
-            options = listOf(SourcesLabels.TAB_ACTIVE, SourcesLabels.TAB_ARCHIVED),
-            selectedIndex = SourcesTab.entries.indexOf(state.tab),
-            onSelect = { index -> onTabSelect(SourcesTab.entries[index]) },
-            modifier = Modifier.padding(horizontal = spacing.xl),
-        )
+        // Borderless Nothing tabs with Signal Red active dot
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = spacing.xl),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xl),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                SourcesTab.Active to SourcesLabels.TAB_ACTIVE.uppercase(),
+                SourcesTab.Archived to SourcesLabels.TAB_ARCHIVED.uppercase(),
+            ).forEach { (tab, label) ->
+                val selected = state.tab == tab
+                Column(
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onTabSelect(tab) },
+                        )
+                        .padding(vertical = spacing.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    BasicText(
+                        text = label,
+                        style = typography.monoLabel.copy(
+                            fontSize = 10.sp,
+                            color = if (selected) colors.onSurface else colors.onSurface3,
+                        ),
+                    )
+                    if (selected) {
+                        Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                    } else {
+                        Spacer(modifier = Modifier.size(4.dp))
+                    }
+                }
+            }
+        }
 
         if (state.emptyReason != null) {
             EmptyState(reason = state.emptyReason)
@@ -156,16 +210,24 @@ private fun SourcesContent(
                     end = spacing.xl,
                     bottom = dockClearance + spacing.xxl,
                 ),
-                verticalArrangement = Arrangement.spacedBy(spacing.md),
             ) {
-                items(items = state.rows, key = { row -> row.id }) { row ->
-                    GroupedCard(shape = NoMoneyTheme.shapes.accountCard) {
-                        SourceRow(
-                            row = row,
-                            isArchivedTab = state.tab == SourcesTab.Archived,
-                            onRowClick = { onRowClick(row.id) },
-                            onActionClick = { onArchiveClick(row.id) },
-                        )
+                item(key = "sources-grouped") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(NoMoneyTheme.shapes.card)
+                            .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card)
+                            .padding(horizontal = spacing.lg, vertical = spacing.xs),
+                    ) {
+                        state.rows.forEachIndexed { idx, row ->
+                            if (idx > 0) NothingDottedHorizontalDivider()
+                            SourceRow(
+                                row = row,
+                                isArchivedTab = state.tab == SourcesTab.Archived,
+                                onRowClick = { onRowClick(row.id) },
+                                onActionClick = { onArchiveClick(row.id) },
+                            )
+                        }
                     }
                 }
             }
