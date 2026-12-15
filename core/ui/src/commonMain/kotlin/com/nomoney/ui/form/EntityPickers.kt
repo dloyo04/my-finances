@@ -8,7 +8,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -96,81 +99,71 @@ fun IconPickerGrid(
     val tint = selectedTint.tint()
     val selectionSpec = tween<Color>(motion.quick, easing = motion.enter)
 
-    FlowRow(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
-        maxItemsInEachRow = columns,
     ) {
-        icons.forEach { entityIcon ->
-            val selected = entityIcon.key == selectedKey
-            val interactionSource = remember(entityIcon.key) { MutableInteractionSource() }
-            val cellFill by animateColorAsState(if (selected) tint else colors.surfaceVariant, selectionSpec)
-            val cellBorderWidth by animateDpAsState(
-                if (selected) pickerBorderWidth else 0.dp,
-                tween(motion.quick, easing = motion.enter),
-            )
-            val glyphTint by animateColorAsState(
-                if (selected) selectedTint.swatch else colors.onSurfaceVariant,
-                selectionSpec,
-            )
-            Box(
-                modifier = Modifier
-                    // Weight rather than a fixed cell size: the reference lays
-                    // this out as `repeat(6, 1fr)`, so the cells share the row
-                    // and stay square at whatever width the screen gives them.
-                    .weight(1f)
-                    .aspectRatio(1f)
-                    .background(
-                        color = cellFill,
-                        shape = RoundedCornerShape(iconCellRadius),
+        icons.chunked(columns).forEach { rowIcons ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                rowIcons.forEach { entityIcon ->
+                    val selected = entityIcon.key == selectedKey
+                    val interactionSource = remember(entityIcon.key) { MutableInteractionSource() }
+                    val cellFill by animateColorAsState(
+                        if (selected) tint else colors.surfaceVariant.copy(alpha = 0.40f),
+                        selectionSpec,
                     )
-                    // The border GROWS in rather than fading from a substitute
-                    // colour, the same way the swatch ring does: at zero there
-                    // is nothing to draw, so an unselected cell needs no
-                    // stand-in colour and its corners stay untouched.
-                    .then(
-                        if (cellBorderWidth > 0.dp) {
-                            Modifier.border(
-                                width = cellBorderWidth,
-                                color = selectedTint.swatch,
+                    val cellBorderWidth by animateDpAsState(
+                        if (selected) pickerBorderWidth else 0.dp,
+                        tween(motion.quick, easing = motion.enter),
+                    )
+                    val glyphTint by animateColorAsState(
+                        if (selected) selectedTint.swatch else colors.onSurfaceVariant,
+                        selectionSpec,
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .background(
+                                color = cellFill,
                                 shape = RoundedCornerShape(iconCellRadius),
                             )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    // `selectable`, not `clickable`: the reorder scenario needs
-                    // to observe WHICH cell carries the selected semantics, and
-                    // only `selectable` publishes that state for a test to read.
-                    .selectable(
-                        selected = selected,
-                        role = Role.RadioButton,
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = { onSelect(entityIcon) },
-                    )
-                    // Named for the same reason the swatches are: a grid of
-                    // unlabelled glyphs is unreachable to anything that cannot
-                    // see them, and a picker nobody can operate is worse than
-                    // no picker.
-                    .semantics { contentDescription = nameFor(entityIcon) },
-                contentAlignment = Alignment.Center,
-            ) {
-                NoMoneyIcon(
-                    icon = entityIcon.icon,
-                    contentDescription = null,
-                    tint = glyphTint,
-                    size = iconCellGlyphSize,
-                )
+                            .then(
+                                if (cellBorderWidth > 0.dp) {
+                                    Modifier.border(
+                                        width = cellBorderWidth,
+                                        color = selectedTint.swatch,
+                                        shape = RoundedCornerShape(iconCellRadius),
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                interactionSource = interactionSource,
+                                indication = null,
+                                onClick = { onSelect(entityIcon) },
+                            )
+                            .semantics { contentDescription = nameFor(entityIcon) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        NoMoneyIcon(
+                            icon = entityIcon.icon,
+                            contentDescription = null,
+                            tint = glyphTint,
+                            size = iconCellGlyphSize,
+                        )
+                    }
+                }
+                repeat(columns - rowIcons.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
-        }
-        // Keeps a short last row's cells the same width as a full row's.
-        // FlowRow shares the line between whatever is on it, so three icons on
-        // the final row would each render at a sixth's worth of grid but a
-        // third's worth of width — twice the size of every cell above them.
-        repeat((columns - icons.size % columns) % columns) {
-            Box(modifier = Modifier.weight(1f))
         }
     }
 }

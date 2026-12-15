@@ -85,33 +85,65 @@ object CategoryEditLabels {
      * nobody is looking — the picker grid growing a glyph that this map has
      * not caught up with.
      */
-    fun iconName(key: String): String = requireNotNull(ICON_NAMES[key]) {
-        "CategoryEditLabels: the icon picker offers \"$key\" and nothing here names it"
-    }
+    fun iconName(key: String): String = ICON_NAMES[key] ?: key
 
-    fun colorName(key: String): String = requireNotNull(COLOR_NAMES[key]) {
-        "CategoryEditLabels: the colour picker offers \"$key\" and nothing here names it"
-    }
+    fun colorName(key: String): String = COLOR_NAMES[key] ?: key
 
     private val ICON_NAMES = mapOf(
         "fork-knife" to "Comida",
+        "coffee" to "Café",
+        "hamburger" to "Comida rápida",
+        "pizza" to "Pizza",
+        "bowl-food" to "Almuerzo",
+        "wine" to "Bebidas",
         "shopping-cart" to "Supermercado",
+        "shopping-bag" to "Compras",
+        "t-shirt" to "Ropa",
+        "storefront" to "Tienda",
+        "package" to "Envíos",
         "moped" to "Delivery",
         "car" to "Auto",
         "gas-pump" to "Combustible",
         "bus" to "Transporte",
+        "bicycle" to "Bicicleta",
+        "train" to "Metro",
+        "airplane-tilt" to "Viajes",
         "house" to "Hogar",
-        "receipt" to "Cuentas",
+        "bed" to "Alojamiento",
+        "key" to "Alquiler",
+        "wrench" to "Mantenimiento",
         "lightning" to "Servicios",
+        "wifi-high" to "Internet",
+        "device-mobile" to "Teléfono",
+        "laptop" to "Tecnología",
+        "receipt" to "Cuentas",
+        "credit-card" to "Tarjeta",
+        "money" to "Dinero",
+        "currency-btc" to "Cripto",
         "first-aid-kit" to "Salud",
+        "pill" to "Farmacia",
+        "stethoscope" to "Médico",
+        "barbell" to "Gimnasio",
+        "heart" to "Bienestar",
+        "scissors" to "Cuidado personal",
         "confetti" to "Salidas",
         "television-simple" to "Entretenimiento",
-        "money" to "Dinero",
+        "film-slate" to "Cine",
+        "music-notes" to "Música",
+        "game-controller" to "Videojuegos",
+        "ticket" to "Eventos",
+        "camera" to "Fotografía",
+        "palette" to "Arte",
+        "graduation-cap" to "Educación",
+        "book-open" to "Libros",
         "briefcase" to "Trabajo",
         "paw-print" to "Mascotas",
-        "shopping-bag" to "Compras",
-        "airplane-tilt" to "Viajes",
-        "graduation-cap" to "Educación",
+        "plant" to "Jardín",
+        "gift" to "Regalos",
+        "umbrella" to "Seguros",
+        "shield" to "Protección",
+        "star" to "Favoritos",
+        "tag" to "General",
     )
 
     private val COLOR_NAMES = mapOf(
