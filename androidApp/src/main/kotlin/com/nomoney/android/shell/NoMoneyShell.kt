@@ -218,13 +218,24 @@ private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
     } else {
         null
     }
-    return shellDestinations.firstOrNull { slot ->
+    val directMatch = shellDestinations.firstOrNull { slot ->
         when (val route = slot.route) {
             null -> false
             is ComingSoonRoute -> comingSoonKey == route.key
             else -> destination.hasRoute(route::class)
         }
     }
+    if (directMatch != null) return directMatch
+
+    val isMoreOwnedRoute = destination.hasRoute(CategoriesRoute::class) ||
+        destination.hasRoute(SourcesRoute::class) ||
+        destination.hasRoute(SettingsRoute::class) ||
+        destination.hasRoute(BackupRoute::class) ||
+        destination.hasRoute(BudgetsRoute::class) ||
+        destination.hasRoute(ReportsRoute::class) ||
+        destination.hasRoute(RecurringRoute::class) ||
+        destination.hasRoute(GoalsRoute::class)
+    return if (isMoreOwnedRoute) shellDestinations.firstOrNull { it.route == null } else null
 }
 
 /**

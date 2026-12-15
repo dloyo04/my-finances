@@ -108,6 +108,8 @@ fun NoMoneyAlertDialog(
     val colors = NoMoneyTheme.colors
     val semanticColors = NoMoneyTheme.semanticColors
 
+    PlatformBackHandler(enabled = visible, onBack = onDismiss)
+
     val badgeContent = when (tone) {
         AlertTone.Neutral -> colors.primary
         AlertTone.Caution -> semanticColors.adjustment.fg

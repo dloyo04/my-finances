@@ -64,8 +64,10 @@ import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
 import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NothingFullScreenForm
 import kotlinx.datetime.LocalDate
@@ -86,14 +88,33 @@ fun BudgetsRoute(
     viewModel: BudgetsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val feedback = LocalNoMoneyFeedback.current
+    androidx.compose.runtime.LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let { feedback.error(it) }
+    }
     BudgetsScreen(
         state = state,
         onBack = onBack,
         onPreviousMonth = viewModel::previousMonth,
         onNextMonth = viewModel::nextMonth,
-        onCreateBudget = viewModel::create,
-        onEditBudget = viewModel::edit,
-        onDeleteBudget = viewModel::delete,
+        onCreateBudget = { categoryId, rawLimit, onSuccess ->
+            viewModel.create(categoryId, rawLimit) {
+                feedback.success("Presupuesto creado")
+                onSuccess()
+            }
+        },
+        onEditBudget = { budgetId, rawLimit, onSuccess ->
+            viewModel.edit(budgetId, rawLimit) {
+                feedback.success("Presupuesto actualizado")
+                onSuccess()
+            }
+        },
+        onDeleteBudget = { budgetId, onSuccess ->
+            viewModel.delete(budgetId) {
+                feedback.delete("Presupuesto eliminado")
+                onSuccess()
+            }
+        },
         onClearMessage = viewModel::clearMessage,
     )
 }
@@ -169,24 +190,13 @@ fun BudgetsScreen(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(headerButtonSize)
-                            .clip(CircleShape)
-                            .background(colors.primary)
-                            .clickable {
-                                onClearMessage()
-                                showCreateSheet = true
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        NoMoneyIcon(
-                            icon = PhosphorIcons.Regular.Plus,
-                            contentDescription = "Crear presupuesto",
-                            tint = onColorFor(colors.primary),
-                            size = 18.dp,
-                        )
-                    }
+                    HeaderCreatePill(
+                        label = "Crear",
+                        onClick = {
+                            onClearMessage()
+                            showCreateSheet = true
+                        },
+                    )
                 }
             }
 

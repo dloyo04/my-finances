@@ -2,11 +2,14 @@ package com.nomoney.ui.dock
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -17,12 +20,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
+import com.nomoney.designsystem.background.nothingDotMatrixBackground
 import com.nomoney.designsystem.icon.NoMoneySemanticIcons
 import com.nomoney.designsystem.surface.NothingSurfaceStyle
 import com.nomoney.designsystem.surface.SurfaceRole
@@ -65,11 +70,17 @@ fun NoMoneyDock(
     val motion = NoMoneyTheme.motion
     val centerAt = items.size / 2
 
+    // Compact, high-contrast floating capsule that groups the 5 dock targets
+    // closely together and separates them cleanly from cards/text scrolling underneath.
+    // The active tab uses crisp monochrome inversion (onSurface/background) so ONLY
+    // the center transaction `+` FAB carries Signal Red.
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = spacing.xs),
-        horizontalArrangement = Arrangement.SpaceBetween,
+            .clip(CircleShape)
+            .nothingDotMatrixBackground(NoMoneyTheme.isDark)
+            .background(colors.surface.copy(alpha = 0.70f), CircleShape)
+            .padding(horizontal = spacing.md, vertical = spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { index, item ->
@@ -78,21 +89,16 @@ fun NoMoneyDock(
             }
 
             val selected = index == selectedIndex
-            val containerColor by animateColorAsState(
-                targetValue = if (selected) colors.primary else colors.surface,
-                animationSpec = tween(motion.quick, easing = motion.enter),
-            )
             val contentColor by animateColorAsState(
-                targetValue = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
+                targetValue = if (selected) colors.primary else colors.onSurfaceVariant,
                 animationSpec = tween(motion.quick, easing = motion.enter),
             )
 
             val interactionSource = remember(item.label) { MutableInteractionSource() }
-            Box(
+            Column(
                 modifier = Modifier
                     .size(dockCircleSize)
                     .pressGrowth(interactionSource)
-                    .then(style.surfaceModifier(CircleShape, SurfaceRole.Card, tint = containerColor))
                     .selectable(
                         selected = selected,
                         role = Role.Tab,
@@ -100,13 +106,19 @@ fun NoMoneyDock(
                         indication = null,
                         onClick = { onSelect(index) },
                     ),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
             ) {
                 NoMoneyIcon(
                     icon = item.icon,
                     contentDescription = item.label,
                     tint = contentColor,
                 )
+                if (selected) {
+                    Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                } else {
+                    Spacer(modifier = Modifier.size(4.dp))
+                }
             }
         }
     }

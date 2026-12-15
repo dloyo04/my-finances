@@ -42,6 +42,10 @@ kotlin {
             implementation(project(":core:designsystem"))
         }
 
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+        }
+
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }

@@ -62,6 +62,7 @@ import com.nomoney.ui.button.IconActionButton
 import com.nomoney.ui.button.TextButton
 import com.nomoney.ui.card.CollapseCaret
 import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.AlertTone
@@ -181,21 +182,10 @@ private fun CategoriesContent(
                     style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
                 )
             }
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary, CircleShape)
-                    .clickable(onClick = onAddClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.Plus,
-                    contentDescription = CategoriesLabels.ADD_DESCRIPTION,
-                    tint = onColorFor(colors.primary),
-                    size = 16.dp,
-                )
-            }
+            HeaderCreatePill(
+                label = "Crear",
+                onClick = onAddClick,
+            )
         }
 
         // Borderless Nothing tabs with Signal Red active dot

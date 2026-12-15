@@ -61,6 +61,8 @@ fun NothingFullScreenForm(
     val typography = NoMoneyTheme.typography
     val motion = NoMoneyTheme.motion
 
+    PlatformBackHandler(enabled = visible, onBack = onDismiss)
+
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.fillMaxSize(),

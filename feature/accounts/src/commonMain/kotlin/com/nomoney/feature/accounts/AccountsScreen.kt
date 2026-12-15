@@ -71,8 +71,10 @@ import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
+import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
+import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import com.nomoney.ui.modal.NothingFullScreenForm
@@ -139,6 +141,10 @@ fun AccountsRoute(
     viewModel: AccountsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val feedback = LocalNoMoneyFeedback.current
+    LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let { feedback.error(it) }
+    }
     AccountsScreen(
         state = state,
         bcvUsdRate = bcvUsdRate,
@@ -162,6 +168,7 @@ fun AccountsRoute(
                 onSuccess = { createdId ->
                     onSetAccountWalletFlag(createdId, visualKind == VisualAccountKind.WALLET)
                     onSetAccountVisual(createdId, colorKey, monogram)
+                    feedback.success("Cuenta creada")
                     onMutated()
                 },
             )
@@ -177,17 +184,43 @@ fun AccountsRoute(
                 profileId = profileId,
                 alertEnabled = alertEnabled,
                 minimumBalanceRaw = minBalance,
-                onSuccess = onMutated,
+                onSuccess = {
+                    feedback.success("Cuenta actualizada")
+                    onMutated()
+                },
             )
         },
         onArchiveAccount = { accountId ->
-            viewModel.archiveAccount(accountId, onSuccess = onMutated)
+            viewModel.archiveAccount(
+                accountId,
+                onSuccess = {
+                    feedback.delete("Cuenta archivada")
+                    onMutated()
+                },
+            )
         },
         onTransfer = { fromId, toId, amount, destAmount, note ->
-            viewModel.transfer(fromId, toId, amount, destAmount, note, onSuccess = onMutated)
+            viewModel.transfer(
+                fromId,
+                toId,
+                amount,
+                destAmount,
+                note,
+                onSuccess = {
+                    feedback.success("Transferencia registrada")
+                    onMutated()
+                },
+            )
         },
         onReconcile = { accountId, realBalance ->
-            viewModel.reconcile(accountId, realBalance, onSuccess = onMutated)
+            viewModel.reconcile(
+                accountId,
+                realBalance,
+                onSuccess = {
+                    feedback.success("Saldo ajustado")
+                    onMutated()
+                },
+            )
         },
         onDismissMessage = viewModel::clearBanner,
         modifier = modifier,
@@ -364,24 +397,13 @@ fun AccountsScreen(
                         style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(colors.primary, CircleShape)
-                        .clickable {
-                            onDismissMessage()
-                            activeSheet = AccountsSheet.Create
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    NoMoneyIcon(
-                        icon = PhosphorIcons.Regular.Plus,
-                        contentDescription = "Agregar cuenta",
-                        tint = onColorFor(colors.primary),
-                        size = 16.dp,
-                    )
-                }
+                HeaderCreatePill(
+                    label = "Crear",
+                    onClick = {
+                        onDismissMessage()
+                        activeSheet = AccountsSheet.Create
+                    },
+                )
             }
 
             // Borderless total balance header + borderless display currency tabs + segmented distribution bar

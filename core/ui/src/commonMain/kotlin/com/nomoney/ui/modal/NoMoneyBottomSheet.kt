@@ -83,6 +83,8 @@ fun NoMoneyBottomSheet(
     val density = LocalDensity.current
     val thresholdPx = with(density) { dragDismissThreshold.toPx() }
 
+    PlatformBackHandler(enabled = visible, onBack = onDismiss)
+
     Box(modifier = modifier.fillMaxSize()) {
         ModalScrim(visible = visible, onDismiss = onDismiss)
 

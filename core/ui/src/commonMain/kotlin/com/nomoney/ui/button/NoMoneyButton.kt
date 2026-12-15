@@ -471,3 +471,30 @@ fun DestructiveButton(
 ) {
     NoMoneyButton(ButtonVariant.Destructive, label, onClick, enabled, style, modifier = modifier)
 }
+
+/**
+ * Discrete neutral top-bar pill for entity creation ("NUEVA", "NUEVO") on management screens.
+ * Intentionally avoids Signal Red and the `+` glyph so it never competes visually with the
+ * bottom dock's center transaction `+` FAB.
+ */
+@Composable
+fun HeaderCreatePill(
+    label: String = "Crear",
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: SurfaceStyle = LocalSurfaceStyle.current,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+    val shape = NoMoneyTheme.shapes.pill
+
+    BasicText(
+        text = label.uppercase(),
+        modifier = modifier
+            .then(style.surfaceModifier(shape, SurfaceRole.Button, tint = colors.primary))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
+    )
+}

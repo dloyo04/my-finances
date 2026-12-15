@@ -64,8 +64,10 @@ import com.nomoney.recurring.domain.EntryDirection
 import com.nomoney.recurring.domain.RecurringFrequency
 import com.nomoney.recurring.domain.RecurringTemplateStatus
 import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NothingFullScreenForm
 import org.koin.compose.viewmodel.koinViewModel
@@ -82,16 +84,44 @@ fun RecurringRoute(
     viewModel: RecurringViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val feedback = LocalNoMoneyFeedback.current
+    androidx.compose.runtime.LaunchedEffect(state.errorMessage) {
+        state.errorMessage?.let { feedback.error(it) }
+    }
     RecurringScreen(
         state = state,
         onBack = onBack,
         onSelectFilter = viewModel::selectFilter,
-        onProcessDueNow = { viewModel.processDueNow(onMutated) },
-        onCreate = viewModel::create,
-        onEdit = viewModel::edit,
-        onPause = viewModel::pause,
-        onResume = viewModel::resume,
-        onCancel = viewModel::cancel,
+        onProcessDueNow = {
+            viewModel.processDueNow {
+                feedback.success("Recurrentes procesados")
+                onMutated()
+            }
+        },
+        onCreate = { name, rawAmount, direction, accountId, categoryId, frequency, onSuccess ->
+            viewModel.create(name, rawAmount, direction, accountId, categoryId, frequency) {
+                feedback.success("Recurrente creado")
+                onSuccess()
+            }
+        },
+        onEdit = { templateId, name, rawAmount, currency, categoryId, frequency, onSuccess ->
+            viewModel.edit(templateId, name, rawAmount, currency, categoryId, frequency) {
+                feedback.success("Recurrente actualizado")
+                onSuccess()
+            }
+        },
+        onPause = { id ->
+            viewModel.pause(id)
+            feedback.success("Recurrente pausado")
+        },
+        onResume = { id ->
+            viewModel.resume(id)
+            feedback.success("Recurrente reanudado")
+        },
+        onCancel = { id ->
+            viewModel.cancel(id)
+            feedback.delete("Recurrente cancelado")
+        },
         onClearMessage = viewModel::clearMessage,
     )
 }
@@ -201,24 +231,13 @@ fun RecurringScreen(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .size(headerButtonSize)
-                            .clip(CircleShape)
-                            .background(colors.primary)
-                            .clickable {
-                                onClearMessage()
-                                showCreateSheet = true
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        NoMoneyIcon(
-                            icon = PhosphorIcons.Regular.Plus,
-                            contentDescription = "Crear recurrente",
-                            tint = onColorFor(colors.primary),
-                            size = 18.dp,
-                        )
-                    }
+                    HeaderCreatePill(
+                        label = "Crear",
+                        onClick = {
+                            onClearMessage()
+                            showCreateSheet = true
+                        },
+                    )
                 }
             }
 
