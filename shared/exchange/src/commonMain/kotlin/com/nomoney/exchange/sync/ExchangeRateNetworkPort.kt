@@ -2,6 +2,7 @@ package com.nomoney.exchange.sync
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.nomoney.money.CurrencyCode
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
 /**
@@ -19,6 +20,8 @@ data class FetchedQuote(
     val quoteCurrency: CurrencyCode,
     val rate: BigDecimal,
     val effectiveDate: LocalDate,
+    val actualSourceId: String? = null,
+    val verifiedAt: Instant? = null,
 )
 
 /**

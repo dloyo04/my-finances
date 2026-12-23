@@ -3,6 +3,7 @@ package com.nomoney.exchange.db
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.nomoney.exchange.domain.ExchangeRateQuote
 import com.nomoney.money.CurrencyCode
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
 /**
@@ -19,6 +20,8 @@ fun ExchangeRateQuoteEntity.toDomain(): ExchangeRateQuote = ExchangeRateQuote(
     quoteCurrency = CurrencyCode(quoteCurrency),
     rate = BigDecimal.parseString(rate),
     effectiveDate = LocalDate.parse(effectiveDate),
+    actualSourceId = actualSourceId,
+    verifiedAt = verifiedAt?.let { Instant.parse(it) },
 )
 
 /**
@@ -34,4 +37,6 @@ fun ExchangeRateQuote.toEntity(): ExchangeRateQuoteEntity = ExchangeRateQuoteEnt
     quoteCurrency = quoteCurrency.value,
     rate = rate.toStringExpanded(),
     effectiveDate = effectiveDate.toString(),
+    actualSourceId = actualSourceId,
+    verifiedAt = verifiedAt?.toString(),
 )

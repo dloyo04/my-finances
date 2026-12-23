@@ -8,6 +8,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
 
@@ -38,9 +39,8 @@ internal fun createExchangeHttpClient(): HttpClient = HttpClient(OkHttp) {
  * Maps each of the 3 verified endpoints to this project's fixed source ids
  * (see `DefaultExchangeRateSources`):
  * - `GET /v1/dolares/oficial` -> `default-bcv`
- * - `GET /v1/dolares/paralelo` -> `default-paralelo` AND `default-binance-usdt`
- *   (confirmed product decision: dolarapi has no native crypto endpoint, so the
- *   VE parallel-market rate is used as a Binance-P2P proxy for both sources)
+ * - `GET /v1/dolares/paralelo` -> `default-paralelo`, and the USDT fallback
+ * - CriptoYa Binance P2P -> `default-binance-usdt` when available
  * - `GET /v1/euros/oficial` -> `default-eur-bcv`
  *
  * `effectiveDate` is derived by taking the date portion of `fechaActualizacion`
@@ -69,7 +69,7 @@ internal class KtorExchangeRateNetworkAdapter(
         val bcv = fetchDolarApi("$DOLAR_API_BASE/v1/dolares/oficial")
         val paralelo = fetchDolarApi("$DOLAR_API_BASE/v1/dolares/paralelo")
         val eur = fetchDolarApi("$DOLAR_API_BASE/v1/euros/oficial")
-        val usdtRate = fetchCriptoYaUsdtRate() ?: BigDecimal.parseString(paralelo.promedio)
+        val usdtQuote = fetchCriptoYaUsdtQuote()
         val effectiveDate = LocalDate.parse(bcv.fechaActualizacion.substringBefore('T'))
 
         buildList {
@@ -80,8 +80,10 @@ internal class KtorExchangeRateNetworkAdapter(
                     sourceId = "default-binance-usdt",
                     baseCurrency = USDT,
                     quoteCurrency = VES,
-                    rate = usdtRate,
+                    rate = usdtQuote?.first ?: BigDecimal.parseString(paralelo.promedio),
                     effectiveDate = effectiveDate,
+                    actualSourceId = if (usdtQuote == null) "default-paralelo" else "default-binance-usdt",
+                    verifiedAt = if (usdtQuote == null) paralelo.verifiedAt() else usdtQuote.second,
                 ),
             )
             add(eur.toFetchedQuote(sourceId = "default-eur-bcv", baseCurrency = EUR))
@@ -90,10 +92,12 @@ internal class KtorExchangeRateNetworkAdapter(
 
     private suspend fun fetchDolarApi(url: String): DolarApiQuoteDto = httpClient.get(url).body()
 
-    private suspend fun fetchCriptoYaUsdtRate(): BigDecimal? = runCatching {
+    private suspend fun fetchCriptoYaUsdtQuote(): Pair<BigDecimal, Instant?>? = runCatching {
         val dto: CriptoYaQuoteDto = httpClient.get(CRIPTOYA_BINANCE_USDT_VES).body()
         val raw = dto.totalAsk ?: dto.ask ?: dto.totalBid ?: dto.bid
-        raw?.let { BigDecimal.parseString(it) }?.takeIf { it > BigDecimal.ZERO }
+        val rate = raw?.let { BigDecimal.parseString(it) }?.takeIf { it > BigDecimal.ZERO } ?: return@runCatching null
+        val verifiedAt = dto.time?.takeIf { it > 0L }?.let(Instant::fromEpochSeconds)
+        rate to verifiedAt
     }.getOrNull()
 
     private fun DolarApiQuoteDto.toFetchedQuote(sourceId: String, baseCurrency: CurrencyCode) = FetchedQuote(
@@ -104,5 +108,10 @@ internal class KtorExchangeRateNetworkAdapter(
         // `promedio` is a String, not a Double.
         rate = BigDecimal.parseString(promedio),
         effectiveDate = LocalDate.parse(fechaActualizacion.substringBefore('T')),
+        actualSourceId = sourceId,
+        verifiedAt = verifiedAt(),
     )
+
+    private fun DolarApiQuoteDto.verifiedAt(): Instant? =
+        runCatching { Instant.parse(fechaActualizacion) }.getOrNull()
 }

@@ -13,14 +13,14 @@ import androidx.room.RoomDatabaseConstructor
  * (they express prices in [com.nomoney.money.CurrencyCode] terms), but never share a
  * database or a table with the ledger, categorization, or income-sources modules.
  *
- * version = 1: initial schema.
+ * Version 2 adds nullable source provenance and verified timestamp columns.
  */
 @Database(
     entities = [
         ExchangeRateSourceEntity::class,
         ExchangeRateQuoteEntity::class,
     ],
-    version = 1,
+    version = 2,
 )
 @ConstructedBy(ExchangeDatabaseConstructor::class)
 abstract class ExchangeDatabase : RoomDatabase() {

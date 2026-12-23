@@ -1,6 +1,8 @@
 package com.nomoney.exchange.domain
 
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
+import kotlin.time.Duration.Companion.hours
 
 /**
  * Classification of how stale a quote is, relative to "now".
@@ -28,6 +30,10 @@ enum class RateFreshnessLevel {
  * `onDate` parameter convention.
  */
 class RateFreshnessPolicy {
+
+    /** Account display requires a verified source timestamp less than 24 hours old. */
+    fun isEligibleForAccountDisplay(verifiedAt: Instant?, now: Instant): Boolean =
+        verifiedAt != null && verifiedAt <= now && now - verifiedAt < 24.hours
 
     /**
      * Classifies the age of [effectiveDate] as of [now] into a [RateFreshnessLevel].

@@ -43,4 +43,6 @@ data class ExchangeRateQuoteEntity(
     @ColumnInfo(name = "quote_currency") val quoteCurrency: String,
     val rate: String,
     @ColumnInfo(name = "effective_date") val effectiveDate: String,
+    @ColumnInfo(name = "actual_source_id") val actualSourceId: String? = null,
+    @ColumnInfo(name = "verified_at") val verifiedAt: String? = null,
 )

@@ -28,7 +28,7 @@ import org.koin.dsl.module
  */
 val exchangeAndroidModule = module {
     single<ExchangeDatabase> {
-        createExchangeDatabase(context = androidContext())
+        createExchangeDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
     single<NetworkMonitor> { AndroidNetworkMonitor(androidContext()) }
     single<HttpClient> { createExchangeHttpClient() }

@@ -5,6 +5,7 @@ import com.nomoney.exchange.domain.ExchangeRateQuote
 import com.nomoney.exchange.repository.ExchangeRateQuoteRepository
 import com.nomoney.exchange.repository.ExchangeRateSourceRepository
 import com.nomoney.money.CurrencyCode
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 
 /**
@@ -44,6 +45,8 @@ class RecordExchangeRateQuoteUseCase(
         quoteCurrency: CurrencyCode,
         rate: BigDecimal,
         effectiveDate: LocalDate,
+        actualSourceId: String? = null,
+        verifiedAt: Instant? = null,
     ): Result {
         val source = exchangeRateSourceRepository.getById(sourceId) ?: return Result.SourceNotFound
         if (source.archivedAt != null) return Result.ArchivedSource
@@ -56,6 +59,8 @@ class RecordExchangeRateQuoteUseCase(
                 quoteCurrency = quoteCurrency,
                 rate = rate,
                 effectiveDate = effectiveDate,
+                actualSourceId = actualSourceId,
+                verifiedAt = verifiedAt,
             )
         } catch (e: IllegalArgumentException) {
             return Result.InvalidRate

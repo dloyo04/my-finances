@@ -82,6 +82,8 @@ class ExchangeRateSyncManager(
                 quoteCurrency = quote.quoteCurrency,
                 rate = quote.rate,
                 effectiveDate = quote.effectiveDate,
+                actualSourceId = quote.actualSourceId,
+                verifiedAt = quote.verifiedAt,
             )
         }
     }

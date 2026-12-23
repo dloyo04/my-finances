@@ -23,6 +23,7 @@ import kotlin.test.assertTrue
 class KtorExchangeRateNetworkAdapterTest {
 
     private val usd = CurrencyCode("USD")
+    private val usdt = CurrencyCode("USDT")
     private val eur = CurrencyCode("EUR")
     private val ves = CurrencyCode("VES")
 
@@ -63,7 +64,7 @@ class KtorExchangeRateNetworkAdapterTest {
         assertEquals(usd, bySource.getValue("default-bcv").baseCurrency)
         assertEquals(ves, bySource.getValue("default-bcv").quoteCurrency)
         assertEquals(usd, bySource.getValue("default-paralelo").baseCurrency)
-        assertEquals(usd, bySource.getValue("default-binance-usdt").baseCurrency)
+        assertEquals(usdt, bySource.getValue("default-binance-usdt").baseCurrency)
         assertEquals(eur, bySource.getValue("default-eur-bcv").baseCurrency)
         // paralelo and binance-usdt both derive from the same "paralelo" endpoint response
         assertEquals(bySource.getValue("default-paralelo").rate, bySource.getValue("default-binance-usdt").rate)
