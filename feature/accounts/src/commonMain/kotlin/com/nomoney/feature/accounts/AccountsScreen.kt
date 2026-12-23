@@ -1,15 +1,22 @@
 package com.nomoney.feature.accounts
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,10 +81,12 @@ import com.nomoney.money.MoneySign
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
+import com.nomoney.ui.divider.NothingDottedVerticalDivider
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import com.nomoney.ui.modal.NothingFullScreenForm
+import com.nomoney.ui.modal.PlatformBackHandler
 import kotlin.math.roundToInt
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -119,6 +128,7 @@ private enum class AccountsSortOrder(val label: String) {
 enum class VisualAccountKind(val label: String, val domainType: AccountType) {
     CASH("Efectivo", AccountType.CASH),
     BANK("Banco", AccountType.BANK),
+    CARD("Tarjeta", AccountType.CARD),
     WALLET("Wallet / Crypto", AccountType.BANK),
     SAVINGS("Ahorro", AccountType.SAVINGS),
 }
@@ -128,6 +138,9 @@ fun AccountsRoute(
     bcvUsdRate: BigDecimal? = null,
     bcvEurRate: BigDecimal? = null,
     usdtRate: BigDecimal? = null,
+    verifiedBcvUsdRate: BigDecimal? = null,
+    verifiedBcvEurRate: BigDecimal? = null,
+    verifiedUsdtRate: BigDecimal? = null,
     favoriteAccountId: String? = null,
     onToggleFavorite: (String) -> Unit = {},
     walletAccountIds: Set<String> = emptySet(),
@@ -150,6 +163,9 @@ fun AccountsRoute(
         bcvUsdRate = bcvUsdRate,
         bcvEurRate = bcvEurRate,
         usdtRate = usdtRate,
+        verifiedBcvUsdRate = verifiedBcvUsdRate,
+        verifiedBcvEurRate = verifiedBcvEurRate,
+        verifiedUsdtRate = verifiedUsdtRate,
         favoriteAccountId = favoriteAccountId,
         walletAccountIds = walletAccountIds,
         accountVisuals = accountVisuals,
@@ -222,6 +238,27 @@ fun AccountsRoute(
                 },
             )
         },
+        onSetDisplayCurrency = { accountId, currencyCode ->
+            viewModel.setDisplayCurrency(
+                accountId = accountId,
+                currencyCode = currencyCode,
+                onSuccess = onMutated,
+            )
+        },
+        onConvertAccount = { sourceId, newName, targetCurrency, rateRaw, destRaw, onDone ->
+            viewModel.convertAccountCurrency(
+                sourceAccountId = sourceId,
+                newAccountName = newName,
+                targetCurrencyCode = targetCurrency,
+                confirmedRateRaw = rateRaw,
+                destinationAmountRaw = destRaw,
+                onSuccess = {
+                    feedback.success("Cuenta convertida")
+                    onMutated()
+                    onDone()
+                },
+            )
+        },
         onDismissMessage = viewModel::clearBanner,
         modifier = modifier,
     )
@@ -233,6 +270,9 @@ fun AccountsScreen(
     bcvUsdRate: BigDecimal?,
     bcvEurRate: BigDecimal? = null,
     usdtRate: BigDecimal? = null,
+    verifiedBcvUsdRate: BigDecimal? = null,
+    verifiedBcvEurRate: BigDecimal? = null,
+    verifiedUsdtRate: BigDecimal? = null,
     favoriteAccountId: String? = null,
     walletAccountIds: Set<String> = emptySet(),
     accountVisuals: Map<String, AccountVisualStyle> = emptyMap(),
@@ -264,6 +304,15 @@ fun AccountsScreen(
     onArchiveAccount: (accountId: String) -> Unit,
     onTransfer: (fromId: String, toId: String, amount: String, destAmount: String?, note: String?) -> Unit,
     onReconcile: (accountId: String, realBalance: String) -> Unit,
+    onSetDisplayCurrency: (accountId: String, currencyCode: String?) -> Unit = { _, _ -> },
+    onConvertAccount: (
+        sourceAccountId: String,
+        newAccountName: String,
+        targetCurrencyCode: String,
+        confirmedRateRaw: String,
+        destinationAmountRaw: String,
+        onDone: () -> Unit,
+    ) -> Unit = { _, _, _, _, _, _ -> },
     onDismissMessage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -272,9 +321,20 @@ fun AccountsScreen(
     val spacing = NoMoneyTheme.spacing
     val typography = NoMoneyTheme.typography
     val style = LocalSurfaceStyle.current
+    val motion = NoMoneyTheme.motion
 
     var activeSheet by remember { mutableStateOf(AccountsSheet.None) }
     var editingAccount by remember { mutableStateOf<AccountBalanceItem?>(null) }
+    var selectedAccountId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selectedAccount = state.accounts.firstOrNull { it.account.id == selectedAccountId }
+    LaunchedEffect(state.accounts, state.isLoading, selectedAccountId) {
+        if (!state.isLoading && selectedAccountId != null && selectedAccount == null) {
+            selectedAccountId = null
+        }
+    }
+    PlatformBackHandler(enabled = selectedAccountId != null && activeSheet == AccountsSheet.None) {
+        selectedAccountId = null
+    }
     var currencyFilter by rememberSaveable { mutableStateOf(AccountsCurrencyFilter.ALL) }
     var sortOrder by rememberSaveable { mutableStateOf(AccountsSortOrder.FAVORITE) }
     var displayCurrencyCode by rememberSaveable { mutableStateOf("USD") }
@@ -373,7 +433,44 @@ fun AccountsScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Column(
+        AnimatedContent(
+            targetState = selectedAccount,
+            contentKey = { it?.account?.id },
+            transitionSpec = {
+                fadeIn(tween(motion.standard, easing = motion.enter)) togetherWith
+                    fadeOut(tween(motion.standard, easing = motion.exit))
+            },
+            label = "account detail",
+        ) { displayedAccount ->
+        if (displayedAccount != null) {
+            AccountDetailScreen(
+                item = displayedAccount,
+                isWallet = isWalletAccount(displayedAccount.account, walletAccountIds),
+                verifiedBcvUsdRate = verifiedBcvUsdRate,
+                verifiedBcvEurRate = verifiedBcvEurRate,
+                verifiedUsdtRate = verifiedUsdtRate,
+                onSelectDisplayCurrency = { code ->
+                    onSetDisplayCurrency(displayedAccount.account.id, code)
+                },
+                onConvertAccount = { newName, targetCode, rateRaw, destRaw, onDone ->
+                    onConvertAccount(displayedAccount.account.id, newName, targetCode, rateRaw, destRaw, onDone)
+                },
+                onTransfer = {
+                    onDismissMessage()
+                    activeSheet = AccountsSheet.Transfer
+                },
+                onReconcile = {
+                    onDismissMessage()
+                    activeSheet = AccountsSheet.Reconcile
+                },
+                onBack = { selectedAccountId = null },
+                onEdit = {
+                    onDismissMessage()
+                    editingAccount = displayedAccount
+                    activeSheet = AccountsSheet.Edit
+                },
+            )
+        } else Column(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
@@ -406,7 +503,68 @@ fun AccountsScreen(
                 )
             }
 
-            // Borderless total balance header + borderless display currency tabs + segmented distribution bar
+            // Borderless Nothing OS Hero + Unified Triple Equivalents Instrument Strip + Segmented Distribution Bar
+            val heroAccounts = remember(filteredAccounts, state.accounts, currencyFilter) {
+                if (currencyFilter == AccountsCurrencyFilter.ALL) state.accounts else filteredAccounts
+            }
+            val heroCurrencyCode = remember(currencyFilter, displayCurrencyCode) {
+                when (currencyFilter) {
+                    AccountsCurrencyFilter.ALL -> displayCurrencyCode
+                    AccountsCurrencyFilter.USD -> "USD"
+                    AccountsCurrencyFilter.VES -> "VES"
+                    AccountsCurrencyFilter.USDT -> "USDT"
+                }
+            }
+            val heroTotalMoney = remember(heroAccounts, heroCurrencyCode, bcvUsdRate, bcvEurRate, usdtRate) {
+                val sum = heroAccounts.fold(BigDecimal.ZERO) { acc, item ->
+                    acc + convertAccountAmount(
+                        amount = item.balance.amount,
+                        from = item.account.currency.value,
+                        to = heroCurrencyCode,
+                        bcvUsdRate = bcvUsdRate,
+                        bcvEurRate = bcvEurRate,
+                        usdtRate = usdtRate,
+                    )
+                }
+                Money(sum, CurrencyCode(heroCurrencyCode))
+            }
+            val eqUsdTotal = remember(heroAccounts, bcvUsdRate, bcvEurRate, usdtRate) {
+                Money(
+                    heroAccounts.fold(BigDecimal.ZERO) { acc, item ->
+                        acc + convertAccountAmount(item.balance.amount, item.account.currency.value, "USD", bcvUsdRate, bcvEurRate, usdtRate)
+                    },
+                    CurrencyCode("USD"),
+                )
+            }
+            val eqEurTotal = remember(heroAccounts, bcvUsdRate, bcvEurRate, usdtRate) {
+                Money(
+                    heroAccounts.fold(BigDecimal.ZERO) { acc, item ->
+                        acc + convertAccountAmount(item.balance.amount, item.account.currency.value, "EUR", bcvUsdRate, bcvEurRate, usdtRate)
+                    },
+                    CurrencyCode("EUR"),
+                )
+            }
+            val eqUsdtTotal = remember(heroAccounts, bcvUsdRate, bcvEurRate, usdtRate) {
+                Money(
+                    heroAccounts.fold(BigDecimal.ZERO) { acc, item ->
+                        acc + convertAccountAmount(item.balance.amount, item.account.currency.value, "USDT", bcvUsdRate, bcvEurRate, usdtRate)
+                    },
+                    CurrencyCode("USDT"),
+                )
+            }
+            val shareByAccountId = remember(heroAccounts, bcvUsdRate, bcvEurRate, usdtRate) {
+                val usdPairs = heroAccounts.map { item ->
+                    val v = convertAccountAmount(item.balance.amount, item.account.currency.value, "USD", bcvUsdRate, bcvEurRate, usdtRate)
+                    item.account.id to if (v > BigDecimal.ZERO) v else BigDecimal.ZERO
+                }
+                val sumUsd = usdPairs.fold(BigDecimal.ZERO) { acc, (_, v) -> acc + v }
+                if (sumUsd <= BigDecimal.ZERO) emptyMap()
+                else usdPairs.associate { (id, v) ->
+                    val pct = (v.divide(sumUsd, eqDecimalMode).toStringExpanded().toFloatOrNull() ?: 0f) * 100f
+                    id to pct.roundToInt().coerceIn(0, 100)
+                }
+            }
+
             Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -414,50 +572,72 @@ fun AccountsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText(
-                        text = "BALANCE TOTAL",
+                        text = if (currencyFilter == AccountsCurrencyFilter.ALL) "BALANCE TOTAL" else "TOTAL · ${currencyFilter.label.uppercase()}",
                         style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurfaceVariant),
                     )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        listOf("USD", "EUR", "USDT").forEach { code ->
-                            val active = displayCurrencyCode == code
-                            Column(
-                                modifier = Modifier.clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { displayCurrencyCode = code },
-                                ),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                BasicText(
-                                    text = code,
-                                    style = typography.monoLabel.copy(
-                                        fontSize = 10.sp,
-                                        color = if (active) colors.onSurface else colors.onSurface3,
+                    if (currencyFilter == AccountsCurrencyFilter.ALL) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf("USD", "EUR", "USDT").forEach { code ->
+                                val active = displayCurrencyCode == code
+                                Column(
+                                    modifier = Modifier.clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                        onClick = { displayCurrencyCode = code },
                                     ),
-                                )
-                                if (active) {
-                                    Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                                } else {
-                                    Spacer(modifier = Modifier.size(4.dp))
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                                ) {
+                                    BasicText(
+                                        text = code,
+                                        style = typography.monoLabel.copy(
+                                            fontSize = 10.sp,
+                                            color = if (active) colors.onSurface else colors.onSurface3,
+                                        ),
+                                    )
+                                    if (active) {
+                                        Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
+                                    } else {
+                                        Spacer(modifier = Modifier.size(4.dp))
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                val totalFmt = MoneyDisplayFormatter.format(totalInDisplay)
+                val totalFmt = MoneyDisplayFormatter.format(heroTotalMoney)
                 val totalSign = if (totalFmt.sign == MoneySign.NEGATIVE) "−" else ""
                 BasicText(
                     text = "$totalSign${totalFmt.symbol} ${totalFmt.amount}",
                     style = typography.display.copy(fontSize = heroTotalFontSize, color = colors.onSurface),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
-                // Labeled Nothing segmented distribution bar (account share + custom color)
+                // Flat monoLabel equivalents readout directly on the dot-matrix canvas (zero card box, zero extra buttons)
+                val equivalentsLine = remember(currencyFilter, displayCurrencyCode, eqUsdTotal, eqEurTotal, eqUsdtTotal) {
+                    val pairs = listOf("USD" to eqUsdTotal, "EUR" to eqEurTotal, "USDT" to eqUsdtTotal)
+                        .filter { (code, _) -> code != heroCurrencyCode }
+                    pairs.joinToString("  ·  ") { (_, money) ->
+                        val fmt = MoneyDisplayFormatter.format(money)
+                        val sign = if (fmt.sign == MoneySign.NEGATIVE) "−" else ""
+                        "≈ $sign${fmt.symbol} ${fmt.amount}"
+                    }
+                }
+                if (equivalentsLine.isNotEmpty()) {
+                    BasicText(
+                        text = equivalentsLine,
+                        style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurfaceVariant),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                // Segmented Nothing OS distribution bar + wrapping FlowRow legend
                 if (distributionSegments.isNotEmpty()) {
                     val fallbackPalette = listOf(
                         colors.primary,
@@ -487,12 +667,10 @@ fun AccountsScreen(
                                 )
                             }
                         }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(spacing.md),
-                            verticalAlignment = Alignment.CenterVertically,
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
                         ) {
                             distributionSegments.forEachIndexed { idx, segment ->
                                 val segColor = segment.colorKey?.let(::entitySwatchFor)?.swatch
@@ -503,7 +681,7 @@ fun AccountsScreen(
                                 ) {
                                     Box(modifier = Modifier.size(6.dp).background(segColor, CircleShape))
                                     BasicText(
-                                        text = "${segment.label} ${segment.percent}%",
+                                        text = "${segment.label.uppercase()} ${segment.percent}%",
                                         style = typography.monoLabel.copy(
                                             fontSize = 9.5.sp,
                                             color = colors.onSurfaceVariant,
@@ -517,13 +695,11 @@ fun AccountsScreen(
                 }
             }
 
-            // Borderless Nothing currency filter tabs with Signal Red active dot
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+            // Borderless Nothing OS currency filter tabs with 4dp Signal Red active dot (wrapping FlowRow)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.lg),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 AccountsCurrencyFilter.entries.forEach { filter ->
                     val selected = currencyFilter == filter
@@ -652,14 +828,14 @@ fun AccountsScreen(
                             AccountGroupedRow(
                                 item = item,
                                 bcvUsdRate = bcvUsdRate,
+                                sharePercent = shareByAccountId[item.account.id],
                                 isFavorite = item.account.id == favoriteAccountId,
                                 isWallet = isWallet,
                                 visualStyle = accountVisuals[item.account.id],
                                 onToggleFavorite = { onToggleFavorite(item.account.id) },
                                 onClick = {
                                     onDismissMessage()
-                                    editingAccount = item
-                                    activeSheet = AccountsSheet.Edit
+                                    selectedAccountId = item.account.id
                                 },
                             )
                         }
@@ -668,6 +844,7 @@ fun AccountsScreen(
             }
 
             Spacer(modifier = Modifier.height(dockClearance + spacing.xl))
+        }
         }
 
         // Full-Screen Nothing OS Form: Create Account
@@ -794,6 +971,7 @@ private fun DiscreetActionPill(
 private fun AccountGroupedRow(
     item: AccountBalanceItem,
     bcvUsdRate: BigDecimal?,
+    sharePercent: Int? = null,
     isFavorite: Boolean,
     isWallet: Boolean,
     visualStyle: AccountVisualStyle?,
@@ -869,7 +1047,10 @@ private fun AccountGroupedRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BasicText(
-                        text = "$kindLabel · ${item.account.currency.value}",
+                        text = buildString {
+                            append("$kindLabel · ${item.account.currency.value}")
+                            if (sharePercent != null && sharePercent > 0) append(" · $sharePercent%")
+                        },
                         style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
                     )
                     if (item.alertLevel == AlertLevel.CRITICAL || item.alertLevel == AlertLevel.WARNING) {
@@ -938,6 +1119,40 @@ private fun AccountGroupedRow(
                 )
             }
         }
+
+        // Line 3: Monthly Income & Expense breakdown for this bank/account
+        val incFmt = MoneyDisplayFormatter.format(item.monthlyIncome)
+        val expFmt = MoneyDisplayFormatter.format(item.monthlyExpense)
+        val semanticColors = NoMoneyTheme.semanticColors
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = rowIconCircleSize + spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(spacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = "↑ +${incFmt.symbol} ${incFmt.amount}",
+                style = typography.monoLabel.copy(
+                    fontSize = 10.sp,
+                    color = if (item.monthlyIncome.amount > BigDecimal.ZERO) semanticColors.income.fg else colors.onSurface3,
+                ),
+                maxLines = 1,
+            )
+            BasicText(
+                text = "↓ -${expFmt.symbol} ${expFmt.amount}",
+                style = typography.monoLabel.copy(
+                    fontSize = 10.sp,
+                    color = if (item.monthlyExpense.amount > BigDecimal.ZERO) colors.primary else colors.onSurface3,
+                ),
+                maxLines = 1,
+            )
+            BasicText(
+                text = "MES",
+                style = typography.monoLabel.copy(fontSize = 9.sp, color = colors.onSurface3),
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -991,9 +1206,10 @@ private fun CreateAccountSheetContent(
 
         if (profiles.size > 1) {
             BasicText(text = "PERFIL", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 profiles.forEach { profile ->
                     NothingSelectablePill(
@@ -1006,7 +1222,11 @@ private fun CreateAccountSheetContent(
         }
 
         BasicText(text = "MONEDA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
             listOf("USD", "VES", "USDT", "EUR").forEach { code ->
                 NothingSelectablePill(
                     label = code,
@@ -1020,9 +1240,10 @@ private fun CreateAccountSheetContent(
         }
 
         BasicText(text = "TIPO", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             VisualAccountKind.entries.forEach { kind ->
                 NothingSelectablePill(
@@ -1105,15 +1326,17 @@ private fun TransferSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.xl, vertical = spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         BasicText(text = "Transferir / Cambio", style = typography.title.copy(color = colors.onSurface))
 
         BasicText(text = "DESDE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             accounts.forEach { item ->
                 NothingSelectablePill(
@@ -1125,9 +1348,10 @@ private fun TransferSheetContent(
         }
 
         BasicText(text = "HACIA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             accounts.forEach { item ->
                 NothingSelectablePill(
@@ -1181,15 +1405,17 @@ private fun ReconcileSheetContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = spacing.xl, vertical = spacing.md),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         BasicText(text = "Ajuste rápido", style = typography.title.copy(color = colors.onSurface))
 
         BasicText(text = "CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             accounts.forEach { item ->
                 NothingSelectablePill(
@@ -1265,6 +1491,7 @@ private fun EditAccountSheetContent(
             } else {
                 when (item.account.accountType) {
                     AccountType.CASH -> VisualAccountKind.CASH
+                    AccountType.CARD -> VisualAccountKind.CARD
                     AccountType.SAVINGS -> VisualAccountKind.SAVINGS
                     else -> VisualAccountKind.BANK
                 }
@@ -1314,9 +1541,10 @@ private fun EditAccountSheetContent(
         }
 
         BasicText(text = "TIPO", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             VisualAccountKind.entries.forEach { kind ->
                 NothingSelectablePill(
@@ -1329,9 +1557,10 @@ private fun EditAccountSheetContent(
 
         if (profiles.size > 1) {
             BasicText(text = "PERFIL", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 profiles.forEach { profile ->
                     NothingSelectablePill(
@@ -1425,10 +1654,10 @@ private fun AccountColorPickerRow(
 
     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
         BasicText(text = "COLOR", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             // Neutral default option
             val neutralSelected = selectedColorKey == null
@@ -1622,6 +1851,7 @@ private fun accountVesRateFor(
 private fun iconFor(type: AccountType): ImageVector = when (type) {
     AccountType.CASH -> PhosphorIcons.Regular.Money
     AccountType.BANK -> PhosphorIcons.Regular.Bank
+    AccountType.CARD -> PhosphorIcons.Regular.CreditCard
     AccountType.SAVINGS -> PhosphorIcons.Regular.PiggyBank
     AccountType.CREDIT_CARD_RESERVED -> PhosphorIcons.Regular.CreditCard
 }
@@ -1629,6 +1859,7 @@ private fun iconFor(type: AccountType): ImageVector = when (type) {
 private fun labelFor(type: AccountType): String = when (type) {
     AccountType.CASH -> "EFECTIVO"
     AccountType.BANK -> "BANCO"
+    AccountType.CARD -> "TARJETA"
     AccountType.SAVINGS -> "AHORRO"
     AccountType.CREDIT_CARD_RESERVED -> "CRÉDITO"
 }

@@ -17,6 +17,7 @@ val accountsFeatureModule = module {
             editAccountUseCase = get(),
             archiveAccountUseCase = get(),
             createTransferUseCase = get(),
+            convertAccountCurrencyUseCase = get(),
         )
     }
 }

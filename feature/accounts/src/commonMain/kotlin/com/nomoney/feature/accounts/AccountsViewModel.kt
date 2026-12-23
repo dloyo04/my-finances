@@ -8,6 +8,7 @@ import com.nomoney.ledger.domain.AccountType
 import com.nomoney.ledger.domain.ActiveProfileConfig
 import com.nomoney.ledger.domain.BalanceAlertService
 import com.nomoney.ledger.domain.BalanceService
+import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.PostingWithArchiveFlag
 import com.nomoney.ledger.domain.Profile
 import com.nomoney.ledger.domain.ReconciliationResult
@@ -16,6 +17,7 @@ import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ledger.repository.ProfileRepository
 import com.nomoney.ledger.usecase.ArchiveAccountUseCase
+import com.nomoney.ledger.usecase.ConvertAccountCurrencyUseCase
 import com.nomoney.ledger.usecase.CreateAccountUseCase
 import com.nomoney.ledger.usecase.CreateTransferResult
 import com.nomoney.ledger.usecase.CreateTransferUseCase
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
@@ -47,6 +50,7 @@ class AccountsViewModel(
     private val editAccountUseCase: EditAccountUseCase,
     private val archiveAccountUseCase: ArchiveAccountUseCase,
     private val createTransferUseCase: CreateTransferUseCase,
+    private val convertAccountCurrencyUseCase: ConvertAccountCurrencyUseCase,
     private val balanceAlertService: BalanceAlertService = BalanceAlertService(),
 ) : ViewModel() {
 
@@ -67,6 +71,13 @@ class AccountsViewModel(
                         PostingWithArchiveFlag(posting = posting, entryIsArchived = archived)
                     }
                 }
+                val tz = TimeZone.currentSystemDefault()
+                val today = Clock.System.todayIn(tz)
+                val currentMonthEntries = entries.filter { entry ->
+                    if (entry.archivedAt != null) return@filter false
+                    val date = entry.occurredAt.toLocalDateTime(tz).date
+                    date.year == today.year && date.month == today.month
+                }
                 val visibleAccounts = if (activeProfileId == null) {
                     accounts
                 } else {
@@ -74,10 +85,27 @@ class AccountsViewModel(
                 }
                 val items = visibleAccounts.map { account ->
                     val balance = balanceService.calculateBalance(account, postings)
+                    var inc = BigDecimal.ZERO
+                    var exp = BigDecimal.ZERO
+                    for (entry in currentMonthEntries) {
+                        for (posting in entry.postings) {
+                            if (posting.accountId != account.id || posting.currency != account.currency) continue
+                            when (entry.entryType) {
+                                EntryType.INCOME -> if (posting.amount > BigDecimal.ZERO) inc += posting.amount
+                                EntryType.EXPENSE -> if (posting.amount < BigDecimal.ZERO) exp += posting.amount.abs()
+                                else -> Unit
+                            }
+                        }
+                    }
                     AccountBalanceItem(
                         account = account,
                         balance = balance,
                         alertLevel = balanceAlertService.classify(account, balance),
+                        monthlyIncome = Money(inc, account.currency),
+                        monthlyExpense = Money(exp, account.currency),
+                        movements = entries.filter { entry ->
+                            entry.archivedAt == null && entry.postings.any { it.accountId == account.id }
+                        }.sortedByDescending { it.occurredAt },
                     )
                 }
                 Triple(items, profiles, activeProfileId)
@@ -192,6 +220,9 @@ class AccountsViewModel(
                 }
                 EditAccountUseCase.Result.AccountNotFound -> _state.update {
                     it.copy(errorMessage = "No se encontró la cuenta")
+                }
+                EditAccountUseCase.Result.CurrencyChangeRejected -> _state.update {
+                    it.copy(errorMessage = "No se puede cambiar la moneda: verifica que el saldo inicial sea cero, no haya movimientos ni saldo mínimo configurado, y vuelve a intentarlo")
                 }
             }
         }
@@ -308,6 +339,86 @@ class AccountsViewModel(
                         it.copy(message = "Saldo ajustado", errorMessage = null)
                     }
                     onSuccess()
+                }
+            }
+        }
+    }
+
+    fun setDisplayCurrency(
+        accountId: String,
+        currencyCode: String?,
+        onSuccess: () -> Unit = {},
+    ) {
+        val existing = _state.value.accounts.firstOrNull { it.account.id == accountId }?.account ?: return
+        val target = currencyCode?.takeIf { it.isNotBlank() }?.let(::CurrencyCode)
+        viewModelScope.launch {
+            when (
+                editAccountUseCase(
+                    accountId = existing.id,
+                    name = existing.name,
+                    accountType = existing.accountType,
+                    updateDisplayCurrency = true,
+                    displayCurrency = target,
+                )
+            ) {
+                EditAccountUseCase.Result.Updated -> onSuccess()
+                else -> _state.update { it.copy(errorMessage = "No se pudo guardar la moneda de visualización") }
+            }
+        }
+    }
+
+    fun convertAccountCurrency(
+        sourceAccountId: String,
+        newAccountName: String,
+        targetCurrencyCode: String,
+        confirmedRateRaw: String,
+        destinationAmountRaw: String,
+        onSuccess: (createdAccountId: String) -> Unit = {},
+    ) {
+        val rate = parseDecimal(confirmedRateRaw)
+        val destAmount = parseDecimal(destinationAmountRaw)
+        if (rate == null || rate <= BigDecimal.ZERO || destAmount == null || destAmount <= BigDecimal.ZERO) {
+            _state.update { it.copy(errorMessage = "Ingresa una tasa y monto destino válidos mayores a 0") }
+            return
+        }
+        val targetCurrency = CurrencyCode(targetCurrencyCode)
+        viewModelScope.launch {
+            val now = Clock.System.now()
+            val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val newId = Uuid.random().toString()
+            when (
+                convertAccountCurrencyUseCase(
+                    sourceAccountId = sourceAccountId,
+                    newAccountId = newId,
+                    newAccountName = newAccountName,
+                    targetCurrency = targetCurrency,
+                    confirmedRate = rate,
+                    destinationAmount = Money(destAmount, targetCurrency),
+                    transferId = Uuid.random().toString(),
+                    sourcePostingId = Uuid.random().toString(),
+                    destinationPostingId = Uuid.random().toString(),
+                    openingDate = today,
+                    occurredAt = now,
+                )
+            ) {
+                is ConvertAccountCurrencyUseCase.Result.Converted -> {
+                    _state.update { it.copy(message = "Cuenta convertida y saldo transferido", errorMessage = null) }
+                    onSuccess(newId)
+                }
+                ConvertAccountCurrencyUseCase.Result.BlankName -> _state.update {
+                    it.copy(errorMessage = "Ingresa un nombre para la nueva cuenta")
+                }
+                ConvertAccountCurrencyUseCase.Result.AccountNotFound -> _state.update {
+                    it.copy(errorMessage = "No se encontró la cuenta origen")
+                }
+                ConvertAccountCurrencyUseCase.Result.SameCurrency -> _state.update {
+                    it.copy(errorMessage = "Elige una moneda destino distinta a la actual")
+                }
+                ConvertAccountCurrencyUseCase.Result.NonPositiveBalance -> _state.update {
+                    it.copy(errorMessage = "La cuenta debe tener saldo positivo para convertirla")
+                }
+                ConvertAccountCurrencyUseCase.Result.InvalidConversion -> _state.update {
+                    it.copy(errorMessage = "Verifica la tasa y el monto convertido")
                 }
             }
         }
