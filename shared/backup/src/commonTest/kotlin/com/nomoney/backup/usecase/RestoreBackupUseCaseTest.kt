@@ -64,7 +64,9 @@ class RestoreBackupUseCaseTest {
         val budgets = FakeBudgetsBackupWriter()
         val goals = FakeGoalsBackupWriter()
 
-        private fun createBackupUseCase() = CreateBackupUseCase(
+        private fun createBackupUseCase(
+            readDebts: suspend () -> Pair<List<com.nomoney.ledger.repository.StoredDebtCommitment>, List<com.nomoney.ledger.domain.DebtMovement>>,
+        ) = CreateBackupUseCase(
             accountRepository = FakeAccountRepository(),
             ledgerEntryRepository = FakeLedgerEntryRepository(),
             categoryRepository = FakeCategoryRepository(),
@@ -77,11 +79,16 @@ class RestoreBackupUseCaseTest {
             exportService = BackupExportService(),
             appVersion = "1.0.0",
             clock = Clock.System,
+            readDebts = readDebts,
         )
 
-        fun useCase() = RestoreBackupUseCase(
+        fun useCase(
+            readDebts: suspend () -> Pair<List<com.nomoney.ledger.repository.StoredDebtCommitment>, List<com.nomoney.ledger.domain.DebtMovement>> = {
+                emptyList<com.nomoney.ledger.repository.StoredDebtCommitment>() to emptyList()
+            },
+        ) = RestoreBackupUseCase(
             validationService = BackupValidationService(),
-            createBackupUseCase = createBackupUseCase(),
+            createBackupUseCase = createBackupUseCase(readDebts),
             ledgerBackupWriter = ledger,
             categorizationBackupWriter = categorization,
             sourcesBackupWriter = sources,
@@ -89,6 +96,149 @@ class RestoreBackupUseCaseTest {
             budgetsBackupWriter = budgets,
             goalsBackupWriter = goals,
         )
+    }
+
+    @Test
+    fun `safety snapshot failure blocks replacement before categories or any other module changes`() = runTest {
+        val writers = Writers()
+        val restore = writers.useCase(readDebts = { throw BackupValidationException("safety snapshot read failed") })
+        assertFailsWith<BackupValidationException> {
+            restore(BackupCodec.encode(emptyDocument()), confirmMissingMetadata = true)
+        }
+        assertEquals(0, writers.ledger.replaceAllCallCount)
+        assertEquals(0, writers.categorization.replaceAllCallCount)
+        assertEquals(0, writers.sources.replaceAllCallCount)
+        assertEquals(0, writers.recurring.replaceAllCallCount)
+        assertEquals(0, writers.budgets.replaceAllCallCount)
+        assertEquals(0, writers.goals.replaceAllCallCount)
+    }
+
+    @Test
+    fun `unsupported debt links cannot be silently discarded even after metadata confirmation`() = runTest {
+        val writers = Writers()
+        val json = BackupCodec.encode(emptyDocument()).replace(
+            "\"entries\":[]", """"entries":[],"debtMovements":[{"id":"orphan"}]""",
+        )
+        assertFailsWith<BackupValidationException> {
+            writers.useCase().invoke(json, confirmMissingMetadata = true)
+        }
+        assertEquals(0, writers.ledger.replaceAllCallCount)
+        assertEquals(0, writers.categorization.replaceAllCallCount)
+        assertEquals(0, writers.sources.replaceAllCallCount)
+        assertEquals(0, writers.recurring.replaceAllCallCount)
+        assertEquals(0, writers.budgets.replaceAllCallCount)
+        assertEquals(0, writers.goals.replaceAllCallCount)
+    }
+
+    @Test
+    fun `commitments and cross currency debt movements round trip through export and restore`() = runTest {
+        val usd = com.nomoney.money.CurrencyCode("USD")
+        val ves = com.nomoney.money.CurrencyCode("VES")
+        val account = com.nomoney.ledger.domain.Account(
+            id = "acc-ves",
+            name = "Banco VES",
+            accountType = com.nomoney.ledger.domain.AccountType.BANK,
+            currency = ves,
+            openingBalance = com.nomoney.money.Money.zero(ves),
+            openingDate = LocalDate(2026, 1, 1),
+        )
+        val commitment = com.nomoney.ledger.domain.DebtCommitment(
+            id = "debt-1",
+            direction = com.nomoney.ledger.domain.DebtDirection.OWE,
+            counterpartyName = "Gabriela",
+            promised = com.nomoney.money.Money(BigDecimal.parseString("50.00"), usd),
+        )
+        val movement = com.nomoney.ledger.domain.DebtMovement(
+            id = "move-1",
+            commitmentId = "debt-1",
+            ledgerEntryId = "entry-1",
+            kind = com.nomoney.ledger.domain.DebtMovementKind.DELIVERY,
+            actualAmount = com.nomoney.money.Money(BigDecimal.parseString("1000.00"), ves),
+            commitmentAmount = com.nomoney.money.Money(BigDecimal.parseString("20.00"), usd),
+            confirmedRate = com.nomoney.ledger.domain.ConfirmedDebtRate(
+                baseCurrency = ves,
+                quoteCurrency = usd,
+                rate = BigDecimal.parseString("0.02"),
+            ),
+        )
+        val entry = com.nomoney.ledger.domain.LedgerEntry(
+            id = "entry-1",
+            entryType = com.nomoney.ledger.domain.EntryType.INCOME,
+            postings = listOf(
+                com.nomoney.ledger.domain.Posting(
+                    id = "post-1",
+                    ledgerEntryId = "entry-1",
+                    accountId = "acc-ves",
+                    amount = BigDecimal.parseString("1000.00"),
+                    currency = ves,
+                ),
+            ),
+            occurredAt = Instant.parse("2026-07-09T00:00:00Z"),
+            recordedAt = Instant.parse("2026-07-09T00:00:00Z"),
+        )
+        val storedCommitment = com.nomoney.ledger.repository.StoredDebtCommitment(
+            com.nomoney.ledger.domain.Profile.DEFAULT_PROFILE_ID,
+            commitment,
+        )
+        val snapshot = com.nomoney.backup.domain.BackupSnapshot(
+            accounts = listOf(account),
+            ledgerEntries = listOf(entry),
+            categories = emptyList(),
+            incomeSources = emptyList(),
+            recurringTemplates = emptyList(),
+            recurringOccurrences = emptyList(),
+            budgets = emptyList(),
+            savingsGoals = emptyList(),
+            goalContributions = emptyList(),
+            debtCommitments = listOf(storedCommitment),
+            debtMovements = listOf(movement),
+        )
+        val encoded = BackupCodec.encode(
+            BackupExportService().export(snapshot, "1.0.0", Instant.parse("2026-07-09T00:00:00Z")),
+        )
+
+        val writers = Writers()
+        val result = writers.useCase(readDebts = { listOf(storedCommitment) to listOf(movement) }).invoke(encoded)
+        assertEquals(RestoreResult.Success, result)
+        assertEquals(listOf("debt-1"), writers.ledger.debtCommitments.map { it.commitment.id })
+        assertEquals(listOf("move-1"), writers.ledger.debtMovements.map { it.id })
+
+        val crossProfileSnapshot = snapshot.copy(
+            profiles = listOf(
+                com.nomoney.ledger.domain.Profile(id = "other-profile", name = "Otro"),
+            ),
+            debtCommitments = listOf(
+                com.nomoney.ledger.repository.StoredDebtCommitment("other-profile", commitment),
+            ),
+        )
+        val mismatchedEncoded = BackupCodec.encode(
+            BackupExportService().export(crossProfileSnapshot, "1.0.0", Instant.parse("2026-07-09T00:00:00Z")),
+        )
+        val cleanWriters = Writers()
+        assertFailsWith<BackupValidationException> {
+            cleanWriters.useCase().invoke(mismatchedEncoded)
+        }
+        assertEquals(0, cleanWriters.ledger.replaceAllCallCount)
+        assertEquals(0, cleanWriters.categorization.replaceAllCallCount)
+    }
+
+    @Test
+    fun `legacy data requires confirmation before any module can write`() = runTest {
+        val writers = Writers()
+        val legacy = emptyDocument().let { it.copy(manifest = it.manifest.copy(backupFormatVersion = 1)) }
+        val json = BackupCodec.encode(legacy)
+        val restore = writers.useCase()
+        assertTrue(restore.requiresMetadataConfirmation(json))
+        assertFailsWith<com.nomoney.backup.domain.MissingLedgerMetadataConfirmationException> {
+            restore(json)
+        }
+        assertEquals(0, writers.ledger.replaceAllCallCount)
+        assertEquals(0, writers.categorization.replaceAllCallCount)
+        assertEquals(0, writers.sources.replaceAllCallCount)
+        assertEquals(0, writers.recurring.replaceAllCallCount)
+        assertEquals(0, writers.budgets.replaceAllCallCount)
+        assertEquals(0, writers.goals.replaceAllCallCount)
+        assertEquals(RestoreResult.Success, restore(json, confirmMissingMetadata = true))
     }
 
     @Test

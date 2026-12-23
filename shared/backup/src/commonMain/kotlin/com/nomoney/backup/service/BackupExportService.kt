@@ -37,6 +37,8 @@ class BackupExportService {
                 "budgets" to snapshot.budgets.size,
                 "savingsGoals" to snapshot.savingsGoals.size,
                 "goalContributions" to snapshot.goalContributions.size,
+                "debtCommitments" to snapshot.debtCommitments.size,
+                "debtMovements" to snapshot.debtMovements.size,
             ),
         )
 
@@ -46,6 +48,8 @@ class BackupExportService {
                 accounts = snapshot.accounts.map { it.toDto() },
                 entries = snapshot.ledgerEntries.map { it.toDto() },
                 profiles = snapshot.profiles.map { it.toDto() },
+                debtCommitments = snapshot.debtCommitments.map { it.toDto() },
+                debtMovements = snapshot.debtMovements.map { it.toDto() },
             ),
             categorization = CategorizationPayload(
                 categories = snapshot.categories.map { it.toDto() },

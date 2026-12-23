@@ -7,9 +7,11 @@ import com.nomoney.budgets.repository.BudgetRepository
 import com.nomoney.categorization.repository.CategoryRepository
 import com.nomoney.goals.repository.GoalContributionRepository
 import com.nomoney.goals.repository.SavingsGoalRepository
+import com.nomoney.ledger.domain.DebtMovement
 import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ledger.repository.ProfileRepository
+import com.nomoney.ledger.repository.StoredDebtCommitment
 import com.nomoney.recurring.repository.RecurringOccurrenceRepository
 import com.nomoney.recurring.repository.RecurringTemplateRepository
 import com.nomoney.sources.repository.IncomeSourceRepository
@@ -30,12 +32,20 @@ class CreateBackupUseCase(
     private val appVersion: String,
     private val clock: Clock,
     private val profileRepository: ProfileRepository? = null,
+    private val readDebts: suspend () -> Pair<List<StoredDebtCommitment>, List<DebtMovement>> = {
+        emptyList<StoredDebtCommitment>() to emptyList()
+    },
 ) {
 
     suspend operator fun invoke(): String {
+        val (debtCommitments, debtMovements) = readDebts()
         val snapshot = BackupSnapshot(
             accounts = accountRepository.getAll().first(),
-            ledgerEntries = ledgerEntryRepository.getAll().first(),
+            ledgerEntries = ledgerEntryRepository.getAll().first().map { entry ->
+                requireNotNull(ledgerEntryRepository.getById(entry.id)) {
+                    "A ledger entry changed while creating the backup"
+                }
+            },
             categories = categoryRepository.getAll().first(),
             incomeSources = incomeSourceRepository.getAll().first(),
             recurringTemplates = recurringTemplateRepository.getAll().first(),
@@ -44,6 +54,8 @@ class CreateBackupUseCase(
             savingsGoals = savingsGoalRepository.getAll().first(),
             goalContributions = goalContributionRepository.getAll().first(),
             profiles = profileRepository?.getAll()?.first().orEmpty(),
+            debtCommitments = debtCommitments,
+            debtMovements = debtMovements,
         )
         val document = exportService.export(snapshot, appVersion, clock.now())
         return BackupCodec.encode(document)

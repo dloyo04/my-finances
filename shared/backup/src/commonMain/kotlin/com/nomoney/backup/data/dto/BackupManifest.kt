@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
  * own Room schema version — a Room migration in any in-scope module must never, by
  * itself, force this number to change.
  */
-const val BACKUP_FORMAT_VERSION: Int = 1
+const val BACKUP_FORMAT_VERSION: Int = 2
 
 @Serializable
 data class BackupManifest(

@@ -1,8 +1,10 @@
 package com.nomoney.backup.usecase
 
 import com.nomoney.ledger.domain.Account
+import com.nomoney.ledger.domain.DebtMovement
 import com.nomoney.ledger.domain.LedgerEntry
 import com.nomoney.ledger.repository.LedgerBackupWriter
+import com.nomoney.ledger.repository.StoredDebtCommitment
 
 /** In-memory fake of [LedgerBackupWriter] for backup-module unit tests. */
 class FakeLedgerBackupWriter : LedgerBackupWriter {
@@ -10,6 +12,10 @@ class FakeLedgerBackupWriter : LedgerBackupWriter {
     var accounts: List<Account> = emptyList()
         private set
     var entries: List<LedgerEntry> = emptyList()
+        private set
+    var debtCommitments: List<StoredDebtCommitment> = emptyList()
+        private set
+    var debtMovements: List<DebtMovement> = emptyList()
         private set
     var replaceAllCallCount: Int = 0
         private set
@@ -21,7 +27,12 @@ class FakeLedgerBackupWriter : LedgerBackupWriter {
      */
     var failNextCalls: Int = 0
 
-    override suspend fun replaceAll(accounts: List<Account>, entries: List<LedgerEntry>) {
+    override suspend fun replaceAll(
+        accounts: List<Account>,
+        entries: List<LedgerEntry>,
+        debtCommitments: List<StoredDebtCommitment>,
+        debtMovements: List<DebtMovement>,
+    ) {
         replaceAllCallCount++
         if (failNextCalls > 0) {
             failNextCalls--
@@ -29,5 +40,7 @@ class FakeLedgerBackupWriter : LedgerBackupWriter {
         }
         this.accounts = accounts
         this.entries = entries
+        this.debtCommitments = debtCommitments
+        this.debtMovements = debtMovements
     }
 }

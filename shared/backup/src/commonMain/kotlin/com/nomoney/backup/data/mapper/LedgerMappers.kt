@@ -2,6 +2,10 @@ package com.nomoney.backup.data.mapper
 
 import com.nomoney.backup.data.dto.AccountDto
 import com.nomoney.backup.data.dto.CategoryAllocationDto
+import com.nomoney.backup.data.dto.ConfirmedDebtRateDto
+import com.nomoney.backup.data.dto.DebtCommitmentDto
+import com.nomoney.backup.data.dto.DebtInfoDto
+import com.nomoney.backup.data.dto.DebtMovementDto
 import com.nomoney.backup.data.dto.LedgerEntryDto
 import com.nomoney.backup.data.dto.PostingDto
 import com.nomoney.backup.data.dto.ProfileDto
@@ -10,13 +14,22 @@ import com.nomoney.backup.data.dto.toDto
 import com.nomoney.ledger.domain.Account
 import com.nomoney.ledger.domain.AccountType
 import com.nomoney.ledger.domain.CategoryAllocation
+import com.nomoney.ledger.domain.ConfirmedDebtRate
+import com.nomoney.ledger.domain.DebtCommitment
+import com.nomoney.ledger.domain.DebtDirection
+import com.nomoney.ledger.domain.DebtInfo
+import com.nomoney.ledger.domain.DebtMovement
+import com.nomoney.ledger.domain.DebtMovementKind
+import com.nomoney.ledger.domain.DebtStatus
 import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
 import com.nomoney.ledger.domain.Posting
 import com.nomoney.ledger.domain.Profile
 import com.nomoney.ledger.domain.ReconciliationStatus
 import com.nomoney.ledger.domain.SourceOfEntry
+import com.nomoney.ledger.repository.StoredDebtCommitment
 import com.nomoney.money.CurrencyCode
+import com.nomoney.money.Money
 
 fun Profile.toDto(): ProfileDto = ProfileDto(
     id = id,
@@ -45,6 +58,7 @@ fun Account.toDto(): AccountDto = AccountDto(
     v2BankInstitutionId = v2BankInstitutionId,
     v2BankAccountId = v2BankAccountId,
     profileId = profileId,
+    displayCurrency = displayCurrency?.value,
 )
 
 fun AccountDto.toDomain(): Account = Account(
@@ -58,6 +72,7 @@ fun AccountDto.toDomain(): Account = Account(
     v2BankInstitutionId = v2BankInstitutionId,
     v2BankAccountId = v2BankAccountId,
     profileId = profileId,
+    displayCurrency = displayCurrency?.let(::CurrencyCode),
 )
 
 fun Posting.toDto(): PostingDto = PostingDto(
@@ -86,6 +101,20 @@ fun CategoryAllocationDto.toDomain(): CategoryAllocation = CategoryAllocation(
     amount = amount.toDomain(),
 )
 
+fun DebtInfo.toDto(): DebtInfoDto = DebtInfoDto(
+    direction = direction.name,
+    counterpartyName = counterpartyName,
+    status = status.name,
+    settledAt = settledAt,
+)
+
+fun DebtInfoDto.toDomain(): DebtInfo = DebtInfo(
+    direction = DebtDirection.valueOf(direction),
+    counterpartyName = counterpartyName,
+    status = DebtStatus.valueOf(status),
+    settledAt = settledAt,
+)
+
 fun LedgerEntry.toDto(): LedgerEntryDto = LedgerEntryDto(
     id = id,
     entryType = entryType.name,
@@ -102,6 +131,9 @@ fun LedgerEntry.toDto(): LedgerEntryDto = LedgerEntryDto(
     recurringOccurrenceId = recurringOccurrenceId,
     archivedAt = archivedAt,
     categoryAllocations = categoryAllocations.map { it.toDto() },
+    tags = tags.takeIf { tagsKnown || it.isNotEmpty() },
+    debtInfo = debtInfo?.toDto(),
+    debtInfoKnown = debtInfoKnown || debtInfo != null,
 )
 
 fun LedgerEntryDto.toDomain(): LedgerEntry = LedgerEntry(
@@ -120,4 +152,67 @@ fun LedgerEntryDto.toDomain(): LedgerEntry = LedgerEntry(
     recurringOccurrenceId = recurringOccurrenceId,
     archivedAt = archivedAt,
     categoryAllocations = categoryAllocations.map { it.toDomain() },
+    tags = tags.orEmpty(),
+    tagsKnown = tags != null,
+    debtInfo = debtInfo?.toDomain(),
+    debtInfoKnown = debtInfoKnown,
+)
+
+fun StoredDebtCommitment.toDto(): DebtCommitmentDto = DebtCommitmentDto(
+    id = commitment.id,
+    profileId = profileId,
+    direction = commitment.direction.name,
+    counterpartyName = commitment.counterpartyName,
+    promisedAmount = commitment.promised.amount,
+    currency = commitment.promised.currency.value,
+    revision = revision,
+    archivedAt = archivedAt,
+)
+
+fun DebtCommitmentDto.toDomain(): StoredDebtCommitment {
+    require(profileId.isNotBlank()) { "Commitment profileId must not be blank" }
+    require(revision >= 0L) { "Commitment revision must not be negative" }
+    return StoredDebtCommitment(
+        profileId = profileId,
+        commitment = DebtCommitment(
+            id = id,
+            direction = DebtDirection.valueOf(direction),
+            counterpartyName = counterpartyName,
+            promised = Money(promisedAmount, CurrencyCode(currency)),
+        ),
+        revision = revision,
+        archivedAt = archivedAt,
+    )
+}
+
+fun ConfirmedDebtRate.toDto(): ConfirmedDebtRateDto = ConfirmedDebtRateDto(
+    baseCurrency = baseCurrency.value,
+    quoteCurrency = quoteCurrency.value,
+    rate = rate,
+)
+
+fun ConfirmedDebtRateDto.toDomain(): ConfirmedDebtRate = ConfirmedDebtRate(
+    baseCurrency = CurrencyCode(baseCurrency),
+    quoteCurrency = CurrencyCode(quoteCurrency),
+    rate = rate,
+)
+
+fun DebtMovement.toDto(): DebtMovementDto = DebtMovementDto(
+    id = id,
+    commitmentId = commitmentId,
+    ledgerEntryId = ledgerEntryId,
+    kind = kind.name,
+    actualAmount = actualAmount.toDto(),
+    commitmentAmount = commitmentAmount.toDto(),
+    confirmedRate = confirmedRate?.toDto(),
+)
+
+fun DebtMovementDto.toDomain(): DebtMovement = DebtMovement(
+    id = id,
+    commitmentId = commitmentId,
+    ledgerEntryId = ledgerEntryId,
+    kind = DebtMovementKind.valueOf(kind),
+    actualAmount = actualAmount.toDomain(),
+    commitmentAmount = commitmentAmount.toDomain(),
+    confirmedRate = confirmedRate?.toDomain(),
 )

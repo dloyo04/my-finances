@@ -4,8 +4,10 @@ import com.nomoney.categorization.domain.Category
 import com.nomoney.goals.domain.GoalContribution
 import com.nomoney.goals.domain.SavingsGoal
 import com.nomoney.ledger.domain.Account
+import com.nomoney.ledger.domain.DebtMovement
 import com.nomoney.ledger.domain.LedgerEntry
 import com.nomoney.ledger.domain.Profile
+import com.nomoney.ledger.repository.StoredDebtCommitment
 import com.nomoney.budgets.domain.Budget
 import com.nomoney.recurring.domain.RecurringOccurrence
 import com.nomoney.recurring.domain.RecurringTemplate
@@ -34,4 +36,6 @@ data class RestorePlan(
     val savingsGoals: List<SavingsGoal>,
     val goalContributions: List<GoalContribution>,
     val profiles: List<Profile> = emptyList(),
+    val debtCommitments: List<StoredDebtCommitment> = emptyList(),
+    val debtMovements: List<DebtMovement> = emptyList(),
 )

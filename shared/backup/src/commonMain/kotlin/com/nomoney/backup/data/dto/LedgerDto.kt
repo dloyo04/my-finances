@@ -7,6 +7,8 @@ import com.nomoney.backup.data.serialization.LocalDateIsoSerializer
 import com.nomoney.ledger.domain.Profile
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -32,6 +34,7 @@ data class AccountDto(
     val v2BankInstitutionId: String? = null,
     val v2BankAccountId: String? = null,
     val profileId: String = Profile.DEFAULT_PROFILE_ID,
+    val displayCurrency: String? = null,
 )
 
 @Serializable
@@ -50,6 +53,16 @@ data class CategoryAllocationDto(
     val amount: MoneyDto,
 )
 
+@Serializable
+data class DebtInfoDto(
+    val direction: String,
+    val counterpartyName: String,
+    val status: String,
+    @Serializable(with = InstantIsoSerializer::class)
+    val settledAt: Instant?,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class LedgerEntryDto(
     val id: String,
@@ -70,6 +83,44 @@ data class LedgerEntryDto(
     @Serializable(with = InstantIsoSerializer::class)
     val archivedAt: Instant? = null,
     val categoryAllocations: List<CategoryAllocationDto> = emptyList(),
+    val tags: List<String>? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
+    val debtInfo: DebtInfoDto? = null,
+    @kotlinx.serialization.Transient
+    val debtInfoKnown: Boolean = true,
+)
+
+@Serializable
+data class DebtCommitmentDto(
+    val id: String,
+    val profileId: String = Profile.DEFAULT_PROFILE_ID,
+    val direction: String,
+    val counterpartyName: String,
+    @Serializable(with = BigDecimalSerializer::class)
+    val promisedAmount: BigDecimal,
+    val currency: String,
+    val revision: Long = 0L,
+    @Serializable(with = InstantIsoSerializer::class)
+    val archivedAt: Instant? = null,
+)
+
+@Serializable
+data class ConfirmedDebtRateDto(
+    val baseCurrency: String,
+    val quoteCurrency: String,
+    @Serializable(with = BigDecimalSerializer::class)
+    val rate: BigDecimal,
+)
+
+@Serializable
+data class DebtMovementDto(
+    val id: String,
+    val commitmentId: String,
+    val ledgerEntryId: String,
+    val kind: String,
+    val actualAmount: MoneyDto,
+    val commitmentAmount: MoneyDto,
+    val confirmedRate: ConfirmedDebtRateDto? = null,
 )
 
 @Serializable
@@ -77,4 +128,6 @@ data class LedgerPayload(
     val accounts: List<AccountDto>,
     val entries: List<LedgerEntryDto>,
     val profiles: List<ProfileDto> = emptyList(),
+    val debtCommitments: List<DebtCommitmentDto> = emptyList(),
+    val debtMovements: List<DebtMovementDto> = emptyList(),
 )

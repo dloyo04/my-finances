@@ -37,6 +37,6 @@ class BackupDocumentTest {
     fun `backup format version is independent of any module schema version`() {
         val document = emptyDocument()
 
-        assertEquals(1, document.manifest.backupFormatVersion)
+        assertEquals(BACKUP_FORMAT_VERSION, document.manifest.backupFormatVersion)
     }
 }

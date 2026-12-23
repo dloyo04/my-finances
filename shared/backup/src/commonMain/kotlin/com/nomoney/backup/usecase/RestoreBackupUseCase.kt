@@ -1,5 +1,6 @@
 package com.nomoney.backup.usecase
 
+import com.nomoney.backup.domain.MissingLedgerMetadataConfirmationException
 import com.nomoney.backup.domain.RestoreModule
 import com.nomoney.backup.domain.RestoreResult
 import com.nomoney.backup.service.BackupCodec
@@ -25,9 +26,18 @@ class RestoreBackupUseCase(
     private val profileRepository: ProfileRepository? = null,
 ) {
 
-    suspend operator fun invoke(json: String): RestoreResult {
+    fun requiresMetadataConfirmation(json: String): Boolean {
+        val document = BackupCodec.decode(json)
+        validationService.validate(document)
+        return BackupCodec.lacksLedgerMetadata(document)
+    }
+
+    suspend operator fun invoke(json: String, confirmMissingMetadata: Boolean = false): RestoreResult {
         val document = BackupCodec.decode(json)
         val plan = validationService.validate(document)
+        if (BackupCodec.lacksLedgerMetadata(document) && !confirmMissingMetadata) {
+            throw MissingLedgerMetadataConfirmationException()
+        }
 
         // deliberately left unguarded: if capturing the safety snapshot itself fails, there
         // is no recovery path to hand back, so that failure propagates as a thrown
@@ -48,7 +58,12 @@ class RestoreBackupUseCase(
                         }
                     }
                 }
-                ledgerBackupWriter.replaceAll(plan.accounts, plan.ledgerEntries)
+                ledgerBackupWriter.replaceAll(
+                    accounts = plan.accounts,
+                    entries = plan.ledgerEntries,
+                    debtCommitments = plan.debtCommitments,
+                    debtMovements = plan.debtMovements,
+                )
             },
             RestoreModule.BUDGETS to { budgetsBackupWriter.replaceAll(plan.budgets) },
             RestoreModule.RECURRING to {

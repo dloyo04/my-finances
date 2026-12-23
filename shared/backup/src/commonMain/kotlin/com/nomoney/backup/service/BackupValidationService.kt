@@ -5,6 +5,8 @@ import com.nomoney.backup.data.mapper.toDomain
 import com.nomoney.backup.domain.BackupValidationException
 import com.nomoney.backup.domain.RestorePlan
 import com.nomoney.backup.domain.UnsupportedBackupVersionException
+import com.nomoney.ledger.domain.Profile
+import com.nomoney.ledger.domain.cashEntryFor
 
 /**
  * Checks a decoded [BackupDocument] before any of it is trusted enough to write back to
@@ -16,7 +18,7 @@ import com.nomoney.backup.domain.UnsupportedBackupVersionException
 class BackupValidationService {
 
     private companion object {
-        val SUPPORTED_FORMAT_VERSIONS = setOf(1)
+        val SUPPORTED_FORMAT_VERSIONS = setOf(1, 2)
     }
 
     fun validate(document: BackupDocument): RestorePlan {
@@ -47,6 +49,10 @@ class BackupValidationService {
         val savingsGoalIdList = document.goals.goals.map { it.id }
         val budgetIdList = document.budgets.budgets.map { it.id }
         val goalContributionIdList = document.goals.contributions.map { it.id }
+        val profileIdList = document.ledger.profiles.map { it.id }
+        val debtCommitmentIdList = document.ledger.debtCommitments.map { it.id }
+        val debtMovementIdList = document.ledger.debtMovements.map { it.id }
+        val debtMovementEntryIdList = document.ledger.debtMovements.map { it.ledgerEntryId }
 
         requireUniqueIds(accountIdList, "account")
         requireUniqueIds(categoryIdList, "category")
@@ -57,6 +63,10 @@ class BackupValidationService {
         requireUniqueIds(savingsGoalIdList, "savings goal")
         requireUniqueIds(budgetIdList, "budget")
         requireUniqueIds(goalContributionIdList, "goal contribution")
+        requireUniqueIds(profileIdList, "profile")
+        requireUniqueIds(debtCommitmentIdList, "debt commitment")
+        requireUniqueIds(debtMovementIdList, "debt movement")
+        requireUniqueIds(debtMovementEntryIdList, "debt movement ledger entry")
 
         // the manifest's entityCounts is the producer's own claim about how many rows of
         // each kind it packed into the bundle; cross-checking it against what actually
@@ -73,6 +83,8 @@ class BackupValidationService {
             "budgets" to budgetIdList.size,
             "savingsGoals" to savingsGoalIdList.size,
             "goalContributions" to goalContributionIdList.size,
+            "debtCommitments" to debtCommitmentIdList.size,
+            "debtMovements" to debtMovementIdList.size,
         )
         actualCounts.forEach { (entityName, actualCount) ->
             val declaredCount = document.manifest.entityCounts[entityName] ?: return@forEach
@@ -90,6 +102,8 @@ class BackupValidationService {
         val recurringTemplateIds = recurringTemplateIdList.toSet()
         val recurringOccurrenceIds = recurringOccurrenceIdList.toSet()
         val savingsGoalIds = savingsGoalIdList.toSet()
+        val profileIds = profileIdList.toSet() + Profile.DEFAULT_PROFILE_ID
+        val debtCommitmentIds = debtCommitmentIdList.toSet()
 
         fun requireReference(exists: Boolean, message: () -> String) {
             if (!exists) throw BackupValidationException(message())
@@ -185,18 +199,74 @@ class BackupValidationService {
             }
         }
 
+        document.ledger.debtCommitments.forEach { commitment ->
+            if (document.ledger.profiles.isNotEmpty()) {
+                requireReference(commitment.profileId in profileIds) {
+                    "debt commitment '${commitment.id}' references unknown profile '${commitment.profileId}'"
+                }
+            }
+        }
+
+        document.ledger.debtMovements.forEach { movement ->
+            requireReference(movement.commitmentId in debtCommitmentIds) {
+                "debt movement '${movement.id}' references unknown commitment '${movement.commitmentId}'"
+            }
+            requireReference(movement.ledgerEntryId in ledgerEntryIds) {
+                "debt movement '${movement.id}' references unknown ledger entry '${movement.ledgerEntryId}'"
+            }
+        }
+
         return try {
+            val domainAccounts = document.ledger.accounts.map { it.toDomain() }
+            val domainEntries = document.ledger.entries.map { it.toDomain() }
+            val domainCommitments = document.ledger.debtCommitments.map { it.toDomain() }
+            val domainMovements = document.ledger.debtMovements.map { it.toDomain() }
+
+            val accountsById = domainAccounts.associateBy { it.id }
+            val entriesById = domainEntries.associateBy { it.id }
+            val commitmentsById = domainCommitments.associateBy { it.commitment.id }
+            domainMovements.forEach { movement ->
+                val storedCommitment = requireNotNull(commitmentsById[movement.commitmentId])
+                val linkedEntry = requireNotNull(entriesById[movement.ledgerEntryId])
+                val posting = linkedEntry.postings.singleOrNull()
+                    ?: throw IllegalArgumentException("debt movement '${movement.id}' must link to a single-posting ledger entry")
+                val account = requireNotNull(accountsById[posting.accountId])
+                require(account.profileId == storedCommitment.profileId) {
+                    "debt movement '${movement.id}' links an account from another profile"
+                }
+                require(account.currency == posting.currency) {
+                    "debt movement '${movement.id}' posting currency does not match account currency"
+                }
+                val expectedCash = storedCommitment.commitment.cashEntryFor(
+                    movement = movement,
+                    accountId = posting.accountId,
+                    postingId = posting.id,
+                    occurredAt = linkedEntry.occurredAt,
+                    recordedAt = linkedEntry.recordedAt,
+                )
+                val expectedPosting = expectedCash.postings.single()
+                require(
+                    linkedEntry.entryType == expectedCash.entryType &&
+                        posting.currency == expectedPosting.currency &&
+                        posting.amount.compareTo(expectedPosting.amount) == 0,
+                ) {
+                    "debt movement '${movement.id}' posting does not match confirmed debt movement"
+                }
+            }
+
             RestorePlan(
                 categories = document.categorization.categories.map { it.toDomain() },
                 incomeSources = document.sources.sources.map { it.toDomain() },
-                accounts = document.ledger.accounts.map { it.toDomain() },
-                ledgerEntries = document.ledger.entries.map { it.toDomain() },
+                accounts = domainAccounts,
+                ledgerEntries = domainEntries,
                 budgets = document.budgets.budgets.map { it.toDomain() },
                 recurringTemplates = document.recurring.templates.map { it.toDomain() },
                 recurringOccurrences = document.recurring.occurrences.map { it.toDomain() },
                 savingsGoals = document.goals.goals.map { it.toDomain() },
                 goalContributions = document.goals.contributions.map { it.toDomain() },
                 profiles = document.ledger.profiles.map { it.toDomain() },
+                debtCommitments = domainCommitments,
+                debtMovements = domainMovements,
             )
         } catch (e: IllegalArgumentException) {
             // a DTO can carry a shape that passes every cross-reference check above but

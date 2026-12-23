@@ -36,6 +36,7 @@ val backupModule = module {
     single { BackupExportService() }
 
     factory {
+        val debts = get<com.nomoney.ledger.repository.DebtRepository>()
         CreateBackupUseCase(
             accountRepository = get(),
             ledgerEntryRepository = get(),
@@ -50,6 +51,7 @@ val backupModule = module {
             appVersion = get(named("backupAppVersion")),
             clock = get(named("backupClock")),
             profileRepository = get(),
+            readDebts = debts::readAllForBackup,
         )
     }
 
