@@ -13,20 +13,20 @@ data class GoalListItem(
     val goalId: String,
     val name: String,
     val targetAmount: Money,
-    val currentAmount: Money,
-    /**
-     * Null when progress cannot be expressed as a percentage because [currentAmount] and
-     * [targetAmount] are in different currencies — a linked goal whose account's currency
-     * was changed after the link was made. The row still carries its name and both amounts
-     * so a screen can show it and say why it cannot be measured, rather than the whole list
-     * failing over one unreadable goal.
-     */
-    val percentComplete: BigDecimal?,
+    val progress: GoalListProgress,
     val state: GoalState,
     val targetDate: LocalDate?,
     val isOverdue: Boolean,
     val linkedAccountName: String?,
-)
+) {
+    val currentAmount: Money? get() = (progress as? GoalListProgress.Available)?.amount
+    val percentComplete: BigDecimal? get() = (progress as? GoalListProgress.Available)?.percentComplete
+}
+
+sealed interface GoalListProgress {
+    data class Available(val amount: Money, val percentComplete: BigDecimal) : GoalListProgress
+    data object Unavailable : GoalListProgress
+}
 
 /**
  * A goal's derived status. Never stored — [SavingsGoal] carries no status field, only

@@ -7,6 +7,7 @@ import com.nomoney.goals.domain.SavingsGoal
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,6 +34,15 @@ class RecordGoalContributionUseCaseTest {
         )
 
         assertIs<RecordGoalContributionUseCase.Result.Recorded>(result)
+    }
+
+    @Test
+    fun `rejects a contribution in a different currency without storing it`() = runTest {
+        val repository = FakeGoalContributionRepository()
+        val useCase = RecordGoalContributionUseCase(FakeSavingsGoalRepository(listOf(manualGoal())), repository)
+        val result = useCase(id = "bad", goalId = "g1", delta = Money(BigDecimal.parseString("10"), CurrencyCode("VES")), createdAt = Clock.System.now())
+        assertEquals(RecordGoalContributionUseCase.Result.CurrencyMismatch, result)
+        assertEquals(emptyList(), repository.getForGoal("g1").first())
     }
 
     @Test

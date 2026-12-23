@@ -53,6 +53,13 @@ class GetGoalProjectionUseCaseTest {
     }
 
     @Test
+    fun `mixed currency history has no projection`() = runTest {
+        val goal = SavingsGoal(id = "g1", name = "Goal", targetAmount = Money(BigDecimal.parseString("520"), usd), currentAmount = Money.zero(usd))
+        val history = listOf(GoalContribution(id = "c1", goalId = "g1", delta = Money(BigDecimal.parseString("386"), CurrencyCode("VES")), createdAt = Clock.System.now()))
+        assertIs<GetGoalProjectionUseCase.Result.NotFound>(useCase(goals = listOf(goal), contributions = history)("g1", today))
+    }
+
+    @Test
     fun `an unknown goal id is reported not thrown`() = runTest {
         val result = useCase().invoke("missing", today)
 

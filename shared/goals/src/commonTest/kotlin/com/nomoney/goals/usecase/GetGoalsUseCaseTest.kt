@@ -38,6 +38,40 @@ class GetGoalsUseCaseTest {
     )
 
     @Test
+    fun `linked goal uses the full live account balance`() = runTest {
+        val usdt = CurrencyCode("USDT")
+        val account = Account(
+            id = "binance", name = "Binance", accountType = AccountType.BANK,
+            currency = usdt, openingBalance = Money(BigDecimal.parseString("386"), usdt),
+            openingDate = LocalDate(2026, 1, 1),
+        )
+        val goal = SavingsGoal(
+            id = "linked", name = "Goal", targetAmount = Money(BigDecimal.parseString("520"), usdt),
+            currentAmount = Money.zero(usdt), accountId = account.id,
+        )
+        val item = useCase(goals = listOf(goal), accounts = listOf(account)).invoke(today).single()
+        assertEquals(0, assertNotNull(item.currentAmount).amount.compareTo(BigDecimal.parseString("386")))
+        assertEquals(GoalState.Active, item.state)
+    }
+
+    @Test
+    fun `mixed contribution currencies do not hide healthy goals`() = runTest {
+        val ves = CurrencyCode("VES")
+        val mixed = SavingsGoal(id = "mixed", name = "Mixed", targetAmount = Money(BigDecimal.parseString("520"), usd), currentAmount = Money.zero(usd))
+        val healthy = SavingsGoal(id = "healthy", name = "Healthy", targetAmount = Money(BigDecimal.parseString("100"), ves), currentAmount = Money.zero(ves))
+        val contributions = listOf(
+            GoalContribution(id = "c1", goalId = "mixed", delta = Money(BigDecimal.parseString("386"), ves), createdAt = Clock.System.now()),
+            GoalContribution(id = "c2", goalId = "healthy", delta = Money(BigDecimal.parseString("10"), ves), createdAt = Clock.System.now()),
+            GoalContribution(id = "c3", goalId = "mixed", delta = Money(BigDecimal.parseString("12"), usd), createdAt = Clock.System.now()),
+        )
+        val result = useCase(goals = listOf(mixed, healthy), contributions = contributions).invoke(today)
+        assertEquals(2, result.size)
+        assertNull(result.single { it.goalId == "mixed" }.percentComplete)
+        assertNull(result.single { it.goalId == "mixed" }.currentAmount)
+        assertEquals(0, assertNotNull(result.single { it.goalId == "healthy" }.currentAmount).amount.compareTo(BigDecimal.parseString("10")))
+    }
+
+    @Test
     fun `a linked goal whose account currency differs does not take down the rest of the list`() = runTest {
         val ves = CurrencyCode("VES")
         val driftedAccount = Account(

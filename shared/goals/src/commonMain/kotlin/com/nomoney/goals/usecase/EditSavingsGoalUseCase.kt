@@ -35,6 +35,7 @@ class EditSavingsGoalUseCase(
 
         /** The proposed target amount's currency differs from the linked account's currency. */
         data object LinkedAccountCurrencyMismatch : Result()
+        data object CurrencyChangeNotAllowed : Result()
     }
 
     suspend operator fun invoke(
@@ -51,6 +52,8 @@ class EditSavingsGoalUseCase(
             val account = accountRepository.getById(accountId) ?: return Result.LinkedAccountNotFound
             if (account.currency != targetAmount.currency) return Result.LinkedAccountCurrencyMismatch
         }
+
+        if (targetAmount.currency != existing.targetAmount.currency) return Result.CurrencyChangeNotAllowed
 
         val updated = try {
             existing.copy(

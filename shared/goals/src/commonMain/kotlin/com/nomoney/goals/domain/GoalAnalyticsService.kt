@@ -41,6 +41,9 @@ class GoalAnalyticsService {
         contributions: List<GoalContribution>,
         asOf: LocalDate,
     ): GoalProjection {
+        require(currentAmount.currency == goal.targetAmount.currency && contributions.all { it.delta.currency == goal.targetAmount.currency }) {
+            "Goal projection requires amounts in the target currency"
+        }
         if (contributions.isEmpty()) {
             return GoalProjection(
                 averageMonthlyContribution = Money.zero(goal.targetAmount.currency),

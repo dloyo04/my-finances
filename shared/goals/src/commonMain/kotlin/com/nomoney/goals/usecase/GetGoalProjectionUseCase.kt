@@ -30,10 +30,12 @@ class GetGoalProjectionUseCase(
             is CalculateGoalProgressUseCase.Result.Calculated -> progressResult.progress
             CalculateGoalProgressUseCase.Result.GoalNotFound,
             CalculateGoalProgressUseCase.Result.LinkedAccountNotFound,
-            CalculateGoalProgressUseCase.Result.LinkedAccountCurrencyMismatch -> return Result.NotFound
+            CalculateGoalProgressUseCase.Result.LinkedAccountCurrencyMismatch,
+            CalculateGoalProgressUseCase.Result.ContributionCurrencyMismatch -> return Result.NotFound
         }
 
         val contributions = goalContributionRepository.getForGoal(goalId).first()
+        if (contributions.any { it.delta.currency != progress.goal.targetAmount.currency }) return Result.NotFound
         val projection = goalAnalyticsService.project(progress.goal, progress.currentAmount, contributions, asOf)
         return Result.Found(progress, projection)
     }

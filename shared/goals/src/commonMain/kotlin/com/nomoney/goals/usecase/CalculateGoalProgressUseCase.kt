@@ -41,6 +41,7 @@ class CalculateGoalProgressUseCase(
          * it as a UI error state instead of letting `GoalProgress`'s guard crash the caller.
          */
         data object LinkedAccountCurrencyMismatch : Result()
+        data object ContributionCurrencyMismatch : Result()
     }
 
     suspend operator fun invoke(goalId: String): Result {
@@ -54,8 +55,9 @@ class CalculateGoalProgressUseCase(
             }
             balanceService.calculateBalance(account, postings)
         } else {
-            goalContributionRepository.getForGoal(goalId).first()
-                .fold(Money.zero(goal.targetAmount.currency)) { acc, contribution -> acc + contribution.delta }
+            val contributions = goalContributionRepository.getForGoal(goalId).first()
+            if (contributions.any { it.delta.currency != goal.targetAmount.currency }) return Result.ContributionCurrencyMismatch
+            contributions.fold(Money.zero(goal.targetAmount.currency)) { acc, contribution -> acc + contribution.delta }
         }
 
         return try {

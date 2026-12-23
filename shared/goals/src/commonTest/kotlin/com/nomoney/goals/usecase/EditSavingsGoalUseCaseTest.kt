@@ -86,6 +86,17 @@ class EditSavingsGoalUseCaseTest {
     }
 
     @Test
+    fun `rejects changing the currency of an existing manual goal`() = runTest {
+        val repository = FakeSavingsGoalRepository(listOf(existingGoal()))
+        val result = EditSavingsGoalUseCase(repository, FakeAccountRepository())(
+            goalId = "g1", name = "Changed", targetAmount = Money(BigDecimal.parseString("2000"), eur),
+            targetDate = null, accountId = null,
+        )
+        assertEquals(EditSavingsGoalUseCase.Result.CurrencyChangeNotAllowed, result)
+        assertEquals(existingGoal(), repository.getById("g1"))
+    }
+
+    @Test
     fun `rejects editing a goal into a currency mismatch`() = runTest {
         val repository = FakeSavingsGoalRepository(listOf(linkedGoal()))
         val accountRepository = FakeAccountRepository(listOf(account("acc-1", usd)))

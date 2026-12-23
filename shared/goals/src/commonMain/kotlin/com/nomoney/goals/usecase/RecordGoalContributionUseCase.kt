@@ -38,6 +38,7 @@ class RecordGoalContributionUseCase(
 
         /** The proposed delta is zero. */
         data object InvalidDelta : Result()
+        data object CurrencyMismatch : Result()
     }
 
     suspend operator fun invoke(
@@ -52,6 +53,7 @@ class RecordGoalContributionUseCase(
         val goal = savingsGoalRepository.getById(goalId) ?: return Result.GoalNotFound
         if (goal.archivedAt != null) return Result.ArchivedGoal
         if (goal.isLinked) return Result.LinkedGoal
+        if (delta.currency != goal.targetAmount.currency) return Result.CurrencyMismatch
 
         val contribution = try {
             GoalContribution(

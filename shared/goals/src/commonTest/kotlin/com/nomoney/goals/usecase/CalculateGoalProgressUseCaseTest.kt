@@ -15,6 +15,7 @@ import com.nomoney.ledger.domain.Posting
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
@@ -42,6 +43,19 @@ class CalculateGoalProgressUseCaseTest {
 
         assertIs<CalculateGoalProgressUseCase.Result.Calculated>(result)
         assertEquals(Money(BigDecimal.parseString("150"), usd), result.progress.currentAmount)
+    }
+
+    @Test
+    fun `mixed contribution currencies report unavailable progress without changing history`() = runTest {
+        val goal = SavingsGoal(id = "g1", name = "Goal", targetAmount = Money(BigDecimal.parseString("520"), usd), currentAmount = Money.zero(usd))
+        val history = listOf(
+            GoalContribution(id = "c1", goalId = "g1", delta = Money(BigDecimal.parseString("10"), usd), createdAt = Clock.System.now()),
+            GoalContribution(id = "c2", goalId = "g1", delta = Money(BigDecimal.parseString("386"), CurrencyCode("VES")), createdAt = Clock.System.now()),
+        )
+        val repository = FakeGoalContributionRepository(history)
+        val useCase = CalculateGoalProgressUseCase(FakeSavingsGoalRepository(listOf(goal)), repository, FakeAccountRepository(), FakeLedgerEntryRepository())
+        assertEquals(CalculateGoalProgressUseCase.Result.ContributionCurrencyMismatch, useCase("g1"))
+        assertEquals(history, repository.getForGoal("g1").first())
     }
 
     @Test

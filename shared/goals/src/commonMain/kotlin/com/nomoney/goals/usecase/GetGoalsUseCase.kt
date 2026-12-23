@@ -1,6 +1,7 @@
 package com.nomoney.goals.usecase
 
 import com.nomoney.goals.domain.GoalListItem
+import com.nomoney.goals.domain.GoalListProgress
 import com.nomoney.goals.domain.GoalProgress
 import com.nomoney.goals.domain.GoalState
 import com.nomoney.goals.repository.GoalContributionRepository
@@ -42,34 +43,32 @@ class GetGoalsUseCase(
 
             val currentAmount = if (goal.isLinked) {
                 linkedAccount?.let { balanceService.calculateBalance(it, postingsWithFlag) }
-                    ?: Money.zero(goal.targetAmount.currency)
             } else {
-                goalContributionRepository.getForGoal(goal.id).first()
-                    .fold(Money.zero(goal.targetAmount.currency)) { acc, contribution -> acc + contribution.delta }
+                val contributions = goalContributionRepository.getForGoal(goal.id).first()
+                if (contributions.any { it.delta.currency != goal.targetAmount.currency }) null
+                else contributions.fold(Money.zero(goal.targetAmount.currency)) { acc, contribution -> acc + contribution.delta }
             }
 
-            // A goal linked to an account whose currency was changed after the fact can no
-            // longer be measured against its target. That is one unreadable row, not a
-            // reason for every other goal to disappear, so it degrades to a null percentage
-            // instead of propagating out of the whole list read.
-            val progress = try {
-                GoalProgress(goal, currentAmount)
-            } catch (mismatch: CurrencyMismatchException) {
-                null
+            val progress = currentAmount?.let {
+                try {
+                    GoalProgress(goal, it)
+                } catch (mismatch: CurrencyMismatchException) {
+                    null
+                }
             }
             val state = when {
                 goal.archivedAt != null -> GoalState.Archived
                 progress?.isComplete == true -> GoalState.Completed
                 else -> GoalState.Active
             }
-            val isOverdue = goal.targetDate != null && goal.targetDate < asOf && state != GoalState.Completed
+            val isOverdue = goal.targetDate != null && goal.targetDate < asOf && progress != null && state != GoalState.Completed
 
             GoalListItem(
                 goalId = goal.id,
                 name = goal.name,
                 targetAmount = goal.targetAmount,
-                currentAmount = currentAmount,
-                percentComplete = progress?.percentComplete,
+                progress = progress?.let { GoalListProgress.Available(it.currentAmount, it.percentComplete) }
+                    ?: GoalListProgress.Unavailable,
                 state = state,
                 targetDate = goal.targetDate,
                 isOverdue = isOverdue,
