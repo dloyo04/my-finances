@@ -10,6 +10,7 @@ package com.nomoney.ledger.domain
 enum class AccountType {
     CASH,
     BANK,
+    CARD,
     SAVINGS,
     CREDIT_CARD_RESERVED,
 }

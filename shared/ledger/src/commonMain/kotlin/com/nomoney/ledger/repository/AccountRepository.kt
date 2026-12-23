@@ -50,6 +50,9 @@ interface AccountRepository {
     /** Updates an existing account. */
     suspend fun update(account: Account)
 
+    /** Atomically replaces an unchanged snapshot only when the currency change is safe. */
+    suspend fun updateSafely(expected: Account, proposed: Account): Boolean = false
+
     /** Returns the account identified by [id], or null if none exists. */
     suspend fun getById(id: String): Account?
 }

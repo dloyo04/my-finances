@@ -3,6 +3,7 @@ package com.nomoney.ledger.db
 import android.content.Context
 import androidx.room.Room
 import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -48,16 +49,25 @@ class LedgerDatabaseException(message: String, cause: Throwable) : Exception(mes
  * [BundledSQLiteDriver] has no native binary under Robolectric/JVM. Production callers
  * must never pass a non-default driver.
  */
-fun createAppDatabase(context: Context, driver: SQLiteDriver = BundledSQLiteDriver()): AppDatabase {
+fun createAppDatabase(
+    context: Context,
+    driver: SQLiteDriver = BundledSQLiteDriver(),
+    openHelperFactory: SupportSQLiteOpenHelper.Factory? = null,
+): AppDatabase {
     try {
-        val database = Room.databaseBuilder<AppDatabase>(
+        val builder = Room.databaseBuilder<AppDatabase>(
             context = context.applicationContext,
             name = "nomoney.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-            .setDriver(driver)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
             .setQueryCoroutineContext(Dispatchers.IO)
-            .build()
+        val database = (
+            if (openHelperFactory != null) {
+                builder.openHelperFactory(openHelperFactory)
+            } else {
+                builder.setDriver(driver)
+            }
+            ).build()
         // Force the (otherwise lazy) first connection open now, so a migration/open
         // failure surfaces here as a LedgerDatabaseException instead of as a raw
         // Room/SQLite exception the first time a caller runs a query. This database is

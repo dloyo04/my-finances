@@ -42,4 +42,5 @@ data class AccountEntity(
         name = "profile_id",
         defaultValue = "'${Profile.DEFAULT_PROFILE_ID}'",
     ) val profileId: String = Profile.DEFAULT_PROFILE_ID,
+    @ColumnInfo(name = "display_currency_code") val displayCurrencyCode: String? = null,
 )

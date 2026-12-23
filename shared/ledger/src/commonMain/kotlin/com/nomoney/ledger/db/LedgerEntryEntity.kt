@@ -42,4 +42,6 @@ data class LedgerEntryEntity(
     @ColumnInfo(name = "debt_counterparty_name") val debtCounterpartyName: String? = null,
     @ColumnInfo(name = "debt_status") val debtStatus: String? = null,
     @ColumnInfo(name = "debt_settled_at") val debtSettledAt: Long? = null,
+    @ColumnInfo(name = "debt_info_known", defaultValue = "1") val debtInfoKnown: Boolean = true,
+    @ColumnInfo(name = "tags_known", defaultValue = "1") val tagsKnown: Boolean = true,
 )

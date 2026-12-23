@@ -52,8 +52,7 @@ class RoomLedgerEntryRepository(
     }
 
     override suspend fun softDelete(id: String) {
-        val existing = ledgerEntryDao.getById(id) ?: return
-        ledgerEntryDao.update(existing.copy(archivedAt = Clock.System.now().toEpochMilliseconds()))
+        ledgerWriteDao.archiveOrdinaryEntry(id, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun getById(id: String): LedgerEntry? {

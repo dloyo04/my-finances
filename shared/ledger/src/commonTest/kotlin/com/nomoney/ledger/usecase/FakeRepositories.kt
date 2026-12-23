@@ -25,6 +25,14 @@ class FakeAccountRepository(
         accounts[account.id] = account
     }
 
+    override suspend fun updateSafely(expected: Account, proposed: Account): Boolean {
+        if (expected.id != proposed.id || accounts[expected.id] != expected) return false
+        // This fake has no posting history to establish that a currency change is safe.
+        if (expected.currency != proposed.currency) return false
+        update(proposed)
+        return true
+    }
+
     override suspend fun archive(id: String) {
         val existing = accounts[id] ?: return
         accounts[id] = existing.copy(archivedAt = Clock.System.now())

@@ -54,6 +54,8 @@ data class LedgerEntry(
     val categoryAllocations: List<CategoryAllocation> = emptyList(),
     val tags: List<String> = emptyList(),
     val debtInfo: DebtInfo? = null,
+    val debtInfoKnown: Boolean = true,
+    val tagsKnown: Boolean = true,
 ) {
     init {
         // an entry's leg count depends on its type: a transfer always moves money between

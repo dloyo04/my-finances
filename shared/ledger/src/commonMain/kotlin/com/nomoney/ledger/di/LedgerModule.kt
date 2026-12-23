@@ -2,6 +2,7 @@ package com.nomoney.ledger.di
 
 import com.nomoney.ledger.db.AppDatabase
 import com.nomoney.ledger.db.RoomAccountRepository
+import com.nomoney.ledger.db.RoomDebtRepository
 import com.nomoney.ledger.db.RoomLedgerBackupWriter
 import com.nomoney.ledger.db.RoomLedgerEntryRepository
 import com.nomoney.ledger.db.RoomProfileRepository
@@ -9,10 +10,12 @@ import com.nomoney.ledger.domain.ActiveProfileConfig
 import com.nomoney.ledger.domain.BalanceService
 import com.nomoney.ledger.domain.ReconciliationService
 import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.ledger.repository.DebtRepository
 import com.nomoney.ledger.repository.LedgerBackupWriter
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ledger.repository.ProfileRepository
 import com.nomoney.ledger.usecase.ArchiveAccountUseCase
+import com.nomoney.ledger.usecase.ConvertAccountCurrencyUseCase
 import com.nomoney.ledger.usecase.CreateAccountUseCase
 import com.nomoney.ledger.usecase.EditAccountUseCase
 import com.nomoney.ledger.usecase.CreateTransactionUseCase
@@ -44,6 +47,12 @@ val ledgerModule = module {
         )
     }
     single<LedgerBackupWriter> { RoomLedgerBackupWriter(get<AppDatabase>().ledgerWriteDao()) }
+    single<DebtRepository> {
+        RoomDebtRepository(
+            dao = get<AppDatabase>().ledgerWriteDao(),
+            entries = get(),
+        )
+    }
     single<ProfileRepository> { RoomProfileRepository(get<AppDatabase>().profileDao()) }
     single { ActiveProfileConfig() }
     single { BalanceService() }
@@ -52,6 +61,7 @@ val ledgerModule = module {
     factory { CreateAccountUseCase(get()) }
     factory { EditAccountUseCase(get()) }
     factory { ArchiveAccountUseCase(get()) }
+    factory { ConvertAccountCurrencyUseCase(get(), get(), get(), get(), get()) }
     factory { CreateTransactionUseCase(get()) }
     factory { EditTransactionUseCase(get()) }
     factory { EditTransferUseCase(get()) }

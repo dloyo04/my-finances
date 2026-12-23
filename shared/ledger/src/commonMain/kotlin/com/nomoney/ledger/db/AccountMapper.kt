@@ -42,6 +42,7 @@ fun AccountEntity.toDomain(): Account = Account(
     alertEnabled = alertEnabled,
     warningThresholdRatio = warningThresholdRatio,
     profileId = profileId,
+    displayCurrency = displayCurrencyCode?.let(::CurrencyCode),
 )
 
 /**
@@ -67,4 +68,5 @@ fun Account.toEntity(): AccountEntity = AccountEntity(
     alertEnabled = alertEnabled,
     warningThresholdRatio = warningThresholdRatio,
     profileId = profileId,
+    displayCurrencyCode = displayCurrency?.value,
 )

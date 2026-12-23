@@ -18,7 +18,7 @@ import org.koin.dsl.module
  */
 val ledgerAndroidModule = module {
     single<AppDatabase> {
-        createAppDatabase(context = androidContext())
+        createAppDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
     single<DataCorruptionReporter> { AndroidLogDataCorruptionReporter() }
 }

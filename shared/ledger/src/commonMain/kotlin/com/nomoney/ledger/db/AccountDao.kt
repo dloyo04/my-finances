@@ -3,6 +3,8 @@ package com.nomoney.ledger.db
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -21,6 +23,27 @@ interface AccountDao {
 
     @Update
     suspend fun update(account: AccountEntity)
+
+    @Query("UPDATE accounts SET archived_at = :archivedAt WHERE id = :id")
+    suspend fun archive(id: String, archivedAt: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM postings WHERE account_id = :id)")
+    suspend fun hasPostings(id: String): Boolean
+
+    @Transaction
+    suspend fun updateSafely(expected: AccountEntity, proposed: AccountEntity): Boolean {
+        val current = getById(expected.id) ?: return false
+        if (current != expected) return false
+        if (current.currencyCode != proposed.currencyCode) {
+            if (current.minimumBalanceAmount != null ||
+                BigDecimal.parseString(current.openingBalanceAmount).compareTo(BigDecimal.ZERO) != 0 ||
+                BigDecimal.parseString(proposed.openingBalanceAmount).compareTo(BigDecimal.ZERO) != 0 ||
+                hasPostings(current.id)
+            ) return false
+        }
+        update(proposed)
+        return true
+    }
 
     @Query("SELECT * FROM accounts WHERE id = :id")
     suspend fun getById(id: String): AccountEntity?

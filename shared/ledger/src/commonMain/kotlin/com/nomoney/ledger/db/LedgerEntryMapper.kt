@@ -108,6 +108,8 @@ private fun LedgerEntryEntity.buildLedgerEntry(
     categoryAllocations = categoryAllocations,
     tags = Json.decodeFromString(tags),
     debtInfo = debtInfo,
+    debtInfoKnown = debtInfoKnown,
+    tagsKnown = tagsKnown,
 )
 
 /**
@@ -174,4 +176,6 @@ fun LedgerEntry.toEntity(): LedgerEntryEntity = LedgerEntryEntity(
     debtCounterpartyName = debtInfo?.counterpartyName,
     debtStatus = debtInfo?.status?.name,
     debtSettledAt = debtInfo?.settledAt?.toEpochMilliseconds(),
+    debtInfoKnown = debtInfoKnown,
+    tagsKnown = tagsKnown,
 )

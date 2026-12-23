@@ -23,8 +23,10 @@ import androidx.room.RoomDatabaseConstructor
         PostingEntity::class,
         CategoryAllocationEntity::class,
         ProfileEntity::class,
+        DebtCommitmentEntity::class,
+        DebtMovementEntity::class,
     ],
-    version = 4,
+    version = 8,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
 abstract class AppDatabase : RoomDatabase() {

@@ -92,3 +92,39 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
         )
     }
 }
+
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `debt_commitments` (`id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `direction` TEXT NOT NULL, `counterparty_name` TEXT NOT NULL, `promised_amount` TEXT NOT NULL, `currency_code` TEXT NOT NULL, `revision` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`profile_id`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_debt_commitments_profile_id` ON `debt_commitments` (`profile_id`)")
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `debt_movements` (`id` TEXT NOT NULL, `commitment_id` TEXT NOT NULL, `ledger_entry_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `actual_amount` TEXT NOT NULL, `actual_currency` TEXT NOT NULL, `commitment_amount` TEXT NOT NULL, `commitment_currency` TEXT NOT NULL, `rate_base_currency` TEXT, `rate_quote_currency` TEXT, `confirmed_rate` TEXT, `revision` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`commitment_id`) REFERENCES `debt_commitments`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(`ledger_entry_id`) REFERENCES `ledger_entries`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_debt_movements_commitment_id` ON `debt_movements` (`commitment_id`)")
+        connection.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_debt_movements_ledger_entry_id` ON `debt_movements` (`ledger_entry_id`)")
+    }
+}
+
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE accounts ADD COLUMN display_currency_code TEXT")
+    }
+}
+
+val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE debt_commitments ADD COLUMN archived_at INTEGER")
+    }
+}
+
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE ledger_entries ADD COLUMN debt_info_known INTEGER NOT NULL DEFAULT 1")
+        connection.execSQL("ALTER TABLE ledger_entries ADD COLUMN tags_known INTEGER NOT NULL DEFAULT 1")
+        connection.execSQL(
+            "UPDATE ledger_entries SET debt_info_known = CASE WHEN debt_direction IS NULL " +
+                "AND debt_counterparty_name IS NULL AND debt_status IS NULL AND debt_settled_at IS NULL " +
+                "THEN 0 ELSE 1 END, tags_known = CASE WHEN " +
+                "replace(replace(replace(replace(tags, ' ', ''), char(9), ''), char(10), ''), char(13), '') = '[]' " +
+                "THEN 0 ELSE 1 END"
+        )
+    }
+}

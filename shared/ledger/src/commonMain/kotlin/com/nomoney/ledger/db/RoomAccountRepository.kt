@@ -22,8 +22,7 @@ class RoomAccountRepository(
     }
 
     override suspend fun archive(id: String) {
-        val existing = accountDao.getById(id) ?: return
-        accountDao.update(existing.copy(archivedAt = Clock.System.now().toEpochMilliseconds()))
+        accountDao.archive(id, Clock.System.now().toEpochMilliseconds())
     }
 
     override suspend fun archiveIfNotLastActive(id: String): Boolean {
@@ -38,8 +37,12 @@ class RoomAccountRepository(
         accountDao.getAll().map { accounts -> accounts.map { it.toDomain() } }
 
     override suspend fun update(account: Account) {
-        accountDao.update(account.toEntity())
+        val existing = accountDao.getById(account.id) ?: return
+        check(accountDao.updateSafely(existing, account.toEntity())) { "Account changed or currency change is unsafe" }
     }
+
+    override suspend fun updateSafely(expected: Account, proposed: Account): Boolean =
+        accountDao.updateSafely(expected.toEntity(), proposed.toEntity())
 
     override suspend fun getById(id: String): Account? =
         accountDao.getById(id)?.toDomain()

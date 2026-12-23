@@ -105,8 +105,8 @@ class CreateTransferUseCase(
     private fun resolveDestinationAmount(request: TransferRequest): Money? {
         val sameCurrency = request.sourceAmount.currency == request.destinationCurrency
         return when {
-            sameCurrency -> Money(request.sourceAmount.amount, request.destinationCurrency)
             request.destinationAmount != null -> request.destinationAmount
+            sameCurrency -> Money(request.sourceAmount.amount, request.destinationCurrency)
             request.rate != null -> Money(
                 request.sourceAmount.multiplyByRate(request.rate).amount,
                 request.destinationCurrency,

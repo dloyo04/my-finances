@@ -46,6 +46,8 @@ data class Account(
     val warningThresholdRatio: Double = DEFAULT_WARNING_THRESHOLD_RATIO,
     // Workspace/profile partitioning
     val profileId: String = Profile.DEFAULT_PROFILE_ID,
+    // Optional persisted display currency preference for account detail/summary views (null = native currency)
+    val displayCurrency: CurrencyCode? = null,
 ) {
     companion object {
         /**

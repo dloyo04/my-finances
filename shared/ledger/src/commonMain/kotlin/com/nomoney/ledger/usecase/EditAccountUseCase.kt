@@ -21,6 +21,8 @@ class EditAccountUseCase(
 
         /** The proposed name is blank. */
         data object BlankName : Result()
+
+        data object CurrencyChangeRejected : Result()
     }
 
     suspend operator fun invoke(
@@ -32,12 +34,17 @@ class EditAccountUseCase(
         updateAlert: Boolean = false,
         alertEnabled: Boolean = false,
         minimumBalance: Money? = null,
+        updateDisplayCurrency: Boolean = false,
+        displayCurrency: CurrencyCode? = null,
     ): Result {
         if (name.isBlank()) {
             return Result.BlankName
         }
         val account = accountRepository.getById(accountId) ?: return Result.AccountNotFound
         val targetCurrency = currency ?: account.currency
+        if (targetCurrency != account.currency && account.minimumBalance != null) {
+            return Result.CurrencyChangeRejected
+        }
         val updatedOpening = if (targetCurrency != account.currency) {
             Money(account.openingBalance.amount, targetCurrency)
         } else {
@@ -48,6 +55,10 @@ class EditAccountUseCase(
             targetCurrency != account.currency -> account.minimumBalance?.let { Money(it.amount, targetCurrency) }
             else -> account.minimumBalance
         }
+        val resolvedDisplayCurrency = when {
+            updateDisplayCurrency -> displayCurrency?.takeUnless { it == targetCurrency }
+            else -> account.displayCurrency?.takeUnless { it == targetCurrency }
+        }
         val updated = account.copy(
             name = name,
             accountType = accountType,
@@ -56,8 +67,9 @@ class EditAccountUseCase(
             profileId = profileId ?: account.profileId,
             alertEnabled = if (updateAlert) alertEnabled else account.alertEnabled,
             minimumBalance = resolvedMinimum,
+            displayCurrency = resolvedDisplayCurrency,
         )
-        accountRepository.update(updated)
-        return Result.Updated
+        return if (accountRepository.updateSafely(account, updated)) Result.Updated
+        else Result.CurrencyChangeRejected
     }
 }

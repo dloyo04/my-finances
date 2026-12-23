@@ -1,8 +1,10 @@
 package com.nomoney.ledger.db
 
 import com.nomoney.ledger.domain.Account
+import com.nomoney.ledger.domain.DebtMovement
 import com.nomoney.ledger.domain.LedgerEntry
 import com.nomoney.ledger.repository.LedgerBackupWriter
+import com.nomoney.ledger.repository.StoredDebtCommitment
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -24,7 +26,12 @@ class RoomLedgerBackupWriter(
     private val allocationIdFactory: () -> String = { uuidString() },
 ) : LedgerBackupWriter {
 
-    override suspend fun replaceAll(accounts: List<Account>, entries: List<LedgerEntry>) {
+    override suspend fun replaceAll(
+        accounts: List<Account>,
+        entries: List<LedgerEntry>,
+        debtCommitments: List<StoredDebtCommitment>,
+        debtMovements: List<DebtMovement>,
+    ) {
         ledgerWriteDao.replaceAll(
             accounts = accounts.map { it.toEntity() },
             entries = entries.map { it.toEntity() },
@@ -32,6 +39,10 @@ class RoomLedgerBackupWriter(
             categoryAllocations = entries.flatMap { entry ->
                 entry.categoryAllocations.map { it.toEntity(id = allocationIdFactory(), ledgerEntryId = entry.id) }
             },
+            debtCommitments = debtCommitments.map {
+                it.commitment.toEntity(it.profileId, it.revision, it.archivedAt?.toEpochMilliseconds())
+            },
+            debtMovements = debtMovements.map { it.toEntity() },
         )
     }
 }

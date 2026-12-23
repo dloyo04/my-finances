@@ -49,7 +49,11 @@ class EditTransactionUseCase(
         }
         // Unconditional and idempotent: any edit invalidates a prior reconciliation.
         // Forward-looking — no v1 writer sets RECONCILED yet, but v2 bank-sync will.
-        ledgerEntryRepository.update(entry.copy(reconciliationStatus = ReconciliationStatus.UNRECONCILED))
+        ledgerEntryRepository.update(entry.copy(
+            reconciliationStatus = ReconciliationStatus.UNRECONCILED,
+            tagsKnown = if (entry.tags == existing.tags) existing.tagsKnown else entry.tagsKnown,
+            debtInfoKnown = if (entry.debtInfo == existing.debtInfo) existing.debtInfoKnown else entry.debtInfoKnown,
+        ))
         return Result.Updated
     }
 }

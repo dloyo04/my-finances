@@ -1,6 +1,7 @@
 package com.nomoney.ledger.repository
 
 import com.nomoney.ledger.domain.Account
+import com.nomoney.ledger.domain.DebtMovement
 import com.nomoney.ledger.domain.LedgerEntry
 
 /**
@@ -26,5 +27,10 @@ interface LedgerBackupWriter {
      * are reaped along with their owning entry) and inserts [accounts] and [entries] in
      * their place, atomically. Ids are preserved exactly as given.
      */
-    suspend fun replaceAll(accounts: List<Account>, entries: List<LedgerEntry>)
+    suspend fun replaceAll(
+        accounts: List<Account>,
+        entries: List<LedgerEntry>,
+        debtCommitments: List<StoredDebtCommitment> = emptyList(),
+        debtMovements: List<DebtMovement> = emptyList(),
+    )
 }
