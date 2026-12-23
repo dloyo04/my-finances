@@ -25,12 +25,15 @@ data class UnpricedAccount(
 )
 
 /**
- * The result of [NetWorthService.compute]: [total] sums every priced [contributions]
- * entry; accounts that could not be priced are listed in [unpriced] instead of being
- * folded into [total].
+ * [cashTotal] sums priced account contributions, including non-liquid accounts. [total]
+ * adjusts it by base-currency debt positions only. Positions in other currencies remain
+ * visible in [debtPositions] and are never implicitly converted; [unpriced] lists accounts
+ * excluded for lack of an exchange quote.
  */
 data class NetWorthResult(
     val total: Money,
     val contributions: List<AccountContribution>,
     val unpriced: List<UnpricedAccount>,
+    val cashTotal: Money = total,
+    val debtPositions: Map<CurrencyCode, DebtPositionTotals> = emptyMap(),
 )

@@ -46,6 +46,19 @@ class TransactionsListServiceTest {
     )
 
     @Test
+    fun `transfer projects distinct account identities even when names match`() {
+        val entry = LedgerEntry(
+            id = "transfer",
+            entryType = EntryType.TRANSFER,
+            postings = listOf(posting("p2", "transfer", "b", "10"), posting("p1", "transfer", "a", "-10")),
+            occurredAt = Instant.parse("2026-01-05T00:00:00Z"),
+            recordedAt = Instant.parse("2026-01-05T00:00:00Z"),
+        )
+        val item = service.build(listOf(entry), listOf(account("a", "Bank"), account("b", "Bank")), emptyList()).single()
+        assertEquals(setOf(TransactionAccount("a", "Bank"), TransactionAccount("b", "Bank")), item.accounts.toSet())
+    }
+
+    @Test
     fun `categorized entry resolves its category and account names`() {
         val entry = LedgerEntry(
             id = "e1",

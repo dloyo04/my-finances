@@ -54,6 +54,9 @@ class TransactionsListService {
             reconciliationStatus = entry.reconciliationStatus,
             categoryIcon = category?.icon,
             categoryColor = category?.color,
+            accounts = entry.postings.mapNotNull { posting ->
+                accountsById[posting.accountId]?.let { TransactionAccount(it.id, it.name) }
+            }.distinctBy { it.id },
         )
     }
 

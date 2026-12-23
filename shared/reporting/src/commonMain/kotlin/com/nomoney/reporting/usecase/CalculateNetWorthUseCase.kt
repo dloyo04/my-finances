@@ -1,8 +1,12 @@
 package com.nomoney.reporting.usecase
 
 import com.nomoney.exchange.repository.ExchangeRateQuoteRepository
+import com.nomoney.ledger.domain.ActiveProfileConfig
+import com.nomoney.ledger.domain.DebtCommitment
+import com.nomoney.ledger.domain.DebtMovement
 import com.nomoney.ledger.domain.DebtFilter
 import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.ledger.repository.DebtRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.money.CurrencyCode
 import com.nomoney.reporting.domain.NetWorthResult
@@ -20,6 +24,8 @@ class CalculateNetWorthUseCase(
     private val ledgerEntryRepository: LedgerEntryRepository,
     private val exchangeRateQuoteRepository: ExchangeRateQuoteRepository,
     private val netWorthService: NetWorthService = NetWorthService(),
+    private val debtRepository: DebtRepository? = null,
+    private val activeProfileConfig: ActiveProfileConfig = ActiveProfileConfig(initialProfileId = null),
 ) {
 
     suspend operator fun invoke(
@@ -27,10 +33,33 @@ class CalculateNetWorthUseCase(
         onDate: LocalDate,
         baseCurrency: CurrencyCode = CurrencyCode("USD"),
         debtFilter: DebtFilter = DebtFilter.EXCLUDE_DEBT,
+        commitments: List<DebtCommitment> = emptyList(),
+        movements: List<DebtMovement> = emptyList(),
     ): NetWorthResult {
-        val accounts = accountRepository.getAll().first()
-        val entries = ledgerEntryRepository.getAll().first()
+        val activeProfileId = activeProfileConfig.activeProfileId
+        val allAccounts = accountRepository.getAll().first()
+        val allEntries = ledgerEntryRepository.getAll().first()
         val quotes = exchangeRateQuoteRepository.getAllQuotes().first()
+
+        val accounts = if (activeProfileId == null) {
+            allAccounts
+        } else {
+            allAccounts.filter { it.profileId == activeProfileId }
+        }
+        val entries = if (activeProfileId == null) {
+            allEntries
+        } else {
+            val allowedAccountIds = accounts.map { it.id }.toSet()
+            allEntries.filter { entry -> entry.postings.any { it.accountId in allowedAccountIds } }
+        }
+
+        val (resolvedCommitments, resolvedMovements) =
+            if (commitments.isEmpty() && movements.isEmpty() && debtRepository != null) {
+                val records = debtRepository.observe(activeProfileId).first()
+                records.map { it.commitment } to records.flatMap { r -> r.links.map { it.movement } }
+            } else {
+                commitments to movements
+            }
 
         return netWorthService.compute(
             accounts = accounts,
@@ -40,6 +69,8 @@ class CalculateNetWorthUseCase(
             onDate = onDate,
             baseCurrency = baseCurrency,
             debtFilter = debtFilter,
+            commitments = resolvedCommitments,
+            movements = resolvedMovements,
         )
     }
 }

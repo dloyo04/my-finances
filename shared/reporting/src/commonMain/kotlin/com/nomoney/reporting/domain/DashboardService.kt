@@ -36,10 +36,11 @@ class DashboardService(
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        linkedEntryIds: Set<String> = emptySet(),
     ): DashboardSummary {
         val accounts = accountRepository.getAll().first()
         val entries = ledgerEntryRepository.getAll().first()
-        return summarize(accounts, entries, from, to, reportingCurrency)
+        return summarize(accounts, entries, from, to, reportingCurrency, linkedEntryIds)
     }
 
     /**
@@ -52,6 +53,7 @@ class DashboardService(
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        linkedEntryIds: Set<String> = emptySet(),
     ): DashboardSummary {
         val liveAccounts = accounts.filter { it.archivedAt == null }
         val postingsWithFlag = entries.flatMap { entry ->
@@ -70,12 +72,9 @@ class DashboardService(
             .filter { it.balance.currency == reportingCurrency }
             .fold(Money.zero(reportingCurrency)) { acc, ab -> acc + ab.balance }
 
-        // Debt Mode is out of scope for the dashboard: this call explicitly passes
-        // DebtFilter.ALL (instead of relying on isEconomicInPeriod's debt-excluding
-        // default) so tagging an entry as debt never silently changes dashboard
-        // income/expense/net-savings totals. Any future debt-aware dashboard needs
-        // its own explicit design decision, not a default falling through here.
-        val periodEconomicEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency, DebtFilter.ALL) }
+        // Legacy debt tags retain their prior behavior; only explicitly linked entries
+        // are separated from ordinary income and expense.
+        val periodEconomicEntries = entries.filter { it.id !in linkedEntryIds && it.isEconomicInPeriod(from, to, reportingCurrency, DebtFilter.ALL) }
 
         val totalIncome = periodEconomicEntries
             .filter { it.entryType == com.nomoney.ledger.domain.EntryType.INCOME }

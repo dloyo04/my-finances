@@ -33,7 +33,10 @@ data class TransactionListItem(
     val reconciliationStatus: ReconciliationStatus,
     val categoryIcon: String? = null,
     val categoryColor: String? = null,
+    val accounts: List<TransactionAccount> = emptyList(),
 )
+
+data class TransactionAccount(val id: String, val name: String)
 
 /**
  * The structured shape of a [TransactionListItem]'s subtitle line — never a rendered string,

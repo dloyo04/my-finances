@@ -6,6 +6,7 @@ import com.nomoney.ledger.domain.AlertLevel
 import com.nomoney.ledger.domain.BalanceAlertService
 import com.nomoney.ledger.domain.DebtFilter
 import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.ledger.repository.DebtRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.money.BaseCurrencyConfig
 import com.nomoney.reporting.domain.DashboardHome
@@ -38,9 +39,10 @@ class GetDashboardHomeUseCase(
     private val profitAndLossService: ProfitAndLossService,
     private val dashboardHomeService: DashboardHomeService = DashboardHomeService(),
     private val activeProfileConfig: ActiveProfileConfig = ActiveProfileConfig(initialProfileId = null),
+    private val debtRepository: DebtRepository? = null,
 ) {
 
-    suspend operator fun invoke(from: LocalDate, to: LocalDate): DashboardHome {
+    suspend operator fun invoke(from: LocalDate, to: LocalDate, linkedEntryIds: Set<String> = emptySet()): DashboardHome {
         val allAccounts = accountRepository.getAll().first()
         val allEntries = ledgerEntryRepository.getAll().first()
         val categories = categoryRepository.getAll().first()
@@ -58,8 +60,15 @@ class GetDashboardHomeUseCase(
             val allowedAccountIds = accounts.map { it.id }.toSet()
             allEntries.filter { entry -> entry.postings.any { it.accountId in allowedAccountIds } }
         }
+        val resolvedLinkedEntryIds = if (linkedEntryIds.isNotEmpty() || debtRepository == null) {
+            linkedEntryIds
+        } else {
+            debtRepository.observe(activeProfileId).first()
+                .flatMap { record -> record.links.map { it.movement.ledgerEntryId } }
+                .toSet()
+        }
 
-        val summary = dashboardService.summarize(accounts, entries, from, to, baseCurrency)
+        val summary = dashboardService.summarize(accounts, entries, from, to, baseCurrency, resolvedLinkedEntryIds)
         val profitAndLoss = profitAndLossService.summarize(
             entries = entries,
             categories = categories,
@@ -67,6 +76,7 @@ class GetDashboardHomeUseCase(
             to = to,
             reportingCurrency = baseCurrency,
             debtFilter = DebtFilter.ALL,
+            linkedEntryIds = resolvedLinkedEntryIds,
         )
 
         val alertService = BalanceAlertService()

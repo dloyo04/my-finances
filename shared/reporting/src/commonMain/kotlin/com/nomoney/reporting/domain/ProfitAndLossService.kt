@@ -39,10 +39,11 @@ class ProfitAndLossService(
         from: LocalDate,
         to: LocalDate,
         reportingCurrency: CurrencyCode,
+        linkedEntryIds: Set<String> = emptySet(),
     ): ProfitAndLossReport {
         val entries = ledgerEntryRepository.getAll().first()
         val categories = categoryRepository.getAll().first()
-        return summarize(entries, categories, from, to, reportingCurrency)
+        return summarize(entries, categories, from, to, reportingCurrency, linkedEntryIds = linkedEntryIds)
     }
 
     /**
@@ -61,8 +62,9 @@ class ProfitAndLossService(
         to: LocalDate,
         reportingCurrency: CurrencyCode,
         debtFilter: DebtFilter = DebtFilter.EXCLUDE_DEBT,
+        linkedEntryIds: Set<String> = emptySet(),
     ): ProfitAndLossReport {
-        val periodEntries = entries.filter { it.isEconomicInPeriod(from, to, reportingCurrency, debtFilter) }
+        val periodEntries = entries.filter { it.id !in linkedEntryIds && it.isEconomicInPeriod(from, to, reportingCurrency, debtFilter) }
 
         val incomeEntries = periodEntries.filter { it.entryType == EntryType.INCOME }
         val expenseEntries = periodEntries.filter { it.entryType == EntryType.EXPENSE }
