@@ -7,6 +7,7 @@ import com.nomoney.goals.di.goalsAndroidModule
 import com.nomoney.ledger.di.ledgerAndroidModule
 import com.nomoney.onboarding.di.onboardingAndroidModule
 import com.nomoney.recurring.di.recurringAndroidModule
+import com.nomoney.security.di.securityAndroidModule
 import com.nomoney.sources.di.sourcesAndroidModule
 import org.koin.core.module.Module
 
@@ -19,6 +20,7 @@ import org.koin.core.module.Module
  * bindings, which is why this list is shorter than [sharedModules].
  */
 val sharedAndroidModules: List<Module> = listOf(
+    securityAndroidModule,
     ledgerAndroidModule,
     categorizationAndroidModule,
     sourcesAndroidModule,

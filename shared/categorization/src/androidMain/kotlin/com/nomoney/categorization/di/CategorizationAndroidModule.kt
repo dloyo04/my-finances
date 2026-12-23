@@ -15,6 +15,6 @@ import org.koin.dsl.module
  */
 val categorizationAndroidModule = module {
     single<CategorizationDatabase> {
-        createCategorizationDatabase(context = androidContext())
+        createCategorizationDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
 }

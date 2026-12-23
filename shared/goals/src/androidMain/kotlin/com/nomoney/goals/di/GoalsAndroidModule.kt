@@ -13,6 +13,6 @@ import org.koin.dsl.module
  */
 val goalsAndroidModule = module {
     single<GoalsDatabase> {
-        createGoalsDatabase(context = androidContext())
+        createGoalsDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
 }

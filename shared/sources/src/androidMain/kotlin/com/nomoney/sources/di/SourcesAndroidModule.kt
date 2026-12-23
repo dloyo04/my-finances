@@ -14,6 +14,6 @@ import org.koin.dsl.module
  */
 val sourcesAndroidModule = module {
     single<SourcesDatabase> {
-        createSourcesDatabase(context = androidContext())
+        createSourcesDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
 }

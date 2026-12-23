@@ -29,6 +29,8 @@ kotlinx-serialization = "1.11.0"
 androidx-navigation = "2.9.2"
 work = "2.11.2"
 glance = "1.1.1"
+sqlcipher = "4.21.0"
+androidx-biometric = "1.4.0"
 # Compose Multiplatform screenshot testing. Verified via a slice-1 spike:
 # com.android.kotlin.multiplatform.library support landed in 1.52.0, AGP 9.0
 # compatibility in 1.56.0/1.57.0, and Roborazzi's own build now runs on
@@ -139,6 +141,11 @@ androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "
 
 # Jetpack Glance (Nothing OS Home Screen Widgets)
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+
+# Security (SQLCipher at-rest DB encryption + AndroidX BiometricPrompt)
+sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
+androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "sqlite-bundled" }
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "androidx-biometric" }
 
 # Test
 junit = { module = "junit:junit", version.ref = "junit" }

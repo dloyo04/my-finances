@@ -1,9 +1,7 @@
-// This module has no source code — see README.md. Everything below reserves the module and
-// mirrors the other twelve capabilities' setup; none of it has ever compiled or run
-// anything, so verify it rather than trusting it when this module gains real content.
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -12,8 +10,6 @@ kotlin {
         compileSdk = 37
         minSdk = 26
 
-        // Host tests are opt-in under the KMP library plugin; without this the
-        // androidHostTest source set is never compiled or run. There are no tests here yet.
         withHostTestBuilder {}.configure {}
 
         compilerOptions {
@@ -26,7 +22,14 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.core)
+        }
+
+        androidMain.dependencies {
+            implementation(libs.koin.android)
+            implementation(libs.sqlcipher.android)
+            api(libs.androidx.sqlite)
         }
 
         commonTest.dependencies {

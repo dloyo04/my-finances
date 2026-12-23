@@ -38,6 +38,7 @@ kotlin {
             api(project(":shared:goals"))
             api(project(":shared:backup"))
             api(project(":shared:onboarding"))
+            api(project(":shared:security"))
         }
 
         commonTest.dependencies {

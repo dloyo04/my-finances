@@ -13,6 +13,6 @@ import org.koin.dsl.module
  */
 val budgetsAndroidModule = module {
     single<BudgetsDatabase> {
-        createBudgetsDatabase(context = androidContext())
+        createBudgetsDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
 }

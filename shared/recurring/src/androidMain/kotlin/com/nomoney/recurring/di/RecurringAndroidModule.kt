@@ -14,6 +14,6 @@ import org.koin.dsl.module
  */
 val recurringAndroidModule = module {
     single<RecurringDatabase> {
-        createRecurringDatabase(context = androidContext())
+        createRecurringDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
 }

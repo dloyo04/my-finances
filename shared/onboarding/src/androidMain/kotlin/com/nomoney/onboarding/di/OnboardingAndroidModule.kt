@@ -14,6 +14,6 @@ import org.koin.dsl.module
  */
 val onboardingAndroidModule = module {
     single<OnboardingDatabase> {
-        createOnboardingDatabase(context = androidContext())
+        createOnboardingDatabase(context = androidContext(), openHelperFactory = getOrNull())
     }
 }

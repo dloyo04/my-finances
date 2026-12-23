@@ -2,22 +2,24 @@ package com.nomoney.recurring.db
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import kotlinx.coroutines.Dispatchers
 
 /**
- * Creates a [RecurringDatabase] instance wired with [BundledSQLiteDriver] for KMP
- * compatibility.
- *
- * [BundledSQLiteDriver] ships its own SQLite binary, so the database works identically
- * on all Android API levels without relying on the system SQLite version.
+ * Creates a [RecurringDatabase] instance wired with [openHelperFactory] (SQLCipher)
+ * when provided, or [BundledSQLiteDriver] otherwise.
  */
-fun createRecurringDatabase(context: Context): RecurringDatabase {
-    return Room.databaseBuilder<RecurringDatabase>(
+fun createRecurringDatabase(
+    context: Context,
+    openHelperFactory: SupportSQLiteOpenHelper.Factory? = null,
+): RecurringDatabase {
+    val builder = Room.databaseBuilder<RecurringDatabase>(
         context = context.applicationContext,
         name = "nomoney-recurring.db",
-    )
-        .setDriver(BundledSQLiteDriver())
-        .setQueryCoroutineContext(Dispatchers.IO)
-        .build()
+    ).setQueryCoroutineContext(Dispatchers.IO)
+    return (
+        if (openHelperFactory != null) builder.openHelperFactory(openHelperFactory)
+        else builder.setDriver(BundledSQLiteDriver())
+        ).build()
 }
