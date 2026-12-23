@@ -42,7 +42,8 @@ class CalculateAvailableToBudgetUseCase(
         targetMonth: LocalDate,
         baseCurrency: CurrencyCode = CurrencyCode("USD"),
     ): AvailableToBudgetResult {
-        val budgets = budgetRepository.getAll().first().filter { it.month <= targetMonth }
+        val allBudgets = budgetRepository.getAll().first().filter { it.month <= targetMonth }
+        val budgets = allBudgets.filter { it.limit.currency == baseCurrency }
         val categoryIds = budgets.map { it.categoryId }.toSet()
 
         val assignedByMonth = budgets
@@ -58,13 +59,19 @@ class CalculateAvailableToBudgetUseCase(
 
         val eligibleAccountBalances = eligibleAccountBalances(baseCurrency)
 
+        val foreignBudgets = allBudgets.any { it.limit.currency != baseCurrency }
+        val foreignAccounts = accountRepository.getAll().first()
+            .any { it.isLiquid && it.archivedAt == null && it.currency != baseCurrency }
+        val foreignEntries = ledgerEntryRepository.getAll().first().any { entry ->
+            entry.archivedAt == null && entry.postings.any { it.currency != baseCurrency }
+        }
         return availableToBudgetService.summarize(
             targetMonth = targetMonth,
             assignedByMonth = assignedByMonth,
             spentByMonth = spentByMonth,
             eligibleAccountBalances = eligibleAccountBalances,
             baseCurrency = baseCurrency,
-        )
+        ).copy(excludesOtherCurrencies = foreignBudgets || foreignAccounts || foreignEntries)
     }
 
     private suspend fun eligibleAccountBalances(baseCurrency: CurrencyCode): List<Money> {

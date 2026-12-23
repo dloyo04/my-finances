@@ -30,4 +30,5 @@ data class AvailableToBudgetResult(
     val month: LocalDate,
     val perCategory: List<CategoryAvailability>,
     val readyToAssign: Money,
+    val excludesOtherCurrencies: Boolean = false,
 )

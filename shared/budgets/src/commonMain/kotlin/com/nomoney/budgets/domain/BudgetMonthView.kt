@@ -12,6 +12,7 @@ data class BudgetMonthView(
     val month: LocalDate,
     val readyToAssign: Money,
     val rows: List<BudgetMonthRow>,
+    val excludesOtherCurrencies: Boolean = false,
 )
 
 /**

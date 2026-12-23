@@ -22,6 +22,7 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CalculateAvailableToBudgetUseCaseTest {
 
@@ -56,6 +57,35 @@ class CalculateAvailableToBudgetUseCaseTest {
             CategoryAllocation("household", Money(BigDecimal.parseString("40"), usd)),
         ),
     )
+
+    @Test
+    fun `switching currencies keeps separate rollover and account balances`() = runTest {
+        val ves = CurrencyCode("VES")
+        val feb = LocalDate(2026, 2, 1)
+        val budgets = FakeBudgetRepository(listOf(
+            Budget("usd", "groceries", jan, Money(BigDecimal.parseString("100"), usd)),
+            Budget("ves", "groceries", feb, Money(BigDecimal.parseString("200"), ves)),
+        ))
+        val entries = FakeLedgerEntryRepository(listOf(splitExpense("expense", LocalDate(2026, 1, 5))))
+        val categories = FakeCategoryRepository(listOf(
+            Category(id = "groceries", name = "Groceries", kind = CategoryKind.EXPENSE),
+            Category(id = "household", name = "Household", kind = CategoryKind.EXPENSE),
+        ))
+        val accounts = FakeAccountRepository(listOf(account("acc-1", "1000"), account("ves-account", "500", ves)))
+        val useCase = CalculateAvailableToBudgetUseCase(budgets, accounts, entries, ProfitAndLossService(entries, categories))
+
+        val before = useCase(feb, usd)
+        val switched = useCase(feb, ves)
+        val restored = useCase(feb, usd)
+        assertEquals(Money(BigDecimal.parseString("40"), usd), before.perCategory.single().rolloverIn)
+        assertEquals(Money(BigDecimal.parseString("860"), usd), before.readyToAssign)
+        assertEquals(Money(BigDecimal.parseString("200"), ves), switched.perCategory.single().available)
+        assertEquals(Money(BigDecimal.parseString("300"), ves), switched.readyToAssign)
+        assertEquals(before, restored)
+        assertTrue(before.excludesOtherCurrencies && switched.excludesOtherCurrencies)
+        assertEquals(usd, budgets.getById("usd")?.limit?.currency)
+        assertEquals(ves, budgets.getById("ves")?.limit?.currency)
+    }
 
     @Test
     fun `a split entry spend is attributed per-allocation rather than as the full posting`() = runTest {

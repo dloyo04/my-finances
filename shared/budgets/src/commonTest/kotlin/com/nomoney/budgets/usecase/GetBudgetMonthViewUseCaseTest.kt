@@ -63,6 +63,18 @@ class GetBudgetMonthViewUseCaseTest {
     }
 
     @Test
+    fun `foreign budget row uses its own currency spending`() = runTest {
+        val groceries = Category(id = "groceries", name = "Groceries", kind = CategoryKind.EXPENSE)
+        val budget = Budget("b1", "groceries", jan, Money(BigDecimal.parseString("100"), usd))
+        val view = useCase(listOf(budget), listOf(groceries), listOf(expense("e1", "groceries", "95", jan)))
+            .invoke(jan, CurrencyCode("VES"))
+        assertTrue(view.excludesOtherCurrencies)
+        assertEquals(Money(BigDecimal.parseString("95"), usd), view.rows.single().spent)
+        assertEquals(BudgetStatus.Warn, view.rows.single().status)
+        assertEquals(CurrencyCode("VES"), view.readyToAssign.currency)
+    }
+
+    @Test
     fun `month with assigned budgets returns one row per budget`() = runTest {
         val groceries = Category(id = "groceries", name = "Groceries", kind = CategoryKind.EXPENSE)
         val transport = Category(id = "transport", name = "Transport", kind = CategoryKind.EXPENSE)

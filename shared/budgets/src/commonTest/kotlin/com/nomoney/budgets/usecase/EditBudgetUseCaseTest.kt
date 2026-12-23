@@ -28,6 +28,15 @@ class EditBudgetUseCaseTest {
     }
 
     @Test
+    fun `rejects a currency change without modifying the stored budget`() = runTest {
+        val existing = Budget(id = "b1", categoryId = "food", month = month, limit = Money(BigDecimal.parseString("500"), usd))
+        val repository = FakeBudgetRepository(listOf(existing))
+        val result = EditBudgetUseCase(repository)("b1", Money(BigDecimal.parseString("700"), CurrencyCode("VES")))
+        assertEquals(EditBudgetUseCase.Result.CurrencyMismatch, result)
+        assertEquals(existing, repository.getById("b1"))
+    }
+
+    @Test
     fun `returns BudgetNotFound for an unknown id`() = runTest {
         val repository = FakeBudgetRepository()
         val useCase = EditBudgetUseCase(repository)

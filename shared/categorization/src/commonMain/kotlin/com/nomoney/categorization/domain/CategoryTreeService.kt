@@ -8,6 +8,23 @@ package com.nomoney.categorization.domain
  */
 class CategoryTreeService {
 
+    /** Returns the active categories directly beneath [parentId], preserving their input order. */
+    fun childrenOf(categories: List<Category>, parentId: String?): List<Category> =
+        categories.filter { it.parentId == parentId && it.archivedAt == null }
+
+    /** Returns the available ancestor path ending at [category], stopping on missing links or cycles. */
+    fun pathTo(categories: List<Category>, category: Category): List<Category> {
+        val byId = categories.associateBy { it.id }
+        val visited = mutableSetOf<String>()
+        val path = mutableListOf<Category>()
+        var current: Category? = category
+        while (current != null && visited.add(current.id)) {
+            path.add(current)
+            current = current.parentId?.let { byId[it] }
+        }
+        return path.asReversed()
+    }
+
     /**
      * Validates creating a new category named [name] under [parentId].
      *

@@ -20,6 +20,8 @@ class EditBudgetUseCase(
 
         /** The proposed limit is negative. */
         data object InvalidLimit : Result()
+
+        data object CurrencyMismatch : Result()
     }
 
     suspend operator fun invoke(
@@ -27,6 +29,7 @@ class EditBudgetUseCase(
         newLimit: Money,
     ): Result {
         val existing = budgetRepository.getById(budgetId) ?: return Result.BudgetNotFound
+        if (existing.limit.currency != newLimit.currency) return Result.CurrencyMismatch
 
         val updated = try {
             existing.copy(limit = newLimit)

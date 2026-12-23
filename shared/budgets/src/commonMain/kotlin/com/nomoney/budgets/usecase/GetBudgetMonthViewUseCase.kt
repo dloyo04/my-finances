@@ -41,11 +41,17 @@ class GetBudgetMonthViewUseCase(
         val budgets = budgetRepository.getForMonth(month).first()
         val categoriesById = categoryRepository.getAll().first().associateBy { it.id }
         val availability = calculateAvailableToBudgetUseCase(month, baseCurrency)
-        val spentByCategory = availability.perCategory.associate { it.categoryId to it.spent }
+        val availabilityByCurrency = mutableMapOf(baseCurrency to availability)
+        for (currency in budgets.map { it.limit.currency }.distinct()) {
+            if (currency != baseCurrency) {
+                availabilityByCurrency[currency] = calculateAvailableToBudgetUseCase(month, currency)
+            }
+        }
 
         val rows = budgets.map { budget ->
             val category = categoriesById[budget.categoryId]
-            val spent = spentByCategory[budget.categoryId] ?: Money.zero(budget.limit.currency)
+            val spent = availabilityByCurrency.getValue(budget.limit.currency).perCategory
+                .firstOrNull { it.categoryId == budget.categoryId }?.spent ?: Money.zero(budget.limit.currency)
             BudgetMonthRow(
                 budgetId = budget.id,
                 categoryId = budget.categoryId,
@@ -60,7 +66,8 @@ class GetBudgetMonthViewUseCase(
             )
         }
 
-        return BudgetMonthView(month = month, readyToAssign = availability.readyToAssign, rows = rows)
+        return BudgetMonthView(month = month, readyToAssign = availability.readyToAssign, rows = rows,
+            excludesOtherCurrencies = availability.excludesOtherCurrencies)
     }
 
     // A zero limit has no meaningful percentage — spending anything against it is still
