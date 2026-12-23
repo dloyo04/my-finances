@@ -8,6 +8,7 @@ val quickEntryFeatureModule = module {
     viewModel {
         QuickEntryViewModel(
             accountRepository = get(),
+            ledgerEntryRepository = get(),
             categoryRepository = get(),
             quoteRepository = get(),
             activeProfileConfig = get(),

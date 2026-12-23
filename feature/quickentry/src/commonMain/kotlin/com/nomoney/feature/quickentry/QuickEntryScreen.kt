@@ -1,6 +1,7 @@
 package com.nomoney.feature.quickentry
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -47,6 +48,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -82,6 +89,9 @@ import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
+import com.nomoney.ui.button.OutlinedButton
+import com.nomoney.ui.form.rememberDatePickerLauncher
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
@@ -95,6 +105,8 @@ private val keypadFontSize = 20.sp
 private val hintCalcMode = DecimalMode(decimalPrecision = 8, roundingMode = RoundingMode.ROUND_HALF_AWAY_FROM_ZERO)
 
 private enum class QuickEntrySheet { None, ModePicker, CategoryPicker, DateTimePicker, Templates, TagsPicker, DebtPicker, SplitPicker }
+
+private enum class QuickEntryInlineSelector { NONE, ACCOUNT, DESTINATION_ACCOUNT, CATEGORY }
 
 @Composable
 fun QuickEntryRoute(
@@ -124,6 +136,8 @@ fun QuickEntryRoute(
         onToggleRateSource = viewModel::toggleRateSource,
         onAccountSelected = viewModel::selectAccount,
         onDestinationAccountSelected = viewModel::selectDestinationAccount,
+        onTransferReceivedChanged = viewModel::setTransferReceivedRaw,
+        onTransferFeeChanged = viewModel::setTransferFeeRaw,
         onCategorySelected = viewModel::selectCategory,
         onCreateInlineCategory = { name, parentId, onResult ->
             viewModel.createInlineCategory(name, parentId) { err ->
@@ -155,6 +169,8 @@ fun QuickEntryScreen(
     onToggleRateSource: () -> Unit,
     onAccountSelected: (String) -> Unit,
     onDestinationAccountSelected: (String) -> Unit,
+    onTransferReceivedChanged: (String) -> Unit = {},
+    onTransferFeeChanged: (String) -> Unit = {},
     onCategorySelected: (String) -> Unit,
     onCreateInlineCategory: (name: String, parentId: String?, onResult: (String?) -> Unit) -> Unit,
     onAddTag: (String) -> Unit = {},
@@ -164,7 +180,7 @@ fun QuickEntryScreen(
     onApplyTemplate: (QuickEntryTemplate) -> Unit,
     onToggleNote: () -> Unit,
     onNoteChanged: (String) -> Unit,
-    onDateTimeConfirmed: (dayOffset: Int, hour: Int?, minute: Int?) -> Unit,
+    onDateTimeConfirmed: (date: LocalDate, hour: Int?, minute: Int?) -> Unit,
     onKeyPressed: (String) -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
@@ -178,6 +194,8 @@ fun QuickEntryScreen(
     val motion = NoMoneyTheme.motion
 
     var activeSheet by remember { mutableStateOf(QuickEntrySheet.None) }
+    var openSelector by remember(state.mode) { mutableStateOf(QuickEntryInlineSelector.NONE) }
+    var selectorQuery by remember(openSelector) { mutableStateOf("") }
 
     val signText = when (state.mode) {
         QuickEntryMode.EXPENSE -> "−"
@@ -202,11 +220,7 @@ fun QuickEntryScreen(
 
     val dateChipLabel = buildString {
         append(
-            when (state.dayOffset) {
-                0 -> "Hoy"
-                -1 -> "Ayer"
-                else -> "Hace ${-state.dayOffset}d"
-            },
+            state.selectedDate?.toString() ?: "Hoy",
         )
         if (state.selectedHour != null && state.selectedMinute != null) {
             val hh = state.selectedHour.toString().padStart(2, '0')
@@ -297,6 +311,14 @@ fun QuickEntryScreen(
             }
 
             // Vertically centered form body above keypad with generous breathing room
+            val formScrollState = rememberScrollState()
+            var selectorTopPx by remember { mutableIntStateOf(0) }
+            LaunchedEffect(openSelector, formScrollState.maxValue) {
+                if (openSelector != QuickEntryInlineSelector.NONE) {
+                    formScrollState.scrollTo(selectorTopPx.coerceAtMost(formScrollState.maxValue))
+                }
+            }
+
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
@@ -306,7 +328,7 @@ fun QuickEntryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = maxHeight)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(formScrollState)
                         .padding(vertical = spacing.md),
                     verticalArrangement = Arrangement.spacedBy(spacing.xl, Alignment.CenterVertically),
                 ) {
@@ -373,124 +395,337 @@ fun QuickEntryScreen(
 
                 NothingDottedHorizontalDivider()
 
-                // Accounts row
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                    BasicText(
-                        text = if (state.mode == QuickEntryMode.TRANSFER) "DESDE CUENTA" else "CUENTA",
-                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-                    )
+                // Side-by-side searchable dropdown selectors right below the amount
+                Column(
+                    modifier = Modifier.onPlaced { coords ->
+                        selectorTopPx = coords.positionInParent().y.toInt()
+                    },
+                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
-                        state.accounts.forEach { acc ->
-                            GrayDotChip(
-                                label = acc.name,
-                                selected = acc.id == state.selectedAccountId,
-                                onClick = { onAccountSelected(acc.id) },
+                        QuickEntrySelectorToggle(
+                            label = if (state.mode == QuickEntryMode.TRANSFER) "DESDE CUENTA" else "CUENTA",
+                            value = activeAccount?.name ?: "Seleccionar",
+                            expanded = openSelector == QuickEntryInlineSelector.ACCOUNT,
+                            onClick = {
+                                openSelector = if (openSelector == QuickEntryInlineSelector.ACCOUNT) {
+                                    QuickEntryInlineSelector.NONE
+                                } else {
+                                    QuickEntryInlineSelector.ACCOUNT
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        if (state.mode == QuickEntryMode.TRANSFER) {
+                            val destAccount = state.accounts.firstOrNull { it.id == state.destinationAccountId }
+                            QuickEntrySelectorToggle(
+                                label = "HACIA CUENTA",
+                                value = destAccount?.let { "${it.name} (${it.currency.value})" } ?: "Seleccionar",
+                                expanded = openSelector == QuickEntryInlineSelector.DESTINATION_ACCOUNT,
+                                onClick = {
+                                    openSelector = if (openSelector == QuickEntryInlineSelector.DESTINATION_ACCOUNT) {
+                                        QuickEntryInlineSelector.NONE
+                                    } else {
+                                        QuickEntryInlineSelector.DESTINATION_ACCOUNT
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
                             )
+                        } else {
+                            val categorySummary = when {
+                                state.splitAllocations.size >= 2 -> "Dividido (${state.splitAllocations.size})"
+                                selectedCategory != null -> selectedCategory.name
+                                else -> "Seleccionar"
+                            }
+                            QuickEntrySelectorToggle(
+                                label = "CATEGORÍA",
+                                value = categorySummary,
+                                expanded = openSelector == QuickEntryInlineSelector.CATEGORY,
+                                onClick = {
+                                    openSelector = if (openSelector == QuickEntryInlineSelector.CATEGORY) {
+                                        QuickEntryInlineSelector.NONE
+                                    } else {
+                                        QuickEntryInlineSelector.CATEGORY
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = openSelector != QuickEntryInlineSelector.NONE,
+                        enter = expandVertically(tween(motion.quick, easing = motion.enter)) +
+                            fadeIn(tween(motion.quick, easing = motion.enter)),
+                        exit = shrinkVertically(tween(motion.quick, easing = motion.exit)) +
+                            fadeOut(tween(motion.quick, easing = motion.exit)),
+                    ) {
+                        when (openSelector) {
+                            QuickEntryInlineSelector.ACCOUNT -> {
+                                val q = selectorQuery.trim()
+                                val filteredAccounts = remember(state.accounts, q) {
+                                    if (q.isEmpty()) {
+                                        state.accounts
+                                    } else {
+                                        state.accounts.filter {
+                                            it.name.contains(q, ignoreCase = true) ||
+                                                it.currency.value.contains(q, ignoreCase = true)
+                                        }
+                                    }
+                                }
+                                QuickEntryDropdownPanel(
+                                    query = selectorQuery,
+                                    onQueryChange = { selectorQuery = it },
+                                    searchPlaceholder = "Buscar cuenta",
+                                    searchContentDescription = "Buscar cuenta",
+                                    emptyText = "Sin cuentas coincidentes",
+                                    isEmpty = filteredAccounts.isEmpty(),
+                                ) {
+                                    filteredAccounts.forEach { acc ->
+                                        QuickEntryDropdownOptionRow(
+                                            title = acc.name,
+                                            trailingMeta = acc.currency.value,
+                                            selected = acc.id == state.selectedAccountId,
+                                            onClick = {
+                                                onAccountSelected(acc.id)
+                                                openSelector = QuickEntryInlineSelector.NONE
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            QuickEntryInlineSelector.DESTINATION_ACCOUNT -> {
+                                val candidates = remember(state.accounts, state.selectedAccountId) {
+                                    state.accounts.filter { it.id != state.selectedAccountId }
+                                }
+                                val q = selectorQuery.trim()
+                                val filteredDest = remember(candidates, q) {
+                                    if (q.isEmpty()) {
+                                        candidates
+                                    } else {
+                                        candidates.filter {
+                                            it.name.contains(q, ignoreCase = true) ||
+                                                it.currency.value.contains(q, ignoreCase = true)
+                                        }
+                                    }
+                                }
+                                QuickEntryDropdownPanel(
+                                    query = selectorQuery,
+                                    onQueryChange = { selectorQuery = it },
+                                    searchPlaceholder = "Buscar cuenta destino",
+                                    searchContentDescription = "Buscar cuenta destino",
+                                    emptyText = "Sin cuentas destino coincidentes",
+                                    isEmpty = filteredDest.isEmpty(),
+                                ) {
+                                    filteredDest.forEach { acc ->
+                                        QuickEntryDropdownOptionRow(
+                                            title = acc.name,
+                                            trailingMeta = acc.currency.value,
+                                            selected = acc.id == state.destinationAccountId,
+                                            onClick = {
+                                                onDestinationAccountSelected(acc.id)
+                                                openSelector = QuickEntryInlineSelector.NONE
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            QuickEntryInlineSelector.CATEGORY -> {
+                                val orderedCategories = remember(kindCategories, rootCategories) {
+                                    buildList {
+                                        rootCategories.forEach { root ->
+                                            add(root)
+                                            addAll(kindCategories.filter { it.parentId == root.id })
+                                        }
+                                        kindCategories.filter { cat -> none { it.id == cat.id } }.forEach(::add)
+                                    }
+                                }
+                                val q = selectorQuery.trim()
+                                val filteredCategories = remember(orderedCategories, q) {
+                                    if (q.isEmpty()) {
+                                        orderedCategories
+                                    } else {
+                                        orderedCategories.filter { it.name.contains(q, ignoreCase = true) }
+                                    }
+                                }
+                                QuickEntryDropdownPanel(
+                                    query = selectorQuery,
+                                    onQueryChange = { selectorQuery = it },
+                                    searchPlaceholder = "Buscar categoría",
+                                    searchContentDescription = "Buscar categoría",
+                                    emptyText = "Sin categorías coincidentes",
+                                    isEmpty = filteredCategories.isEmpty(),
+                                    trailingHeaderActionLabel = "+ NUEVA",
+                                    onTrailingHeaderAction = {
+                                        openSelector = QuickEntryInlineSelector.NONE
+                                        activeSheet = QuickEntrySheet.CategoryPicker
+                                    },
+                                ) {
+                                    filteredCategories.forEach { cat ->
+                                        val isChild = cat.parentId != null
+                                        QuickEntryDropdownOptionRow(
+                                            title = cat.name,
+                                            leadingPrefix = if (isChild) "↳" else null,
+                                            selected = cat.id == state.selectedCategoryId,
+                                            indented = isChild && q.isEmpty(),
+                                            onClick = {
+                                                onCategorySelected(cat.id)
+                                                openSelector = QuickEntryInlineSelector.NONE
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            QuickEntryInlineSelector.NONE -> Unit
                         }
                     }
                 }
 
-                // Destination account (Transfer) OR Categories + Dynamic Subcategories
+                // Transfer details OR Split/Debt/Tags inline summary
                 if (state.mode == QuickEntryMode.TRANSFER) {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                        BasicText(text = "HACIA CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+                    val srcAcc = state.accounts.firstOrNull { it.id == state.selectedAccountId }
+                    val dstAcc = state.accounts.firstOrNull { it.id == state.destinationAccountId }
+                    val srcCurrency = srcAcc?.currency?.value ?: state.currencyCode
+                    val dstCurrency = dstAcc?.currency?.value ?: srcCurrency
+                    val isCrossCurrency = srcCurrency != dstCurrency
+                    val sentDec = runCatching { BigDecimal.parseString(state.rawAmount) }.getOrNull()
+                    val recDec = state.transferReceivedRaw.trim().takeIf { it.isNotEmpty() }
+                        ?.let { runCatching { BigDecimal.parseString(it) }.getOrNull() }
+                    val feeDec = state.transferFeeRaw.trim().takeIf { it.isNotEmpty() }
+                        ?.let { runCatching { BigDecimal.parseString(it) }.getOrNull() }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+
                         Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                         ) {
-                            state.accounts.filter { it.id != state.selectedAccountId }.forEach { acc ->
-                                GrayDotChip(
-                                    label = acc.name,
-                                    selected = acc.id == state.destinationAccountId,
-                                    onClick = { onDestinationAccountSelected(acc.id) },
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                BasicText(
+                                    text = "RECIBIDO ($dstCurrency)",
+                                    style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                                )
+                                BasicTextField(
+                                    value = state.transferReceivedRaw,
+                                    onValueChange = onTransferReceivedChanged,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    cursorBrush = SolidColor(colors.primary),
+                                    textStyle = typography.bodyStrong.copy(color = colors.onSurface),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(NoMoneyTheme.shapes.formCard)
+                                        .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
+                                        .padding(horizontal = spacing.md, vertical = spacing.sm),
+                                    decorationBox = { inner ->
+                                        if (state.transferReceivedRaw.isEmpty()) {
+                                            BasicText(
+                                                text = if (isCrossCurrency) "Monto en $dstCurrency" else "Igual al enviado",
+                                                style = typography.caption.copy(color = colors.onSurface3),
+                                            )
+                                        }
+                                        inner()
+                                    },
+                                )
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                BasicText(
+                                    text = "COMISIÓN ($srcCurrency)",
+                                    style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                                )
+                                BasicTextField(
+                                    value = state.transferFeeRaw,
+                                    onValueChange = onTransferFeeChanged,
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    cursorBrush = SolidColor(colors.primary),
+                                    textStyle = typography.bodyStrong.copy(color = colors.onSurface),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(NoMoneyTheme.shapes.formCard)
+                                        .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
+                                        .padding(horizontal = spacing.md, vertical = spacing.sm),
+                                    decorationBox = { inner ->
+                                        if (state.transferFeeRaw.isEmpty()) {
+                                            BasicText(
+                                                text = "0.00 (opcional)",
+                                                style = typography.caption.copy(color = colors.onSurface3),
+                                            )
+                                        }
+                                        inner()
+                                    },
                                 )
                             }
                         }
-                    }
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+
+                        if ((isCrossCurrency && sentDec != null && sentDec > BigDecimal.ZERO && recDec != null && recDec > BigDecimal.ZERO) ||
+                            (feeDec != null && feeDec > BigDecimal.ZERO && sentDec != null && sentDec > BigDecimal.ZERO)
                         ) {
+                            val summary = buildString {
+                                if (isCrossCurrency && sentDec != null && recDec != null && recDec > BigDecimal.ZERO) {
+                                    val implied = sentDec.divide(
+                                        recDec,
+                                        DecimalMode(decimalPrecision = 8, roundingMode = RoundingMode.ROUND_HALF_AWAY_FROM_ZERO),
+                                    ).roundToDigitPositionAfterDecimalPoint(2, RoundingMode.ROUND_HALF_AWAY_FROM_ZERO)
+                                    append("TASA DEDUCIDA: 1 $dstCurrency = ${implied.toPlainString()} $srcCurrency")
+                                }
+                                if (feeDec != null && feeDec > BigDecimal.ZERO && sentDec != null) {
+                                    if (isNotEmpty()) append(" · ")
+                                    append("TOTAL DEBITADO: ${(sentDec + feeDec).toPlainString()} $srcCurrency")
+                                }
+                            }
                             BasicText(
-                                text = if (state.splitAllocations.size >= 2) {
-                                    "DIVIDIDO (${state.splitAllocations.size} CATEGORÍAS)"
-                                } else {
-                                    "CATEGORÍA"
-                                },
-                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-                            )
-                            BasicText(
-                                text = if (state.splitAllocations.size >= 2) "EDITAR DIVISIÓN" else "VER TODAS / + NUEVA",
-                                modifier = Modifier.clickable {
-                                    activeSheet = if (state.splitAllocations.size >= 2) {
-                                        QuickEntrySheet.SplitPicker
-                                    } else {
-                                        QuickEntrySheet.CategoryPicker
-                                    }
-                                },
-                                style = typography.monoLabel.copy(color = colors.primary),
+                                text = summary,
+                                style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.primary),
                             )
                         }
-                        if (state.splitAllocations.size >= 2) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(NoMoneyTheme.shapes.formCard)
-                                    .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
-                                    .clickable { activeSheet = QuickEntrySheet.SplitPicker }
-                                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                            ) {
-                                state.splitAllocations.forEach { slice ->
-                                    val catName = kindCategories.firstOrNull { it.id == slice.categoryId }?.name ?: "Categoría"
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                    ) {
-                                        BasicText(text = catName, style = typography.body.copy(color = colors.onSurface))
-                                        BasicText(
-                                            text = "${currencySymbolFor(state.currencyCode)} ${slice.rawAmount}",
-                                            style = typography.bodyStrong.copy(color = colors.onSurface),
-                                        )
-                                    }
-                                }
-                            }
-                        } else {
+                    }
+                } else {
+                    if (state.splitAllocations.size >= 2) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(NoMoneyTheme.shapes.formCard)
+                                .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
+                                .clickable { activeSheet = QuickEntrySheet.SplitPicker }
+                                .padding(horizontal = spacing.lg, vertical = spacing.md),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                rootCategories.forEach { cat ->
-                                    GrayDotChip(
-                                        label = cat.name,
-                                        selected = cat.id == activeRootId,
-                                        onClick = { onCategorySelected(cat.id) },
-                                    )
-                                }
+                                BasicText(
+                                    text = "DIVIDIDO (${state.splitAllocations.size} CATEGORÍAS)",
+                                    style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                                )
+                                BasicText(
+                                    text = "EDITAR DIVISIÓN",
+                                    style = typography.monoLabel.copy(color = colors.primary),
+                                )
                             }
-
-                            // Dynamic subcategories when the selected root category has children
-                            if (dynamicSubcategories.isNotEmpty()) {
+                            state.splitAllocations.forEach { slice ->
+                                val catName = kindCategories.firstOrNull { it.id == slice.categoryId }?.name ?: "Categoría"
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = spacing.xs)
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    dynamicSubcategories.forEach { sub ->
-                                        GrayDotChip(
-                                            label = "↳ ${sub.name}",
-                                            selected = sub.id == state.selectedCategoryId,
-                                            onClick = { onCategorySelected(sub.id) },
-                                        )
-                                    }
+                                    BasicText(text = catName, style = typography.body.copy(color = colors.onSurface))
+                                    BasicText(
+                                        text = "${currencySymbolFor(state.currencyCode)} ${slice.rawAmount}",
+                                        style = typography.bodyStrong.copy(color = colors.onSurface),
+                                    )
                                 }
                             }
                         }
@@ -498,9 +733,10 @@ fun QuickEntryScreen(
 
                     // Active Debt / Tags inline summary pills
                     if (state.debtEnabled || state.tags.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm),
                         ) {
                             if (state.debtEnabled) {
                                 val dirLabel = if (state.debtDirection == DebtDirection.OWED_TO_ME) "ME DEBE" else "DEBO A"
@@ -570,16 +806,10 @@ fun QuickEntryScreen(
                 ActionToolbarChip(
                     icon = PhosphorIcons.Regular.Calendar,
                     label = dateChipLabel,
-                    highlighted = state.dayOffset != 0 || state.selectedHour != null,
+                    highlighted = state.selectedDate != null || state.selectedHour != null,
                     onClick = { activeSheet = QuickEntrySheet.DateTimePicker },
                 )
                 if (state.mode != QuickEntryMode.TRANSFER) {
-                    ActionToolbarChip(
-                        icon = PhosphorIcons.Regular.Tag,
-                        label = selectedCategory?.name ?: "Categoría",
-                        highlighted = selectedCategory != null && state.splitAllocations.isEmpty(),
-                        onClick = { activeSheet = QuickEntrySheet.CategoryPicker },
-                    )
                     ActionToolbarChip(
                         icon = PhosphorIcons.Regular.TreeStructure,
                         label = if (state.splitAllocations.size >= 2) "Dividir (${state.splitAllocations.size})" else "Dividir",
@@ -796,11 +1026,11 @@ fun QuickEntryScreen(
             onDismiss = { activeSheet = QuickEntrySheet.None },
         ) {
             ChainedDateTimeSheet(
-                initialDayOffset = state.dayOffset,
+                initialDate = state.selectedDate,
                 initialHour = state.selectedHour,
                 initialMinute = state.selectedMinute,
-                onConfirm = { dayOffset, hour, minute ->
-                    onDateTimeConfirmed(dayOffset, hour, minute)
+                onConfirm = { date, hour, minute ->
+                    onDateTimeConfirmed(date, hour, minute)
                     activeSheet = QuickEntrySheet.None
                 },
             )
@@ -856,6 +1086,7 @@ fun QuickEntryScreen(
         ) {
             TagsPickerSheet(
                 activeTags = state.tags,
+                existingTags = state.existingTags,
                 onAddTag = onAddTag,
                 onRemoveTag = onRemoveTag,
                 onDone = { activeSheet = QuickEntrySheet.None },
@@ -897,6 +1128,239 @@ fun QuickEntryScreen(
                     activeSheet = QuickEntrySheet.None
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun QuickEntrySelectorToggle(
+    label: String,
+    value: String,
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+    val motion = NoMoneyTheme.motion
+    val style = LocalSurfaceStyle.current
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(
+            durationMillis = motion.quick,
+            easing = if (expanded) motion.enter else motion.exit,
+        ),
+        label = "selectorChevron",
+    )
+
+    Row(
+        modifier = modifier
+            .clip(NoMoneyTheme.shapes.formCard)
+            .then(
+                style.surfaceModifier(
+                    NoMoneyTheme.shapes.formCard,
+                    if (expanded) SurfaceRole.Selection else SurfaceRole.Card,
+                ),
+            )
+            .clickable(role = Role.DropdownList, onClick = onClick)
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                if (expanded) {
+                    Box(modifier = Modifier.size(spacing.xs).background(colors.primary, CircleShape))
+                }
+                BasicText(
+                    text = label,
+                    style = typography.monoLabel.copy(
+                        color = if (expanded) colors.primary else colors.onSurfaceVariant,
+                    ),
+                    maxLines = 1,
+                )
+            }
+            BasicText(
+                text = value,
+                style = typography.bodyStrong.copy(color = colors.onSurface),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        NoMoneyIcon(
+            icon = PhosphorIcons.Regular.CaretDown,
+            contentDescription = null,
+            tint = if (expanded) colors.primary else colors.onSurfaceVariant,
+            size = spacing.lg,
+            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+        )
+    }
+}
+
+/** Max height for inline QuickEntry dropdown panels so the keypad stays reachable. */
+private val quickEntryDropdownMaxHeight: Dp = 220.dp
+
+@Composable
+private fun QuickEntryDropdownPanel(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    searchPlaceholder: String,
+    searchContentDescription: String,
+    emptyText: String,
+    isEmpty: Boolean,
+    trailingHeaderActionLabel: String? = null,
+    onTrailingHeaderAction: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+    val style = LocalSurfaceStyle.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(NoMoneyTheme.shapes.formCard)
+            .then(style.surfaceModifier(NoMoneyTheme.shapes.formCard, SurfaceRole.Card))
+            .padding(spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                    .padding(horizontal = spacing.md, vertical = spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                NoMoneyIcon(
+                    icon = PhosphorIcons.Regular.MagnifyingGlass,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    size = spacing.lg,
+                )
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    singleLine = true,
+                    cursorBrush = SolidColor(colors.primary),
+                    textStyle = typography.body.copy(color = colors.onSurface),
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { contentDescription = searchContentDescription },
+                    decorationBox = { inner ->
+                        if (query.isEmpty()) {
+                            BasicText(
+                                text = searchPlaceholder,
+                                style = typography.body.copy(color = colors.onSurface3),
+                            )
+                        }
+                        inner()
+                    },
+                )
+            }
+            if (trailingHeaderActionLabel != null && onTrailingHeaderAction != null) {
+                BasicText(
+                    text = trailingHeaderActionLabel,
+                    modifier = Modifier
+                        .clickable(onClick = onTrailingHeaderAction)
+                        .padding(horizontal = spacing.xs, vertical = spacing.xs),
+                    style = typography.monoLabel.copy(color = colors.primary),
+                )
+            }
+        }
+
+        NothingDottedHorizontalDivider()
+
+        if (isEmpty) {
+            BasicText(
+                text = emptyText,
+                modifier = Modifier.padding(vertical = spacing.sm),
+                style = typography.caption.copy(color = colors.onSurfaceVariant),
+            )
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = quickEntryDropdownMaxHeight)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickEntryDropdownOptionRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    leadingPrefix: String? = null,
+    trailingMeta: String? = null,
+    indented: Boolean = false,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (indented) spacing.md else 0.dp)
+            .clip(NoMoneyTheme.shapes.pill)
+            .background(if (selected) colors.surface3 else colors.surface, NoMoneyTheme.shapes.pill)
+            .clickable(onClick = onClick)
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leadingPrefix != null) {
+                BasicText(
+                    text = leadingPrefix,
+                    style = typography.caption.copy(color = colors.onSurfaceVariant),
+                )
+            }
+            BasicText(
+                text = title,
+                style = typography.bodyStrong.copy(
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (trailingMeta != null) {
+                BasicText(
+                    text = trailingMeta,
+                    style = typography.monoLabel.copy(color = colors.onSurface3),
+                )
+            }
+            if (selected) {
+                Box(modifier = Modifier.size(spacing.sm).background(colors.primary, CircleShape))
+            }
         }
     }
 }
@@ -1018,9 +1482,10 @@ private fun CategorySearchAndCreateSheet(
             )
 
             BasicText(text = "PADRE (OPCIONAL)", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 GrayDotChip(label = "Raíz", selected = newParentId == null, onClick = { newParentId = null })
                 roots.forEach { root ->
@@ -1132,10 +1597,10 @@ private fun CategorySearchAndCreateSheet(
 
 @Composable
 private fun ChainedDateTimeSheet(
-    initialDayOffset: Int,
+    initialDate: LocalDate?,
     initialHour: Int?,
     initialMinute: Int?,
-    onConfirm: (dayOffset: Int, hour: Int?, minute: Int?) -> Unit,
+    onConfirm: (date: LocalDate, hour: Int?, minute: Int?) -> Unit,
 ) {
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing
@@ -1143,7 +1608,9 @@ private fun ChainedDateTimeSheet(
 
     val nowLocal = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
     var step by rememberSaveable { mutableIntStateOf(0) } // 0 = Date, 1 = Time
-    var dayOffset by rememberSaveable { mutableIntStateOf(initialDayOffset) }
+    var dateText by rememberSaveable { mutableStateOf((initialDate ?: nowLocal.date).toString()) }
+    val date = LocalDate.parse(dateText)
+    val openDatePicker = rememberDatePickerLauncher(date) { dateText = it.toString() }
     var hour by rememberSaveable { mutableIntStateOf(initialHour ?: nowLocal.hour) }
     var minute by rememberSaveable { mutableIntStateOf(initialMinute ?: nowLocal.minute) }
 
@@ -1159,31 +1626,11 @@ private fun ChainedDateTimeSheet(
         )
 
         if (step == 0) {
-            val dayOptions = listOf(
-                0 to "Hoy",
-                -1 to "Ayer",
-                -2 to "Hace 2 días",
-                -3 to "Hace 3 días",
-                -7 to "Hace 1 semana",
+            OutlinedButton(
+                label = "Elegir fecha · $date",
+                onClick = openDatePicker,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                dayOptions.forEach { (offset, label) ->
-                    val active = dayOffset == offset
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(NoMoneyTheme.shapes.formCard)
-                            .background(if (active) colors.surface3.copy(alpha = 0.65f) else colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
-                            .clickable { dayOffset = offset }
-                            .padding(horizontal = spacing.lg, vertical = spacing.md),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BasicText(text = label, style = typography.bodyStrong.copy(color = colors.onSurface))
-                        if (active) Box(modifier = Modifier.size(8.dp).background(colors.primary, CircleShape))
-                    }
-                }
-            }
 
             Box(
                 modifier = Modifier
@@ -1241,7 +1688,7 @@ private fun ChainedDateTimeSheet(
                         .weight(1f)
                         .clip(NoMoneyTheme.shapes.pill)
                         .background(colors.primary, NoMoneyTheme.shapes.pill)
-                        .clickable { onConfirm(dayOffset, hour, minute) }
+                        .clickable { onConfirm(date, hour, minute) }
                         .padding(vertical = spacing.md),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -1382,6 +1829,7 @@ private fun BigDecimal.formatHint(): String {
 @Composable
 private fun TagsPickerSheet(
     activeTags: List<String>,
+    existingTags: List<String>,
     onAddTag: (String) -> Unit,
     onRemoveTag: (String) -> Unit,
     onDone: () -> Unit,
@@ -1391,7 +1839,12 @@ private fun TagsPickerSheet(
     val typography = NoMoneyTheme.typography
 
     var tagInput by rememberSaveable { mutableStateOf("") }
-    val suggestions = listOf("fijo", "trabajo", "compartido", "viaje", "reembolsable", "emergencia")
+    val defaultSuggestions = listOf("fijo", "trabajo", "compartido", "viaje", "reembolsable", "emergencia")
+    val filterQuery = tagInput.trim().lowercase()
+    val filteredExisting = existingTags.filter { filterQuery.isEmpty() || it.lowercase().contains(filterQuery) }
+    val filteredDefaults = defaultSuggestions
+        .filter { sug -> existingTags.none { it.equals(sug, ignoreCase = true) } }
+        .filter { filterQuery.isEmpty() || it.lowercase().contains(filterQuery) }
 
     Column(
         modifier = Modifier
@@ -1458,18 +1911,37 @@ private fun TagsPickerSheet(
             }
         }
 
-        BasicText(text = "SUGERIDAS", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
-            suggestions.forEach { sug ->
-                val selected = sug in activeTags
-                GrayDotChip(
-                    label = "#$sug",
-                    selected = selected,
-                    onClick = { if (selected) onRemoveTag(sug) else onAddTag(sug) },
-                )
+        if (filteredExisting.isNotEmpty()) {
+            BasicText(text = "TUS ETIQUETAS", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                filteredExisting.forEach { tag ->
+                    val selected = tag in activeTags
+                    GrayDotChip(
+                        label = "#$tag",
+                        selected = selected,
+                        onClick = { if (selected) onRemoveTag(tag) else onAddTag(tag) },
+                    )
+                }
+            }
+        }
+
+        if (filteredDefaults.isNotEmpty()) {
+            BasicText(text = "SUGERIDAS", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                filteredDefaults.forEach { sug ->
+                    val selected = sug in activeTags
+                    GrayDotChip(
+                        label = "#$sug",
+                        selected = selected,
+                        onClick = { if (selected) onRemoveTag(sug) else onAddTag(sug) },
+                    )
+                }
             }
         }
 
@@ -1697,9 +2169,10 @@ private fun SplitCategoriesSheet(
                         )
                     }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     categories.forEach { cat ->
                         GrayDotChip(

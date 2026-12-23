@@ -5,6 +5,7 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.nomoney.categorization.domain.Category
 import com.nomoney.ledger.domain.Account
 import com.nomoney.ledger.domain.DebtDirection
+import kotlinx.datetime.LocalDate
 
 enum class QuickEntryMode(val label: String) {
     EXPENSE("Gasto"),
@@ -38,6 +39,7 @@ data class QuickEntryPrefill(
     val currencyCode: String = "USD",
     val categoryName: String? = null,
     val accountName: String? = null,
+    val note: String? = null,
     val favoriteAccountId: String? = null,
 )
 
@@ -49,10 +51,13 @@ data class QuickEntryUiState(
     val accounts: List<Account> = emptyList(),
     val selectedAccountId: String? = null,
     val destinationAccountId: String? = null,
+    val transferReceivedRaw: String = "",
+    val transferFeeRaw: String = "",
     val categories: List<Category> = emptyList(),
     val selectedCategoryId: String? = null,
     val splitAllocations: List<QuickEntrySplitDraft> = emptyList(),
     val tags: List<String> = emptyList(),
+    val existingTags: List<String> = emptyList(),
     val debtEnabled: Boolean = false,
     val debtDirection: DebtDirection = DebtDirection.OWED_TO_ME,
     val debtCounterparty: String = "",
@@ -60,7 +65,7 @@ data class QuickEntryUiState(
     val usdtRate: BigDecimal? = null,
     val rateSource: QuickEntryRateSource = QuickEntryRateSource.BCV,
     val note: String = "",
-    val dayOffset: Int = 0,
+    val selectedDate: LocalDate? = null,
     val selectedHour: Int? = null,
     val selectedMinute: Int? = null,
     val showNoteInput: Boolean = false,

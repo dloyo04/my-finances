@@ -18,6 +18,7 @@ import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
 import com.nomoney.ledger.domain.Posting
 import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ledger.usecase.CreateTransactionUseCase
 import com.nomoney.ledger.usecase.CreateTransferResult
 import com.nomoney.ledger.usecase.CreateTransferUseCase
@@ -30,13 +31,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.random.Random
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.days
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -45,12 +46,14 @@ private val rateCalcMode = DecimalMode(decimalPrecision = 8, roundingMode = Roun
 @OptIn(ExperimentalUuidApi::class)
 class QuickEntryViewModel(
     private val accountRepository: AccountRepository,
+    private val ledgerEntryRepository: LedgerEntryRepository,
     private val categoryRepository: CategoryRepository,
     private val quoteRepository: ExchangeRateQuoteRepository,
     private val activeProfileConfig: ActiveProfileConfig,
     private val createTransactionUseCase: CreateTransactionUseCase,
     private val createTransferUseCase: CreateTransferUseCase,
     private val createCategoryUseCase: CreateCategoryUseCase,
+    private val clock: Clock = Clock.System,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuickEntryUiState())
@@ -59,6 +62,23 @@ class QuickEntryViewModel(
     private var pendingPrefill: QuickEntryPrefill? = null
 
     init {
+        viewModelScope.launch {
+            ledgerEntryRepository.getAll().collect { entries ->
+                val tagCounts = linkedMapOf<String, Int>()
+                entries
+                    .asSequence()
+                    .filter { it.archivedAt == null }
+                    .flatMap { it.tags.asSequence() }
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .forEach { tag -> tagCounts[tag] = (tagCounts[tag] ?: 0) + 1 }
+                val sortedTags = tagCounts.entries
+                    .sortedByDescending { it.value }
+                    .map { it.key }
+                _state.update { it.copy(existingTags = sortedTags) }
+            }
+        }
+
         viewModelScope.launch {
             combine(
                 accountRepository.getActive(),
@@ -84,7 +104,11 @@ class QuickEntryViewModel(
                     val mode = prefill?.mode ?: current.mode
                     val desiredCurrency = prefill?.currencyCode ?: current.currencyCode
                     val matchedAccount = prefill?.accountName?.let { name ->
-                        accounts.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                        accounts.firstOrNull {
+                            it.name.equals(name, ignoreCase = true) ||
+                                it.name.contains(name, ignoreCase = true) ||
+                                name.contains(it.name, ignoreCase = true)
+                        }
                     }
                         ?: prefill?.favoriteAccountId?.let { favId ->
                             accounts.firstOrNull { it.id == favId }
@@ -118,6 +142,8 @@ class QuickEntryViewModel(
                         destinationAccountId = destAccount?.id,
                         categories = categories,
                         selectedCategoryId = matchedCategory?.id,
+                        note = prefill?.note?.takeIf { it.isNotBlank() } ?: current.note,
+                        showNoteInput = !prefill?.note.isNullOrBlank() || current.showNoteInput,
                         bcvUsdRate = rates.first,
                         usdtRate = rates.second,
                     )
@@ -224,7 +250,37 @@ class QuickEntryViewModel(
     }
 
     fun selectDestinationAccount(accountId: String) {
-        _state.update { it.copy(destinationAccountId = accountId, errorMessage = null) }
+        _state.update {
+            it.copy(
+                destinationAccountId = accountId,
+                transferReceivedRaw = "",
+                transferFeeRaw = "",
+                errorMessage = null,
+            )
+        }
+    }
+
+    fun setTransferReceivedRaw(value: String) {
+        _state.update { it.copy(transferReceivedRaw = sanitizeDecimalInput(value), errorMessage = null) }
+    }
+
+    fun setTransferFeeRaw(value: String) {
+        _state.update { it.copy(transferFeeRaw = sanitizeDecimalInput(value), errorMessage = null) }
+    }
+
+    private fun sanitizeDecimalInput(raw: String): String {
+        val normalized = raw.replace(',', '.')
+        val sb = StringBuilder()
+        var hasDot = false
+        for (ch in normalized) {
+            if (ch.isDigit()) {
+                sb.append(ch)
+            } else if (ch == '.' && !hasDot) {
+                hasDot = true
+                sb.append(ch)
+            }
+        }
+        return sb.toString().take(12)
     }
 
     fun selectCategory(categoryId: String) {
@@ -327,10 +383,10 @@ class QuickEntryViewModel(
         _state.update { it.copy(note = value, errorMessage = null) }
     }
 
-    fun setDateTime(dayOffset: Int, hour: Int?, minute: Int?) {
+    fun setDateTime(date: LocalDate, hour: Int?, minute: Int?) {
         _state.update {
             it.copy(
-                dayOffset = dayOffset,
+                selectedDate = date,
                 selectedHour = hour,
                 selectedMinute = minute,
                 errorMessage = null,
@@ -354,20 +410,21 @@ class QuickEntryViewModel(
 
         viewModelScope.launch {
             _state.update { it.copy(isSaving = true, errorMessage = null) }
-            val now = Clock.System.now()
+            val now = clock.now()
             val tz = TimeZone.currentSystemDefault()
-            val baseInstant = if (current.dayOffset == 0) now else now + current.dayOffset.days
-            val occurredAt = if (current.selectedHour != null && current.selectedMinute != null) {
-                val baseDate = baseInstant.toLocalDateTime(tz).date
-                LocalDateTime(
-                    year = baseDate.year,
-                    month = baseDate.month,
-                    day = baseDate.day,
-                    hour = current.selectedHour.coerceIn(0, 23),
-                    minute = current.selectedMinute.coerceIn(0, 59),
-                ).toInstant(tz)
+            val localNow = now.toLocalDateTime(tz)
+            val date = current.selectedDate
+            val occurredAt = if (date == null && current.selectedHour == null) {
+                now
             } else {
-                baseInstant
+                val chosenDate = date ?: localNow.date
+                LocalDateTime(
+                    year = chosenDate.year,
+                    month = chosenDate.month,
+                    day = chosenDate.day,
+                    hour = (current.selectedHour ?: localNow.hour).coerceIn(0, 23),
+                    minute = (current.selectedMinute ?: localNow.minute).coerceIn(0, 59),
+                ).toInstant(tz)
             }
             val cleanNote = current.note.trim().takeIf { it.isNotEmpty() }
 
@@ -380,29 +437,67 @@ class QuickEntryViewModel(
                     return@launch
                 }
 
+                val feeAmount = current.transferFeeRaw.trim().takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { BigDecimal.parseString(it) }.getOrNull() }
+                    ?.takeIf { it >= BigDecimal.ZERO }
+                    ?: BigDecimal.ZERO
+
+                val explicitReceived = current.transferReceivedRaw.trim().takeIf { it.isNotEmpty() }
+                    ?.let { runCatching { BigDecimal.parseString(it) }.getOrNull() }
+                if (current.transferReceivedRaw.isNotBlank() && (explicitReceived == null || explicitReceived <= BigDecimal.ZERO)) {
+                    _state.update {
+                        it.copy(isSaving = false, errorMessage = "El monto recibido debe ser mayor a 0")
+                    }
+                    return@launch
+                }
+
+                val totalSourceDebit = parsed + feeAmount
                 val activeRate = if (current.rateSource == QuickEntryRateSource.USDT) {
                     current.usdtRate ?: current.bcvUsdRate
                 } else {
                     current.bcvUsdRate
                 }
-                val rate = resolveCrossRate(
-                    from = sourceAccount.currency,
-                    to = destAccount.currency,
-                    bcvUsd = activeRate,
-                    usdt = current.usdtRate,
-                )
+                val rate = if (explicitReceived != null) {
+                    null
+                } else {
+                    resolveCrossRate(
+                        from = sourceAccount.currency,
+                        to = destAccount.currency,
+                        bcvUsd = activeRate,
+                        usdt = current.usdtRate,
+                    )
+                }
+                val destinationMoney = when {
+                    explicitReceived != null -> Money(explicitReceived, destAccount.currency)
+                    sourceAccount.currency == destAccount.currency && feeAmount > BigDecimal.ZERO ->
+                        Money(parsed, destAccount.currency)
+                    else -> null
+                }
+
+                val rateMeta = buildString {
+                    if (explicitReceived != null && sourceAccount.currency != destAccount.currency) {
+                        val implied = parsed.divide(explicitReceived, rateCalcMode)
+                        append("Tasa: ${implied.roundToDigitPositionAfterDecimalPoint(2, RoundingMode.ROUND_HALF_AWAY_FROM_ZERO).toPlainString()} ${sourceAccount.currency.value}/${destAccount.currency.value}")
+                    }
+                    if (feeAmount > BigDecimal.ZERO) {
+                        if (isNotEmpty()) append(" · ")
+                        append("Comisión: ${feeAmount.toPlainString()} ${sourceAccount.currency.value}")
+                    }
+                }.takeIf { it.isNotEmpty() }
+                val finalNote = listOfNotNull(cleanNote, rateMeta).joinToString(" · ").takeIf { it.isNotBlank() }
 
                 val result = createTransferUseCase(
                     TransferRequest(
                         id = Uuid.random().toString(),
                         sourceAccountId = sourceAccount.id,
                         destinationAccountId = destAccount.id,
-                        sourceAmount = Money(parsed, sourceAccount.currency),
+                        sourceAmount = Money(totalSourceDebit, sourceAccount.currency),
                         destinationCurrency = destAccount.currency,
+                        destinationAmount = destinationMoney,
                         rate = rate,
                         occurredAt = occurredAt,
                         payee = "${sourceAccount.name} → ${destAccount.name}",
-                        note = cleanNote,
+                        note = finalNote,
                         sourcePostingId = Uuid.random().toString(),
                         destinationPostingId = Uuid.random().toString(),
                     ),
@@ -412,9 +507,11 @@ class QuickEntryViewModel(
                         _state.update {
                             it.copy(
                                 isSaving = false,
+                                transferReceivedRaw = "",
+                                transferFeeRaw = "",
                                 rawAmount = "0",
                                 note = "",
-                                dayOffset = 0,
+                                selectedDate = null,
                                 selectedHour = null,
                                 selectedMinute = null,
                                 showNoteInput = false,
@@ -524,7 +621,7 @@ class QuickEntryViewModel(
                             splitAllocations = emptyList(),
                             debtEnabled = false,
                             debtCounterparty = "",
-                            dayOffset = 0,
+                            selectedDate = null,
                             selectedHour = null,
                             selectedMinute = null,
                             showNoteInput = false,

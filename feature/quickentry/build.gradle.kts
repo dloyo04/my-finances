@@ -11,6 +11,8 @@ kotlin {
         compileSdk = 37
         minSdk = 26
 
+        withHostTestBuilder {}
+
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
@@ -35,6 +37,12 @@ kotlin {
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)
             implementation(libs.koin.compose.viewmodel)
+        }
+
+        getByName("androidHostTest").dependencies {
+            implementation(libs.kotlin.test.junit)
+            implementation(libs.junit)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }
