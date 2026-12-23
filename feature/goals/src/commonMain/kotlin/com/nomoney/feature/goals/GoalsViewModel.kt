@@ -23,11 +23,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
-import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -70,19 +68,17 @@ class GoalsViewModel(
                 val accounts = accountRepository.getActive().first()
                 val activeGoals = items.filter { it.state == GoalState.Active }
                 val completedGoals = items.filter { it.state == GoalState.Completed }
-                val savedInBase = activeGoals
-                    .filter { it.currentAmount.currency == baseCurrency }
-                    .fold(Money.zero(baseCurrency)) { acc, goal -> acc + goal.currentAmount }
+                val savedInBase = activeGoals.mapNotNull { it.currentAmount }
+                    .filter { it.currency == baseCurrency }
+                    .fold(Money.zero(baseCurrency)) { acc, amount -> acc + amount }
                 val targetInBase = activeGoals
                     .filter { it.targetAmount.currency == baseCurrency }
                     .fold(Money.zero(baseCurrency)) { acc, goal -> acc + goal.targetAmount }
 
                 val enriched = items.map { goal ->
-                    val remaining = if (goal.targetAmount.currency == goal.currentAmount.currency) {
-                        val diff = goal.targetAmount.amount - goal.currentAmount.amount
+                    val remaining = goal.currentAmount?.let { current ->
+                        val diff = goal.targetAmount.amount - current.amount
                         Money(if (diff > BigDecimal.ZERO) diff else BigDecimal.ZERO, goal.targetAmount.currency)
-                    } else {
-                        goal.targetAmount
                     }
                     val contributions = runCatching {
                         goalContributionRepository.getForGoal(goal.goalId).first()
@@ -95,7 +91,7 @@ class GoalsViewModel(
                     }
 
                     val requiredMonthly = goal.targetDate?.let { deadline ->
-                        if (remaining.amount > BigDecimal.ZERO && deadline > today) {
+                        if (remaining != null && remaining.amount > BigDecimal.ZERO && deadline > today) {
                             val months = ((deadline.year - today.year) * 12 + (deadline.month.number - today.month.number))
                                 .coerceAtLeast(1)
                             Money(
@@ -150,7 +146,7 @@ class GoalsViewModel(
         rawTarget: String,
         currencyCode: CurrencyCode,
         linkedAccountId: String?,
-        monthsAhead: Int?,
+        targetDate: LocalDate?,
         onSuccess: () -> Unit,
     ) {
         val parsed = parsePositive(rawTarget)
@@ -163,8 +159,6 @@ class GoalsViewModel(
         } else {
             currencyCode
         }
-        val targetDate = monthsAhead?.let { todayLocalDate().plus(DatePeriod(months = it)) }
-
         viewModelScope.launch {
             val id = "goal-${Clock.System.now().toEpochMilliseconds()}"
             val result = createSavingsGoal(
@@ -231,6 +225,9 @@ class GoalsViewModel(
                 EditSavingsGoalUseCase.Result.InvalidTargetAmount -> {
                     _state.update { it.copy(errorMessage = "El monto objetivo debe ser mayor a cero") }
                 }
+                EditSavingsGoalUseCase.Result.CurrencyChangeNotAllowed -> {
+                    _state.update { it.copy(errorMessage = "No se puede cambiar la moneda de una meta existente") }
+                }
                 EditSavingsGoalUseCase.Result.GoalNotFound,
                 EditSavingsGoalUseCase.Result.LinkedAccountNotFound,
                 EditSavingsGoalUseCase.Result.LinkedAccountCurrencyMismatch,
@@ -281,6 +278,9 @@ class GoalsViewModel(
                 }
                 RecordGoalContributionUseCase.Result.ArchivedGoal -> {
                     _state.update { it.copy(errorMessage = "No se puede aportar a una meta archivada") }
+                }
+                RecordGoalContributionUseCase.Result.CurrencyMismatch -> {
+                    _state.update { it.copy(errorMessage = "La moneda del aporte debe coincidir con la meta") }
                 }
                 RecordGoalContributionUseCase.Result.GoalNotFound,
                 RecordGoalContributionUseCase.Result.InvalidDelta,

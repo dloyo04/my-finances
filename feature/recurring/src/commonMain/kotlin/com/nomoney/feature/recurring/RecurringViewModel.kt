@@ -6,7 +6,11 @@ import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.ionspin.kotlin.bignum.decimal.DecimalMode
 import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.nomoney.categorization.repository.CategoryRepository
+import com.nomoney.ledger.domain.EntryType
+import com.nomoney.ledger.domain.LedgerEntry
+import com.nomoney.ledger.domain.Posting
 import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.ledger.usecase.CreateTransactionUseCase
 import com.nomoney.money.BaseCurrencyConfig
 import com.nomoney.money.Money
 import com.nomoney.recurring.domain.EntryDirection
@@ -25,12 +29,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
+@OptIn(ExperimentalUuidApi::class)
 class RecurringViewModel(
     private val templateRepository: RecurringTemplateRepository,
     private val accountRepository: AccountRepository,
@@ -42,6 +51,7 @@ class RecurringViewModel(
     private val resumeTemplate: ResumeRecurringTemplateUseCase,
     private val cancelTemplate: CancelRecurringTemplateUseCase,
     private val processDueTemplates: ProcessDueRecurringTemplatesUseCase,
+    private val createTransaction: CreateTransactionUseCase,
 ) : ViewModel() {
 
     private companion object {
@@ -108,6 +118,10 @@ class RecurringViewModel(
                         categoryId = tpl.categoryId,
                         categoryName = categoryName,
                         nextDate = effectiveNext,
+                        endDate = tpl.endDate,
+                        installmentBadge = tpl.endDate?.let { end ->
+                            "CUOTAS · FIN ${end.day}/${end.month.ordinal + 1}"
+                        },
                         daysUntilNext = today.daysUntil(effectiveNext),
                         isDueNow = tpl.id in dueIds,
                     )
@@ -209,6 +223,134 @@ class RecurringViewModel(
                 CreateRecurringTemplateUseCase.Result.InvalidAccountReference,
                 -> {
                     _state.update { it.copy(errorMessage = "Revisa la cuenta y fecha seleccionadas") }
+                }
+            }
+        }
+    }
+
+    /**
+     * Creates a BNPL / installment plan (Cashea, Krece, credit card, etc.):
+     * 1. Records the down payment immediately as an expense (when > 0).
+     * 2. Creates a bounded [RecurringTemplate] with exact BigDecimal installment amount and [endDate].
+     */
+    fun createInstallmentPlan(
+        provider: String,
+        concept: String,
+        rawTotal: String,
+        rawInitial: String,
+        installmentCount: Int,
+        frequency: RecurringFrequency,
+        accountId: String,
+        categoryId: String?,
+        onSuccess: () -> Unit,
+    ) {
+        val cleanConcept = concept.trim()
+        if (cleanConcept.isEmpty()) {
+            _state.update { it.copy(errorMessage = "Escribe el concepto de la compra") }
+            return
+        }
+        val total = parsePositive(rawTotal)
+        if (total == null) {
+            _state.update { it.copy(errorMessage = "Ingresa un monto total mayor a cero") }
+            return
+        }
+        val initial = if (rawInitial.trim().isEmpty()) {
+            BigDecimal.ZERO
+        } else {
+            val cleaned = rawInitial.trim().replace(',', '.')
+            runCatching { BigDecimal.parseString(cleaned) }.getOrNull()?.takeIf { it >= BigDecimal.ZERO }
+        }
+        if (initial == null || initial >= total) {
+            _state.update { it.copy(errorMessage = "La inicial debe ser menor al monto total") }
+            return
+        }
+        if (installmentCount !in 2..36) {
+            _state.update { it.copy(errorMessage = "Elige entre 2 y 36 cuotas") }
+            return
+        }
+        val account = _state.value.activeAccounts.firstOrNull { it.id == accountId }
+        if (account == null) {
+            _state.update { it.copy(errorMessage = "Selecciona una cuenta válida") }
+            return
+        }
+
+        val financed = total - initial
+        val installmentAmount = financed.divide(
+            BigDecimal.fromInt(installmentCount),
+            DecimalMode(decimalPrecision = 12, roundingMode = RoundingMode.ROUND_HALF_AWAY_FROM_ZERO, scale = 2L),
+        )
+        if (installmentAmount <= BigDecimal.ZERO) {
+            _state.update { it.copy(errorMessage = "Cada cuota debe ser mayor a cero") }
+            return
+        }
+
+        val cleanProvider = provider.trim().ifEmpty { "Cuotas" }
+        val templateName = "$cleanProvider · $cleanConcept"
+
+        viewModelScope.launch {
+            val now = Clock.System.now()
+            val today = todayLocalDate()
+            val firstDue = when (frequency) {
+                RecurringFrequency.BIWEEKLY -> today.plus(14, DateTimeUnit.DAY)
+                RecurringFrequency.WEEKLY -> today.plus(7, DateTimeUnit.DAY)
+                else -> today.plus(1, DateTimeUnit.MONTH)
+            }
+            val endDate = when (frequency) {
+                RecurringFrequency.BIWEEKLY -> firstDue.plus((installmentCount - 1) * 14, DateTimeUnit.DAY)
+                RecurringFrequency.WEEKLY -> firstDue.plus((installmentCount - 1) * 7, DateTimeUnit.DAY)
+                else -> firstDue.plus(installmentCount - 1, DateTimeUnit.MONTH)
+            }
+
+            if (initial > BigDecimal.ZERO) {
+                val entryId = Uuid.random().toString()
+                val roundedInitial = initial.roundToDigitPositionAfterDecimalPoint(2, RoundingMode.ROUND_HALF_AWAY_FROM_ZERO)
+                val entry = LedgerEntry(
+                    id = entryId,
+                    entryType = EntryType.EXPENSE,
+                    postings = listOf(
+                        Posting(
+                            id = Uuid.random().toString(),
+                            ledgerEntryId = entryId,
+                            accountId = account.id,
+                            amount = roundedInitial.negate(),
+                            currency = account.currency,
+                        ),
+                    ),
+                    occurredAt = now,
+                    recordedAt = now,
+                    payee = "$templateName (Inicial)",
+                    note = "Inicial $cleanProvider · $installmentCount cuotas pendientes",
+                    categoryId = categoryId,
+                )
+                runCatching { createTransaction(entry) }
+            }
+
+            val result = createTemplate(
+                id = "bnpl-${now.toEpochMilliseconds()}",
+                name = templateName,
+                description = "CUOTAS · $cleanProvider · $installmentCount cuotas",
+                amount = Money(installmentAmount, account.currency),
+                sourceId = account.id,
+                destinationId = null,
+                categoryId = categoryId,
+                startDate = firstDue,
+                endDate = endDate,
+                frequency = frequency,
+                now = now,
+            )
+            when (result) {
+                is CreateRecurringTemplateUseCase.Result.Created -> {
+                    _state.update {
+                        it.copy(
+                            statusMessage = "Plan de $installmentCount cuotas creado",
+                            errorMessage = null,
+                        )
+                    }
+                    refresh()
+                    onSuccess()
+                }
+                else -> {
+                    _state.update { it.copy(errorMessage = "No se pudo crear el plan de cuotas") }
                 }
             }
         }

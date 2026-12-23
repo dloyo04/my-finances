@@ -60,15 +60,20 @@ import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.HeaderCreatePill
+import com.nomoney.ui.button.TextButton
+import com.nomoney.ui.detail.DetailRow
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import com.nomoney.ui.modal.NothingFullScreenForm
+import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Clock
 
 private val cardInternalPadding: Dp = 20.dp
 private val headerButtonSize: Dp = 40.dp
@@ -90,8 +95,8 @@ fun GoalsRoute(
         state = state,
         onBack = onBack,
         onSelectFilter = viewModel::selectFilter,
-        onCreateGoal = { name, rawTarget, currencyCode, linkedAccountId, monthsAhead, onSuccess ->
-            viewModel.create(name, rawTarget, currencyCode, linkedAccountId, monthsAhead) {
+        onCreateGoal = { name, rawTarget, currencyCode, linkedAccountId, targetDate, onSuccess ->
+            viewModel.create(name, rawTarget, currencyCode, linkedAccountId, targetDate) {
                 feedback.success("Meta creada")
                 onSuccess()
             }
@@ -126,7 +131,7 @@ fun GoalsScreen(
         rawTarget: String,
         currencyCode: CurrencyCode,
         linkedAccountId: String?,
-        monthsAhead: Int?,
+        targetDate: LocalDate?,
         onSuccess: () -> Unit,
     ) -> Unit,
     onEditGoal: (
@@ -241,6 +246,12 @@ fun GoalsScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (state.goals.any { it.item.state == GoalState.Active && it.item.currentAmount == null }) {
+                        BasicText(
+                            text = "Total parcial: hay metas con progreso no disponible",
+                            style = typography.caption.copy(color = colors.onSurfaceVariant),
+                        )
+                    }
                     val targetText = if (state.activeTargetTotal.amount > BigDecimal.ZERO) {
                         " de ${formatMoneyPlain(state.activeTargetTotal)} objetivo"
                     } else {
@@ -365,8 +376,8 @@ fun GoalsScreen(
                 defaultCurrency = state.baseCurrency,
                 accounts = state.activeAccounts,
                 errorMessage = state.errorMessage,
-                onSave = { name, target, currency, linkedAccountId, monthsAhead ->
-                    onCreateGoal(name, target, currency, linkedAccountId, monthsAhead) {
+                onSave = { name, target, currency, linkedAccountId, targetDate ->
+                    onCreateGoal(name, target, currency, linkedAccountId, targetDate) {
                         showCreateSheet = false
                     }
                 },
@@ -458,6 +469,7 @@ private fun GoalCard(
     val badgeText = when {
         goal.state == GoalState.Completed -> "COMPLETADA"
         goal.state == GoalState.Archived -> "ARCHIVADA"
+        goal.percentComplete == null -> "NO DISPONIBLE"
         goal.isOverdue -> "VENCIDA"
         else -> "$percentInt%"
     }
@@ -532,7 +544,7 @@ private fun GoalCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BasicText(
-                    text = formatMoneyPlain(goal.currentAmount),
+                    text = goal.currentAmount?.let { formatMoneyPlain(it) } ?: "Progreso no disponible",
                     style = typography.display.copy(
                         fontSize = cardAmountSize,
                         color = if (goal.state == GoalState.Completed) semantic.income.fg else colors.onSurface,
@@ -545,7 +557,7 @@ private fun GoalCard(
                     style = typography.caption.copy(color = colors.onSurfaceVariant),
                 )
             }
-            if (goal.state == GoalState.Active && enriched.remainingAmount.amount > BigDecimal.ZERO) {
+            if (goal.state == GoalState.Active && enriched.remainingAmount != null && enriched.remainingAmount.amount > BigDecimal.ZERO) {
                 Column(horizontalAlignment = Alignment.End) {
                     BasicText(text = "FALTAN", style = typography.monoLabel.copy(color = colors.onSurface3))
                     BasicText(
@@ -556,8 +568,15 @@ private fun GoalCard(
             }
         }
 
+        if (goal.currentAmount == null) {
+            BasicText(
+                text = "Revisa las monedas de los aportes o la cuenta vinculada",
+                style = typography.caption.copy(color = colors.onSurfaceVariant),
+            )
+        }
+
         // Smooth rounded progress bar
-        Box(
+        if (goal.percentComplete != null) Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(8.dp)
@@ -767,7 +786,7 @@ private fun GoalDetailAndEditSheetContent(
             )
         } else {
             BasicText(
-                text = "${formatMoneyPlain(goal.currentAmount)} / ${formatMoneyPlain(goal.targetAmount)}",
+                text = "${goal.currentAmount?.let { formatMoneyPlain(it) } ?: "Progreso no disponible"} / ${formatMoneyPlain(goal.targetAmount)}",
                 style = typography.display.copy(fontSize = 28.sp, color = colors.onSurface),
             )
 
@@ -848,7 +867,7 @@ private fun CreateGoalSheetContent(
         rawTarget: String,
         currency: CurrencyCode,
         linkedAccountId: String?,
-        monthsAhead: Int?,
+        targetDate: LocalDate?,
     ) -> Unit,
 ) {
     val colors = NoMoneyTheme.colors
@@ -862,7 +881,12 @@ private fun CreateGoalSheetContent(
     var isLinkedMode by remember { mutableStateOf(false) }
     var selectedCurrency by remember { mutableStateOf(defaultCurrency) }
     var selectedAccountId by remember(accounts) { mutableStateOf(accounts.firstOrNull()?.id) }
-    var monthsAhead by remember { mutableStateOf<Int?>(6) }
+    var targetDate by remember {
+        mutableStateOf<LocalDate?>(
+            Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date.plus(DatePeriod(months = 6)),
+        )
+    }
+    val openDatePicker = rememberGoalDatePickerLauncher(targetDate) { targetDate = it }
 
     val effectiveCurrency = if (isLinkedMode) {
         accounts.firstOrNull { it.id == selectedAccountId }?.currency ?: selectedCurrency
@@ -1002,29 +1026,18 @@ private fun CreateGoalSheetContent(
             )
         }
 
-        BasicText(text = "PLAZO ESTIMADO", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
-            listOf(null to "Sin fecha", 3 to "3 meses", 6 to "6 meses", 12 to "1 año").forEach { (months, label) ->
-                val selected = monthsAhead == months
-                Box(
-                    modifier = Modifier
-                        .clip(shapes.pill)
-                        .background(if (selected) colors.surface3 else colors.surfaceVariant)
-                        .clickable { monthsAhead = months }
-                        .padding(horizontal = spacing.md, vertical = spacing.sm),
-                ) {
-                    BasicText(
-                        text = label,
-                        style = typography.label.copy(
-                            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                        ),
-                    )
+        DetailRow(
+            label = "PLAZO ESTIMADO",
+            value = targetDate?.toString() ?: "Sin fecha",
+            showDivider = false,
+            onClick = openDatePicker,
+            trailing = {
+                if (targetDate != null) {
+                    TextButton(label = "Sin fecha", onClick = { targetDate = null })
                 }
-            }
-        }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         if (errorMessage != null) {
             BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
@@ -1038,7 +1051,7 @@ private fun CreateGoalSheetContent(
                     target,
                     effectiveCurrency,
                     if (isLinkedMode) selectedAccountId else null,
-                    monthsAhead,
+                    targetDate,
                 )
             },
             enabled = name.isNotBlank() && target.isNotBlank(),

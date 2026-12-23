@@ -104,6 +104,22 @@ fun RecurringRoute(
                 onSuccess()
             }
         },
+        onCreateInstallmentPlan = { provider, concept, rawTotal, rawInitial, count, frequency, accountId, categoryId, onSuccess ->
+            viewModel.createInstallmentPlan(
+                provider = provider,
+                concept = concept,
+                rawTotal = rawTotal,
+                rawInitial = rawInitial,
+                installmentCount = count,
+                frequency = frequency,
+                accountId = accountId,
+                categoryId = categoryId,
+            ) {
+                feedback.success("Plan de $count cuotas creado")
+                onMutated()
+                onSuccess()
+            }
+        },
         onEdit = { templateId, name, rawAmount, currency, categoryId, frequency, onSuccess ->
             viewModel.edit(templateId, name, rawAmount, currency, categoryId, frequency) {
                 feedback.success("Recurrente actualizado")
@@ -141,6 +157,17 @@ fun RecurringScreen(
         frequency: RecurringFrequency,
         onSuccess: () -> Unit,
     ) -> Unit,
+    onCreateInstallmentPlan: (
+        provider: String,
+        concept: String,
+        rawTotal: String,
+        rawInitial: String,
+        installmentCount: Int,
+        frequency: RecurringFrequency,
+        accountId: String,
+        categoryId: String?,
+        onSuccess: () -> Unit,
+    ) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
     onEdit: (
         templateId: String,
         name: String,
@@ -168,6 +195,9 @@ fun RecurringScreen(
     val filteredItems = remember(state.items, state.filter) {
         when (state.filter) {
             RecurringFilter.ACTIVE -> state.items.filter { it.status == RecurringTemplateStatus.ACTIVE }
+            RecurringFilter.INSTALLMENTS -> state.items.filter {
+                it.status == RecurringTemplateStatus.ACTIVE && it.endDate != null
+            }
             RecurringFilter.PAUSED -> state.items.filter { it.status == RecurringTemplateStatus.PAUSED }
             RecurringFilter.HISTORY -> state.items.filter {
                 it.status == RecurringTemplateStatus.COMPLETED || it.status == RecurringTemplateStatus.CANCELLED
@@ -175,10 +205,18 @@ fun RecurringScreen(
         }
     }
     val dueNowItems = remember(filteredItems, state.filter) {
-        if (state.filter == RecurringFilter.ACTIVE) filteredItems.filter { it.isDueNow } else emptyList()
+        if (state.filter == RecurringFilter.ACTIVE || state.filter == RecurringFilter.INSTALLMENTS) {
+            filteredItems.filter { it.isDueNow }
+        } else {
+            emptyList()
+        }
     }
     val upcomingItems = remember(filteredItems, state.filter) {
-        if (state.filter == RecurringFilter.ACTIVE) filteredItems.filterNot { it.isDueNow } else filteredItems
+        if (state.filter == RecurringFilter.ACTIVE || state.filter == RecurringFilter.INSTALLMENTS) {
+            filteredItems.filterNot { it.isDueNow }
+        } else {
+            filteredItems
+        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -433,7 +471,7 @@ fun RecurringScreen(
 
         NothingFullScreenForm(
             visible = showCreateSheet,
-            title = "NUEVO RECURRENTE",
+            title = "NUEVO RECURRENTE / CUOTAS",
             onDismiss = { showCreateSheet = false },
         ) {
             CreateRecurringSheetContent(
@@ -442,6 +480,20 @@ fun RecurringScreen(
                 errorMessage = state.errorMessage,
                 onSave = { name, amount, direction, accountId, categoryId, frequency ->
                     onCreate(name, amount, direction, accountId, categoryId, frequency) {
+                        showCreateSheet = false
+                    }
+                },
+                onSaveInstallmentPlan = { provider, concept, rawTotal, rawInitial, count, frequency, accountId, categoryId ->
+                    onCreateInstallmentPlan(
+                        provider,
+                        concept,
+                        rawTotal,
+                        rawInitial,
+                        count,
+                        frequency,
+                        accountId,
+                        categoryId,
+                    ) {
                         showCreateSheet = false
                     }
                 },
@@ -518,6 +570,9 @@ private fun RecurringTemplateCard(
                     MetaBadge(icon = PhosphorIcons.Regular.Tag, text = item.categoryName)
                 }
                 MetaBadge(icon = PhosphorIcons.Regular.Bank, text = item.accountName)
+                if (!item.installmentBadge.isNullOrBlank()) {
+                    MetaBadge(icon = PhosphorIcons.Regular.Repeat, text = item.installmentBadge)
+                }
             }
             Box(
                 modifier = Modifier
@@ -661,6 +716,16 @@ private fun CreateRecurringSheetContent(
         categoryId: String?,
         frequency: RecurringFrequency,
     ) -> Unit,
+    onSaveInstallmentPlan: (
+        provider: String,
+        concept: String,
+        rawTotal: String,
+        rawInitial: String,
+        installmentCount: Int,
+        frequency: RecurringFrequency,
+        accountId: String,
+        categoryId: String?,
+    ) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onClose: () -> Unit,
 ) {
     val colors = NoMoneyTheme.colors
@@ -669,15 +734,27 @@ private fun CreateRecurringSheetContent(
     val shapes = NoMoneyTheme.shapes
     val typography = NoMoneyTheme.typography
 
+    var isInstallmentMode by remember { mutableStateOf(false) }
+    var bnplProvider by remember { mutableStateOf("Cashea") }
+    var bnplConcept by remember { mutableStateOf("") }
+    var bnplTotal by remember { mutableStateOf("") }
+    var bnplInitial by remember { mutableStateOf("") }
+    var bnplCount by remember { mutableStateOf(3) }
+    var bnplFrequency by remember { mutableStateOf(RecurringFrequency.BIWEEKLY) }
+
     var direction by remember { mutableStateOf(EntryDirection.EXPENSE) }
     var name by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var selectedAccountId by remember(accounts) { mutableStateOf(accounts.firstOrNull()?.id) }
-    val matchingCategories = remember(categories, direction) {
+    val matchingCategories = remember(categories, direction, isInstallmentMode) {
         categories.filter { cat ->
-            when (direction) {
-                EntryDirection.EXPENSE -> cat.kind == CategoryKind.EXPENSE || cat.kind == CategoryKind.BOTH
-                EntryDirection.INCOME -> cat.kind == CategoryKind.INCOME || cat.kind == CategoryKind.BOTH
+            if (isInstallmentMode) {
+                cat.kind == CategoryKind.EXPENSE || cat.kind == CategoryKind.BOTH
+            } else {
+                when (direction) {
+                    EntryDirection.EXPENSE -> cat.kind == CategoryKind.EXPENSE || cat.kind == CategoryKind.BOTH
+                    EntryDirection.INCOME -> cat.kind == CategoryKind.INCOME || cat.kind == CategoryKind.BOTH
+                }
             }
         }
     }
@@ -696,6 +773,249 @@ private fun CreateRecurringSheetContent(
             )
             TonalButton(label = "Cerrar", onClick = onClose, modifier = Modifier.fillMaxWidth())
         } else {
+            // Mode switcher: Standard Recurring vs BNPL / Installments (Cashea, Krece, Cards)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shapes.pill)
+                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf(false to "Recurrente", true to "Cuotas / BNPL").forEach { (bnpl, label) ->
+                    val selected = isInstallmentMode == bnpl
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(shapes.pill)
+                            .background(if (selected) colors.primary.copy(alpha = 0.70f) else Color.Transparent)
+                            .clickable { isInstallmentMode = bnpl }
+                            .padding(vertical = spacing.sm),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = label.uppercase(),
+                            style = typography.monoLabel.copy(
+                                color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
+                            ),
+                        )
+                    }
+                }
+            }
+
+            if (isInstallmentMode) {
+                // Provider quick presets
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    BasicText(
+                        text = "PLATAFORMA / TARJETA",
+                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        listOf(
+                            Triple("Cashea", 3, RecurringFrequency.BIWEEKLY),
+                            Triple("Krece", 3, RecurringFrequency.BIWEEKLY),
+                            Triple("Tarjeta", 6, RecurringFrequency.MONTHLY),
+                            Triple("Otro", 4, RecurringFrequency.BIWEEKLY),
+                        ).forEach { (prov, defaultCount, defaultFreq) ->
+                            val selected = bnplProvider == prov
+                            Box(
+                                modifier = Modifier
+                                    .clip(shapes.pill)
+                                    .background(
+                                        if (selected) colors.primary.copy(alpha = 0.70f)
+                                        else colors.surfaceVariant.copy(alpha = 0.40f),
+                                    )
+                                    .clickable {
+                                        bnplProvider = prov
+                                        bnplCount = defaultCount
+                                        bnplFrequency = defaultFreq
+                                    }
+                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
+                            ) {
+                                BasicText(
+                                    text = prov,
+                                    style = typography.caption.copy(
+                                        color = if (selected) onColorFor(colors.primary) else colors.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                FormTextField(
+                    label = "CONCEPTO DE LA COMPRA",
+                    value = bnplConcept,
+                    placeholder = "Ej. Zapatos, Teléfono, Mercado...",
+                    onValueChange = { bnplConcept = it },
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        FormTextField(
+                            label = "TOTAL (${selectedAccount?.currency?.value ?: "USD"})",
+                            value = bnplTotal,
+                            placeholder = "100.00",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = { bnplTotal = it },
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        FormTextField(
+                            label = "INICIAL HOY",
+                            value = bnplInitial,
+                            placeholder = "40.00 (opc.)",
+                            keyboardType = KeyboardType.Decimal,
+                            onValueChange = { bnplInitial = it },
+                        )
+                    }
+                }
+
+                // Installment count + frequency
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    BasicText(
+                        text = "NÚMERO DE CUOTAS Y FRECUENCIA",
+                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        listOf(2, 3, 4, 6, 12).forEach { count ->
+                            val selected = bnplCount == count
+                            Box(
+                                modifier = Modifier
+                                    .clip(shapes.pill)
+                                    .background(
+                                        if (selected) colors.primary.copy(alpha = 0.70f)
+                                        else colors.surfaceVariant.copy(alpha = 0.40f),
+                                    )
+                                    .clickable { bnplCount = count }
+                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
+                            ) {
+                                BasicText(
+                                    text = "${count}x",
+                                    style = typography.monoLabel.copy(
+                                        color = if (selected) onColorFor(colors.primary) else colors.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+                        listOf(
+                            RecurringFrequency.BIWEEKLY to "Quincenal",
+                            RecurringFrequency.MONTHLY to "Mensual",
+                        ).forEach { (freq, label) ->
+                            val selected = bnplFrequency == freq
+                            Box(
+                                modifier = Modifier
+                                    .clip(shapes.pill)
+                                    .background(
+                                        if (selected) colors.onSurface
+                                        else colors.surfaceVariant.copy(alpha = 0.40f),
+                                    )
+                                    .clickable { bnplFrequency = freq }
+                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
+                            ) {
+                                BasicText(
+                                    text = label,
+                                    style = typography.caption.copy(
+                                        color = if (selected) colors.background else colors.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Live BigDecimal installment preview
+                val previewTotal = runCatching {
+                    com.ionspin.kotlin.bignum.decimal.BigDecimal.parseString(bnplTotal.trim().replace(',', '.'))
+                }.getOrNull()
+                val previewInitial = if (bnplInitial.isBlank()) {
+                    com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO
+                } else {
+                    runCatching {
+                        com.ionspin.kotlin.bignum.decimal.BigDecimal.parseString(bnplInitial.trim().replace(',', '.'))
+                    }.getOrNull() ?: com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO
+                }
+                if (previewTotal != null && previewTotal > previewInitial && selectedAccount != null) {
+                    val perInstallment = (previewTotal - previewInitial).divide(
+                        com.ionspin.kotlin.bignum.decimal.BigDecimal.fromInt(bnplCount),
+                        com.ionspin.kotlin.bignum.decimal.DecimalMode(
+                            decimalPrecision = 12,
+                            roundingMode = com.ionspin.kotlin.bignum.decimal.RoundingMode.ROUND_HALF_AWAY_FROM_ZERO,
+                            scale = 2L,
+                        ),
+                    )
+                    val formattedQuota = formatPlainMoney(Money(perInstallment, selectedAccount.currency))
+                    val freqWord = if (bnplFrequency == RecurringFrequency.BIWEEKLY) "quincenas" else "meses"
+                    BasicText(
+                        text = "CUOTA ESTIMADA: $formattedQuota × $bnplCount $freqWord",
+                        style = typography.monoLabel.copy(color = colors.primary),
+                    )
+                }
+
+                // Account picker
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    BasicText(
+                        text = "CUENTA DE PAGO",
+                        style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                    ) {
+                        accounts.forEach { acc ->
+                            val selected = acc.id == selectedAccountId
+                            Box(
+                                modifier = Modifier
+                                    .clip(shapes.pill)
+                                    .background(
+                                        if (selected) colors.primary.copy(alpha = 0.70f)
+                                        else colors.surfaceVariant.copy(alpha = 0.40f),
+                                    )
+                                    .clickable { selectedAccountId = acc.id }
+                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
+                            ) {
+                                BasicText(
+                                    text = "${acc.name} (${acc.currency.value})",
+                                    style = typography.caption.copy(
+                                        color = if (selected) onColorFor(colors.primary) else colors.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (errorMessage != null) {
+                    BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
+                }
+
+                FilledButton(
+                    label = "Crear plan de cuotas",
+                    onClick = {
+                        val accId = selectedAccountId ?: return@FilledButton
+                        onSaveInstallmentPlan(
+                            bnplProvider,
+                            bnplConcept,
+                            bnplTotal,
+                            bnplInitial,
+                            bnplCount,
+                            bnplFrequency,
+                            accId,
+                            selectedCategoryId,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -871,8 +1191,47 @@ private fun CreateRecurringSheetContent(
                 enabled = name.isNotBlank() && amount.isNotBlank() && selectedAccountId != null,
                 modifier = Modifier.fillMaxWidth(),
             )
+            }
         }
         Spacer(modifier = Modifier.height(dockClearance))
+    }
+}
+
+@Composable
+private fun FormTextField(
+    label: String,
+    value: String,
+    placeholder: String,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    onValueChange: (String) -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val shapes = NoMoneyTheme.shapes
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        BasicText(text = label, style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shapes.card)
+                .background(colors.surfaceVariant.copy(alpha = 0.40f))
+                .padding(horizontal = spacing.md, vertical = spacing.md),
+        ) {
+            if (value.isEmpty()) {
+                BasicText(text = placeholder, style = typography.body.copy(color = colors.onSurfaceVariant))
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                textStyle = typography.bodyStrong.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

@@ -16,7 +16,7 @@ enum class GoalsFilter(val label: String, val state: GoalState) {
 
 data class GoalEnrichedItem(
     val item: GoalListItem,
-    val remainingAmount: Money,
+    val remainingAmount: Money?,
     val averageMonthlyContribution: Money? = null,
     val estimatedCompletionDate: LocalDate? = null,
     val requiredMonthlyToHitTarget: Money? = null,

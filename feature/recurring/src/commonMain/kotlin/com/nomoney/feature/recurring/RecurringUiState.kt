@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
 
 enum class RecurringFilter(val label: String) {
     ACTIVE("Activas"),
+    INSTALLMENTS("Cuotas"),
     PAUSED("Pausadas"),
     HISTORY("Historial"),
 }
@@ -26,6 +27,8 @@ data class RecurringRowItem(
     val categoryId: String?,
     val categoryName: String?,
     val nextDate: LocalDate,
+    val endDate: LocalDate? = null,
+    val installmentBadge: String? = null,
     val daysUntilNext: Int,
     val isDueNow: Boolean,
 )

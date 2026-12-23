@@ -17,6 +17,7 @@ val recurringFeatureModule = module {
             resumeTemplate = get(),
             cancelTemplate = get(),
             processDueTemplates = get(),
+            createTransaction = get(),
         )
     }
 }
