@@ -134,9 +134,6 @@ class DashboardScreenshotTest {
             }
         }
 
-        // Lets the donut's entrance sweep (an `Animatable` driven by the
-        // Compose test clock) settle before the capture, same reasoning as
-        // `DonutChartScreenshotTest`.
         composeTestRule.waitForIdle()
         composeTestRule.onRoot().captureRoboImage()
     }

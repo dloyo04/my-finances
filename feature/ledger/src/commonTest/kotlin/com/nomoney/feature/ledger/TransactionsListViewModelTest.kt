@@ -1,10 +1,15 @@
 package com.nomoney.feature.ledger
 
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.nomoney.ledger.domain.DebtFilter
+import com.nomoney.ledger.domain.DebtInfo
+import com.nomoney.ledger.domain.DebtDirection
+import com.nomoney.ledger.domain.DebtStatus
 import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.ReconciliationStatus
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
+import com.nomoney.reporting.domain.TransactionAccount
 import com.nomoney.reporting.domain.TransactionListItem
 import com.nomoney.reporting.domain.TransactionSubtitle
 import kotlinx.coroutines.CancellationException
@@ -67,6 +72,65 @@ class TransactionsListViewModelTest {
         loadTransactionsList: LoadTransactionsList,
         today: () -> LocalDate = { fixedToday },
     ) = TransactionsListViewModel(loadTransactionsList = loadTransactionsList, today = today, timeZone = utc)
+
+    @Test
+    fun `account identities select multiple banks and either transfer endpoint alongside search`() = runTest(dispatcher) {
+        val first = TransactionAccount("a", "Bank")
+        val duplicate = TransactionAccount("b", "Bank")
+        val third = TransactionAccount("c", "Other")
+        val vm = viewModel(loadTransactionsList = {
+            listOf(
+                item("one", payee = "Match").copy(accounts = listOf(first)),
+                item("two", payee = "Match").copy(accounts = listOf(duplicate)),
+                item("transfer", payee = "Match").copy(accounts = listOf(duplicate, third)),
+                item("hidden", payee = "Else").copy(accounts = listOf(first)),
+            )
+        })
+        advanceUntilIdle()
+        vm.onQueryChange("Match")
+        vm.onAccountIdToggled("a")
+        assertEquals(listOf("one"), (vm.state.value as TransactionsListUiState.Populated).sections.single().items.map { it.id })
+        vm.onAccountIdToggled("c")
+        val state = vm.state.value as TransactionsListUiState.Populated
+        assertEquals(setOf("a", "c"), state.selectedAccountIds)
+        assertEquals(listOf("one", "transfer"), state.sections.single().items.map { it.id })
+        assertEquals(3, state.accountOptions.size)
+        vm.onAccountIdToggled("a")
+        assertEquals(listOf("transfer"), (vm.state.value as TransactionsListUiState.Populated).sections.single().items.map { it.id })
+        vm.clearAllFilters()
+        assertEquals(4, (vm.state.value as TransactionsListUiState.Populated).sections.single().items.size)
+    }
+
+    @Test
+    fun `account clear preserves query tag and debt filters across refresh`() = runTest(dispatcher) {
+        val debt = DebtInfo(DebtDirection.OWE, "Persona", DebtStatus.OPEN, null)
+        val a = TransactionAccount("a", "Banco A")
+        val b = TransactionAccount("b", "Banco B")
+        val vm = viewModel(loadTransactionsList = {
+            listOf(
+                item("one", payee = "Pago").copy(accounts = listOf(a), tags = listOf("hogar"), debtInfo = debt),
+                item("two", payee = "Pago").copy(accounts = listOf(b), tags = listOf("hogar"), debtInfo = debt),
+                item("other", payee = "Pago").copy(accounts = listOf(b), tags = listOf("hogar")),
+            )
+        })
+        advanceUntilIdle()
+        vm.onQueryChange("Pago")
+        vm.onTagSelected("hogar")
+        vm.onDebtFilterChange(DebtFilter.ONLY_DEBT)
+        vm.onAccountIdToggled("a")
+        vm.refresh()
+        advanceUntilIdle()
+        var state = vm.state.value as TransactionsListUiState.Populated
+        assertEquals(setOf("a"), state.selectedAccountIds)
+        assertEquals(listOf("one"), state.sections.single().items.map { it.id })
+        vm.clearAccountFilter()
+        state = vm.state.value as TransactionsListUiState.Populated
+        assertEquals(emptySet(), state.selectedAccountIds)
+        assertEquals("Pago", state.query)
+        assertEquals("hogar", state.selectedTag)
+        assertEquals(DebtFilter.ONLY_DEBT, state.debtFilter)
+        assertEquals(listOf("one", "two"), state.sections.single().items.map { it.id })
+    }
 
     @Test
     fun `starts Loading before the query has a chance to resolve`() {
@@ -184,7 +248,10 @@ class TransactionsListViewModelTest {
 
         vm.onQueryChange("zzz")
 
-        assertEquals(TransactionsListUiState.EmptySearch("zzz"), vm.state.value)
+        assertEquals(
+            TransactionsListUiState.EmptySearch("zzz", availableAccounts = listOf("Efectivo")),
+            vm.state.value,
+        )
     }
 
     @Test

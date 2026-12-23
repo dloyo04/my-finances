@@ -1,7 +1,9 @@
 package com.nomoney.feature.ledger
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -9,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +25,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,6 +45,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +62,7 @@ import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.CaretLeft
 import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.Check
 import com.adamglin.phosphoricons.regular.FunnelX
 import com.adamglin.phosphoricons.regular.ListBullets
 import com.adamglin.phosphoricons.regular.Wallet
@@ -73,9 +87,11 @@ import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.reporting.domain.TransactionListItem
+import com.nomoney.reporting.domain.TransactionAccount
 import com.nomoney.ui.badge.StatusBadge
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.chip.Chip
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.divider.NothingDottedVerticalDivider
 import com.nomoney.ui.field.NoMoneyTextField
@@ -93,6 +109,13 @@ private enum class MovementsViewMode { LIST, CALENDAR }
 
 private val movementsRatioMode = DecimalMode(decimalPrecision = 8, roundingMode = RoundingMode.ROUND_HALF_AWAY_FROM_ZERO)
 private val movementsHeatmapDotSize = 36.dp
+
+/** Limits the floating menu so long account lists remain scrollable. */
+private val accountMenuMaxHeight = 240.dp
+/** Gives account names room within a narrow viewport. */
+private val accountMenuMinWidth = 220.dp
+/** Keeps each menu choice comfortably tappable. */
+private val accountMenuRowMinHeight = 48.dp
 
 /**
  * Applied to each row, so [TransactionsListScreenBehaviorTest] can count the rendered rows
@@ -121,6 +144,9 @@ fun TransactionsListScreen(
     modifier: Modifier = Modifier,
     onDebtFilterChange: (DebtFilter) -> Unit = {},
     onTagSelected: (String?) -> Unit = {},
+    onAccountSelected: (String?) -> Unit = {},
+    onAccountIdToggled: (String) -> Unit = {},
+    onClearAccounts: () -> Unit = {},
     onClearFilters: () -> Unit = { onQueryChange("") },
     onAddEntry: () -> Unit = {},
     onEntryClick: (String) -> Unit = {},
@@ -155,10 +181,14 @@ fun TransactionsListScreen(
                 debtFilter = state.debtFilter,
                 selectedTag = state.selectedTag,
                 availableTags = state.availableTags,
+                selectedAccountIds = state.selectedAccountIds,
+                accountOptions = state.accountOptions,
                 viewMode = viewMode,
                 onQueryChange = onQueryChange,
                 onDebtFilterChange = onDebtFilterChange,
                 onTagSelected = onTagSelected,
+                onAccountIdToggled = onAccountIdToggled,
+                onClearAccounts = onClearAccounts,
                 onClearFilters = onClearFilters,
                 onEntryClick = onEntryClick,
                 modifier = Modifier.weight(1f),
@@ -169,10 +199,14 @@ fun TransactionsListScreen(
                 debtFilter = state.debtFilter,
                 selectedTag = state.selectedTag,
                 availableTags = state.availableTags,
+                selectedAccountIds = state.selectedAccountIds,
+                accountOptions = state.accountOptions,
                 viewMode = viewMode,
                 onQueryChange = onQueryChange,
                 onDebtFilterChange = onDebtFilterChange,
                 onTagSelected = onTagSelected,
+                onAccountIdToggled = onAccountIdToggled,
+                onClearAccounts = onClearAccounts,
                 onClearFilters = onClearFilters,
                 onEntryClick = onEntryClick,
                 modifier = Modifier.weight(1f),
@@ -287,10 +321,14 @@ private fun TransactionsListSearchableState(
     debtFilter: DebtFilter,
     selectedTag: String?,
     availableTags: List<String>,
+    selectedAccountIds: Set<String>,
+    accountOptions: List<TransactionAccount>,
     viewMode: MovementsViewMode,
     onQueryChange: (String) -> Unit,
     onDebtFilterChange: (DebtFilter) -> Unit,
     onTagSelected: (String?) -> Unit,
+    onAccountIdToggled: (String) -> Unit,
+    onClearAccounts: () -> Unit,
     onClearFilters: () -> Unit,
     onEntryClick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -381,6 +419,10 @@ private fun TransactionsListSearchableState(
             }
         }
 
+        if (accountOptions.isNotEmpty() || selectedAccountIds.isNotEmpty()) {
+            AccountFilterMenu(accountOptions, selectedAccountIds, onAccountIdToggled, onClearAccounts)
+        }
+
         AnimatedContent(
             targetState = state,
             contentKey = { it is TransactionsListUiState.Populated },
@@ -402,6 +444,96 @@ private fun TransactionsListSearchableState(
                 )
                 else -> Unit
             }
+        }
+    }
+}
+
+/** The kit has no anchored multi-select menu; its chip and theme surface provide the chrome. */
+@Composable
+private fun AccountFilterMenu(
+    accounts: List<TransactionAccount>,
+    selectedIds: Set<String>,
+    onToggle: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var anchorHeight by remember { mutableIntStateOf(0) }
+    val spacing = NoMoneyTheme.spacing
+    val style = LocalSurfaceStyle.current
+    val duplicateNames = accounts.groupingBy { it.name }.eachCount()
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = expanded
+    val motion = NoMoneyTheme.motion
+
+    Box(Modifier.onSizeChanged { anchorHeight = it.height }) {
+        Chip(
+            label = if (selectedIds.isEmpty()) "TODOS LOS BANCOS ▾" else "BANCOS: ${selectedIds.size} ▾",
+            selected = selectedIds.isNotEmpty(),
+            onClick = { expanded = !expanded },
+            modifier = Modifier.semantics { stateDescription = if (expanded) "Expandido" else "Contraído" },
+        )
+        if (visibility.currentState || visibility.targetState) {
+            Popup(
+                alignment = Alignment.TopStart,
+                offset = IntOffset(0, anchorHeight),
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                AnimatedVisibility(
+                    visibleState = visibility,
+                    enter = fadeIn(tween(motion.quick, easing = motion.enter)),
+                    exit = fadeOut(tween(motion.quick, easing = motion.exit)),
+                ) {
+                    Column(
+                        modifier = Modifier.widthIn(min = accountMenuMinWidth).heightIn(max = accountMenuMaxHeight)
+                            .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Modal))
+                            .verticalScroll(rememberScrollState()).padding(spacing.sm),
+                    ) {
+                        AccountFilterOption("Todos los bancos", selectedIds.isEmpty(), onClear)
+                        accounts.forEachIndexed { index, account ->
+                            NothingDottedHorizontalDivider(modifier = Modifier.padding(horizontal = spacing.sm))
+                            val number = accounts.take(index + 1).count { it.name == account.name }
+                            val label = if ((duplicateNames[account.name] ?: 0) > 1) "${account.name} ($number)" else account.name
+                            AccountFilterOption(label, account.id in selectedIds) { onToggle(account.id) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountFilterOption(label: String, selected: Boolean, onClick: () -> Unit) {
+    val spacing = NoMoneyTheme.spacing
+    val colors = NoMoneyTheme.colors
+    val typography = NoMoneyTheme.typography
+    val motion = NoMoneyTheme.motion
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = accountMenuRowMinHeight)
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
+            .padding(horizontal = spacing.md, vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .background(if (selected) colors.primary else colors.surface3, CircleShape),
+        )
+        BasicText(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = (if (selected) typography.bodyStrong else typography.body).copy(
+                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            ),
+        )
+        AnimatedVisibility(
+            visible = selected,
+            enter = fadeIn(tween(motion.quick, easing = motion.enter)),
+            exit = fadeOut(tween(motion.quick, easing = motion.exit)),
+        ) {
+            NoMoneyIcon(PhosphorIcons.Regular.Check, contentDescription = null, tint = colors.primary, size = 16.dp)
         }
     }
 }

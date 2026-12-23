@@ -46,10 +46,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.ArrowDownLeft
+import com.adamglin.phosphoricons.regular.ArrowUpRight
 import com.adamglin.phosphoricons.regular.ArrowsLeftRight
 import com.adamglin.phosphoricons.regular.CaretDown
+import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.Copy
+import com.adamglin.phosphoricons.regular.DeviceMobile
 import com.adamglin.phosphoricons.regular.Eye
 import com.adamglin.phosphoricons.regular.EyeSlash
+import com.adamglin.phosphoricons.regular.MagnifyingGlass
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.Wallet
@@ -76,6 +82,7 @@ import com.nomoney.reporting.domain.DashboardHome
 import com.nomoney.reporting.domain.RecentEntry
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.feedback.LocalPrivacyHidden
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.divider.NothingDottedVerticalDivider
 import com.nomoney.ui.icon.NoMoneyIcon
@@ -152,16 +159,47 @@ private val consolidationDecimalMode = DecimalMode(
  * - Live rates instrument strip with dotted ticks + Signal Red circular `⇄` disc -> Converter.
  * - Single grouped Recent Movements panel with dotted hairlines (zero stacked card clutter).
  */
+data class DashboardPagoMovilItem(
+    val alias: String,
+    val bank: String,
+    val phone: String,
+    val documentId: String,
+) {
+    fun formattedForShare(): String = buildString {
+        appendLine(alias)
+        appendLine("Banco: $bank")
+        appendLine("Teléfono: $phone")
+        append("Cédula/RIF: $documentId")
+    }
+}
+
+data class DashboardBankDraftItem(
+    val id: String,
+    val bankName: String,
+    val mode: String,
+    val amount: String,
+    val currency: String,
+    val note: String? = null,
+)
+
 @Composable
 fun DashboardScreen(
     state: DashboardUiState,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onAddEntry: () -> Unit = {},
+    onQuickAction: (mode: String) -> Unit = { onAddEntry() },
     onEntryClick: (String) -> Unit = {},
     onSeeAllTransactions: () -> Unit = {},
     onOpenConverter: () -> Unit = {},
     onOpenAccounts: (currencyCode: String?) -> Unit = {},
+    onTogglePrivacy: () -> Unit = {},
+    pagoMovilProfiles: List<DashboardPagoMovilItem> = emptyList(),
+    onCopyText: (String) -> Unit = {},
+    onOpenPendingDrafts: () -> Unit = {},
+    pendingBankDrafts: List<DashboardBankDraftItem> = emptyList(),
+    onConfirmBankDraft: (DashboardBankDraftItem) -> Unit = {},
+    onDismissBankDraft: (String) -> Unit = {},
     ratesStrip: DashboardRatesStrip? = null,
     profiles: List<DashboardProfileOption> = emptyList(),
     activeProfileId: String? = null,
@@ -170,13 +208,18 @@ fun DashboardScreen(
     onArchiveProfile: (String) -> Unit = {},
 ) {
     var profileSheetOpen by remember { mutableStateOf(false) }
+    var pagoMovilSheetOpen by remember { mutableStateOf(false) }
+    var balanceDetailOpen by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         when (state) {
             DashboardUiState.Loading -> Box(modifier = Modifier.fillMaxSize())
             DashboardUiState.Empty -> DashboardEmptyState(
+                pendingCount = pendingBankDrafts.size,
+                onOpenPendingDrafts = onOpenPendingDrafts,
                 onAddEntry = onAddEntry,
                 onOpenConverter = onOpenConverter,
+                onTogglePrivacy = onTogglePrivacy,
                 ratesStrip = ratesStrip,
                 profiles = profiles,
                 activeProfileId = activeProfileId,
@@ -185,6 +228,12 @@ fun DashboardScreen(
             )
             is DashboardUiState.Populated -> DashboardPopulatedState(
                 home = state.home,
+                onQuickAction = onQuickAction,
+                onOpenPagoMovil = { pagoMovilSheetOpen = true },
+                onOpenBalanceDetail = { balanceDetailOpen = true },
+                onTogglePrivacy = onTogglePrivacy,
+                pendingBankDrafts = pendingBankDrafts,
+                onOpenPendingDrafts = onOpenPendingDrafts,
                 onEntryClick = onEntryClick,
                 onSeeAllTransactions = onSeeAllTransactions,
                 onOpenConverter = onOpenConverter,
@@ -196,6 +245,41 @@ fun DashboardScreen(
                 modifier = Modifier.fillMaxSize(),
             )
             DashboardUiState.Failed -> DashboardFailedState(onRetry = onRetry, modifier = Modifier.fillMaxSize())
+        }
+
+        NoMoneyBottomSheet(
+            visible = pagoMovilSheetOpen,
+            onDismiss = { pagoMovilSheetOpen = false },
+        ) {
+            PagoMovilQuickSheetContent(
+                profiles = pagoMovilProfiles,
+                onCopy = { text ->
+                    onCopyText(text)
+                    pagoMovilSheetOpen = false
+                },
+                onManageInConverter = {
+                    pagoMovilSheetOpen = false
+                    onOpenConverter()
+                },
+            )
+        }
+
+        val populatedHome = (state as? DashboardUiState.Populated)?.home
+        NoMoneyBottomSheet(
+            visible = balanceDetailOpen && populatedHome != null,
+            onDismiss = { balanceDetailOpen = false },
+        ) {
+            if (populatedHome != null) {
+                BalanceDetailSheetContent(
+                    home = populatedHome,
+                    ratesStrip = ratesStrip,
+                    privacyHidden = LocalPrivacyHidden.current,
+                    onOpenAccounts = {
+                        balanceDetailOpen = false
+                        onOpenAccounts(null)
+                    },
+                )
+            }
         }
 
         NoMoneyBottomSheet(
@@ -223,6 +307,7 @@ fun DashboardScreen(
 private fun DashboardHeader(
     privacyHidden: Boolean,
     onTogglePrivacy: () -> Unit,
+    onSearchClick: (() -> Unit)? = null,
     profiles: List<DashboardProfileOption>,
     activeProfileId: String?,
     onOpenProfileSwitcher: () -> Unit,
@@ -287,20 +372,42 @@ private fun DashboardHeader(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .size(hardwareDiscSize)
-                .clip(CircleShape)
-                .background(if (privacyHidden) colors.primary else colors.surfaceVariant, CircleShape)
-                .clickable(onClick = onTogglePrivacy),
-            contentAlignment = Alignment.Center,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            NoMoneyIcon(
-                icon = if (privacyHidden) PhosphorIcons.Regular.EyeSlash else PhosphorIcons.Regular.Eye,
-                contentDescription = DashboardLabels.TOGGLE_PRIVACY,
-                tint = if (privacyHidden) onColorFor(colors.primary) else colors.onSurface,
-                size = 16.dp,
-            )
+            if (onSearchClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(hardwareDiscSize)
+                        .clip(CircleShape)
+                        .background(colors.surfaceVariant.copy(alpha = 0.70f), CircleShape)
+                        .clickable(onClick = onSearchClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NoMoneyIcon(
+                        icon = PhosphorIcons.Regular.MagnifyingGlass,
+                        contentDescription = "Buscar movimientos",
+                        tint = colors.onSurface,
+                        size = 16.dp,
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(hardwareDiscSize)
+                    .clip(CircleShape)
+                    .background(if (privacyHidden) colors.primary else colors.surfaceVariant.copy(alpha = 0.70f), CircleShape)
+                    .clickable(onClick = onTogglePrivacy),
+                contentAlignment = Alignment.Center,
+            ) {
+                NoMoneyIcon(
+                    icon = if (privacyHidden) PhosphorIcons.Regular.EyeSlash else PhosphorIcons.Regular.Eye,
+                    contentDescription = DashboardLabels.TOGGLE_PRIVACY,
+                    tint = if (privacyHidden) onColorFor(colors.primary) else colors.onSurface,
+                    size = 16.dp,
+                )
+            }
         }
     }
 }
@@ -525,8 +632,11 @@ private fun ProfileSwitcherSheetContent(
 
 @Composable
 private fun DashboardEmptyState(
+    pendingCount: Int,
+    onOpenPendingDrafts: () -> Unit,
     onAddEntry: () -> Unit,
     onOpenConverter: () -> Unit,
+    onTogglePrivacy: () -> Unit,
     ratesStrip: DashboardRatesStrip?,
     profiles: List<DashboardProfileOption>,
     activeProfileId: String?,
@@ -537,7 +647,7 @@ private fun DashboardEmptyState(
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing
     val style = LocalSurfaceStyle.current
-    var privacyHidden by rememberSaveable { mutableStateOf(false) }
+    val privacyHidden = LocalPrivacyHidden.current
 
     Column(
         modifier = modifier
@@ -549,7 +659,7 @@ private fun DashboardEmptyState(
     ) {
         DashboardHeader(
             privacyHidden = privacyHidden,
-            onTogglePrivacy = { privacyHidden = !privacyHidden },
+            onTogglePrivacy = onTogglePrivacy,
             profiles = profiles,
             activeProfileId = activeProfileId,
             onOpenProfileSwitcher = onOpenProfileSwitcher,
@@ -582,7 +692,74 @@ private fun DashboardEmptyState(
             FilledButton(label = DashboardLabels.EMPTY_CTA, onClick = onAddEntry)
         }
 
+        PendingDraftsHomeSection(pendingCount = pendingCount, onOpen = onOpenPendingDrafts)
         Spacer(modifier = Modifier.height(dockClearance + spacing.xl))
+    }
+}
+
+/** Nothing OS instrument entry at the bottom of Home leading to the pending-drafts logbook. */
+@Composable
+private fun PendingDraftsHomeSection(pendingCount: Int, onOpen: () -> Unit) {
+    val spacing = NoMoneyTheme.spacing
+    val colors = NoMoneyTheme.colors
+    val typography = NoMoneyTheme.typography
+    val style = LocalSurfaceStyle.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(headerStatusDotSize).background(colors.primary, CircleShape))
+                BasicText("GASTOS POR CONFIRMAR", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+            }
+            val countLabel = if (pendingCount == 1) "1 PENDIENTE" else "$pendingCount PENDIENTES"
+            BasicText(
+                text = countLabel,
+                style = typography.monoLabel.copy(
+                    color = if (pendingCount > 0) colors.primary else colors.onSurface3,
+                ),
+            )
+        }
+        NothingDottedHorizontalDivider()
+        BasicText(
+            "El total incluye todos los movimientos detectados, como gastos e ingresos.",
+            style = typography.caption.copy(color = colors.onSurfaceVariant),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
+                .clickable(onClick = onOpen)
+                .padding(horizontal = spacing.lg, vertical = spacing.md),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(headerStatusDotSize)
+                        .background(if (pendingCount > 0) colors.primary else colors.onSurface3, CircleShape),
+                )
+                BasicText(
+                    text = "Ver gastos por confirmar",
+                    style = typography.bodyStrong.copy(color = colors.onSurface),
+                )
+            }
+            NoMoneyIcon(
+                icon = PhosphorIcons.Regular.CaretRight,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                size = 16.dp,
+            )
+        }
     }
 }
 
@@ -612,6 +789,12 @@ private fun DashboardFailedState(onRetry: () -> Unit, modifier: Modifier = Modif
 @Composable
 private fun DashboardPopulatedState(
     home: DashboardHome,
+    onQuickAction: (mode: String) -> Unit,
+    onOpenPagoMovil: () -> Unit,
+    onOpenBalanceDetail: () -> Unit,
+    onTogglePrivacy: () -> Unit,
+    pendingBankDrafts: List<DashboardBankDraftItem>,
+    onOpenPendingDrafts: () -> Unit,
     onEntryClick: (String) -> Unit,
     onSeeAllTransactions: () -> Unit,
     onOpenConverter: () -> Unit,
@@ -627,7 +810,7 @@ private fun DashboardPopulatedState(
     val semanticColors = NoMoneyTheme.semanticColors
     val typography = NoMoneyTheme.typography
     val style = LocalSurfaceStyle.current
-    var privacyHidden by rememberSaveable { mutableStateOf(false) }
+    val privacyHidden = LocalPrivacyHidden.current
     var displayCurrencyCode by rememberSaveable { mutableStateOf("USD") }
 
     val displayCurrency = CurrencyCode(displayCurrencyCode)
@@ -640,7 +823,6 @@ private fun DashboardPopulatedState(
     val heroFormatted = MoneyDisplayFormatter.format(consolidatedBalance)
     val monthTag = DashboardLabels.monthTag(home.summary.to.month.ordinal + 1, home.summary.to.year)
     val currencyBuckets = buildBalanceCards(home.summary.accountBalances, ratesStrip?.bcvUsdRate)
-
     val incomeFormatted = MoneyDisplayFormatter.format(home.summary.totalIncome)
     val expenseFormatted = MoneyDisplayFormatter.format(home.summary.totalExpenses)
     val netSavings = home.summary.totalIncome.amount - home.summary.totalExpenses.amount
@@ -669,7 +851,8 @@ private fun DashboardPopulatedState(
     ) {
         DashboardHeader(
             privacyHidden = privacyHidden,
-            onTogglePrivacy = { privacyHidden = !privacyHidden },
+            onTogglePrivacy = onTogglePrivacy,
+            onSearchClick = onSeeAllTransactions,
             profiles = profiles,
             activeProfileId = activeProfileId,
             onOpenProfileSwitcher = onOpenProfileSwitcher,
@@ -786,13 +969,7 @@ private fun DashboardPopulatedState(
                 modifier = Modifier.clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = {
-                        displayCurrencyCode = when (displayCurrencyCode) {
-                            "USD" -> "EUR"
-                            "EUR" -> "USDT"
-                            else -> "USD"
-                        }
-                    },
+                    onClick = onOpenBalanceDetail,
                 ),
                 style = typography.display.copy(
                     fontSize = heroAmountFontSize,
@@ -1133,6 +1310,7 @@ private fun DashboardPopulatedState(
             }
         }
 
+        PendingDraftsHomeSection(pendingCount = pendingBankDrafts.size, onOpen = onOpenPendingDrafts)
         Spacer(modifier = Modifier.height(dockClearance + spacing.xl))
     }
 }
@@ -1522,4 +1700,193 @@ private fun vesRateFor(
     "EUR" -> bcvEur?.takeIf { it > BigDecimal.ZERO }
     "USDT" -> (usdt ?: bcvUsd)?.takeIf { it > BigDecimal.ZERO }
     else -> null
+}
+
+@Composable
+private fun QuickHomeActionPill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+
+    Column(
+        modifier = modifier
+            .clip(NoMoneyTheme.shapes.card)
+            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.card)
+            .clickable(onClick = onClick)
+            .padding(vertical = spacing.sm, horizontal = spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        NoMoneyIcon(
+            icon = icon,
+            contentDescription = label,
+            tint = accent,
+            size = 18.dp,
+        )
+        BasicText(
+            text = label,
+            style = typography.monoLabel.copy(fontSize = 9.sp, color = colors.onSurface),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun PagoMovilQuickSheetContent(
+    profiles: List<DashboardPagoMovilItem>,
+    onCopy: (String) -> Unit,
+    onManageInConverter: () -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = spacing.xl, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        BasicText(
+            text = "MIS DATOS DE PAGO MÓVIL",
+            style = typography.display.copy(fontSize = 16.sp, color = colors.onSurface),
+        )
+        if (profiles.isEmpty()) {
+            BasicText(
+                text = "Aún no tienes perfiles de Pago Móvil guardados. Agrégalos desde el Conversor para copiarlos en 1 toque.",
+                style = typography.body.copy(color = colors.onSurfaceVariant),
+            )
+            FilledButton(
+                label = "Ir al Conversor",
+                onClick = onManageInConverter,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            profiles.forEachIndexed { idx, profile ->
+                if (idx > 0) NothingDottedHorizontalDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onCopy(profile.formattedForShare()) }
+                        .padding(vertical = spacing.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        BasicText(
+                            text = profile.alias,
+                            style = typography.bodyStrong.copy(color = colors.onSurface),
+                        )
+                        BasicText(
+                            text = "${profile.bank} · ${profile.phone} · ${profile.documentId}",
+                            style = typography.caption.copy(color = colors.onSurfaceVariant),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    NoMoneyIcon(
+                        icon = PhosphorIcons.Regular.Copy,
+                        contentDescription = "Copiar datos",
+                        tint = colors.primary,
+                        size = 18.dp,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(dockClearance))
+    }
+}
+
+@Composable
+private fun BalanceDetailSheetContent(
+    home: DashboardHome,
+    ratesStrip: DashboardRatesStrip?,
+    privacyHidden: Boolean,
+    onOpenAccounts: () -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = spacing.xl, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        BasicText(
+            text = "DETALLE DEL BALANCE",
+            style = typography.display.copy(fontSize = 16.sp, color = colors.onSurface),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            listOf("USD", "EUR", "USDT").forEach { code ->
+                val consolidated = computeConsolidatedBalance(
+                    accountBalances = home.summary.accountBalances,
+                    reportingCurrency = CurrencyCode(code),
+                    ratesStrip = ratesStrip,
+                    fallback = home.summary.totalBalance,
+                )
+                val fmt = MoneyDisplayFormatter.format(consolidated)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BasicText(text = code, style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant))
+                    BasicText(
+                        text = if (privacyHidden) "${fmt.symbol} •••" else "${fmt.symbol} ${fmt.amount}",
+                        style = typography.bodyStrong.copy(color = colors.onSurface),
+                    )
+                }
+            }
+        }
+        NothingDottedHorizontalDivider()
+        BasicText(
+            text = "CUENTAS INCLUIDAS (${home.summary.accountBalances.size})",
+            style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+        )
+        home.summary.accountBalances.forEachIndexed { idx, ab ->
+            if (idx > 0) NothingDottedHorizontalDivider()
+            val fmt = MoneyDisplayFormatter.format(ab.balance)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = ab.accountName,
+                    style = typography.body.copy(color = colors.onSurface),
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                BasicText(
+                    text = if (privacyHidden) "${fmt.symbol} •••" else "${fmt.symbol} ${fmt.amount}",
+                    style = typography.bodyStrong.copy(color = colors.onSurface),
+                )
+            }
+        }
+        if (ratesStrip != null) {
+            NothingDottedHorizontalDivider()
+            BasicText(
+                text = "TASAS: BCV $ ${ratesStrip.bcvUsd} · EUR € ${ratesStrip.bcvEur} · USDT ₮ ${ratesStrip.usdt}",
+                style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurface3),
+            )
+        }
+        FilledButton(
+            label = "Administrar cuentas",
+            onClick = onOpenAccounts,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(dockClearance))
+    }
 }

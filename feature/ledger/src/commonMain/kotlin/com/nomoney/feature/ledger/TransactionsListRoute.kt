@@ -54,6 +54,8 @@ fun TransactionsListRoute(
         onQueryChange = viewModel::onQueryChange,
         onDebtFilterChange = viewModel::onDebtFilterChange,
         onTagSelected = viewModel::onTagSelected,
+        onAccountIdToggled = viewModel::onAccountIdToggled,
+        onClearAccounts = viewModel::clearAccountFilter,
         onClearFilters = viewModel::clearAllFilters,
         onRetry = viewModel::retry,
         onAddEntry = onAddEntry,

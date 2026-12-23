@@ -128,13 +128,13 @@ class DashboardScreenBehaviorTest {
     }
 
     @Test
-    fun `the populated state's donut renders exactly the 6 slices the query returned`() {
+    fun `home omits the category chart even when the query returns six slices`() {
         setContent(DashboardUiState.Populated(populatedHome()))
 
         // `"DonutChartLegendRow"` is `internal` inside `:core:ui`'s own module —
         // this cross-module test matches the semantics test tag by its literal
         // runtime value, the same value `DonutChart` sets via `Modifier.testTag`.
-        composeTestRule.onAllNodesWithTag("DonutChartLegendRow").assertCountEquals(6)
+        composeTestRule.onAllNodesWithTag("DonutChartLegendRow").assertCountEquals(0)
     }
 
     @Test
@@ -164,7 +164,7 @@ class DashboardScreenBehaviorTest {
     fun `the populated state shows a see-all affordance beside the recent movements`() {
         setContent(DashboardUiState.Populated(populatedHome()))
 
-        composeTestRule.onNodeWithText(DashboardLabels.SEE_ALL).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText(DashboardLabels.SEE_ALL, substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -175,7 +175,7 @@ class DashboardScreenBehaviorTest {
             onSeeAllTransactions = { seeAllTapped = true },
         )
 
-        composeTestRule.onNodeWithText(DashboardLabels.SEE_ALL).performScrollTo().performClick()
+        composeTestRule.onNodeWithText(DashboardLabels.SEE_ALL, substring = true).performScrollTo().performClick()
 
         kotlin.test.assertTrue(seeAllTapped, "see-all was not reported")
     }

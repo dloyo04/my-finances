@@ -1,5 +1,10 @@
 package com.nomoney.feature.ledger
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -8,8 +13,16 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
+import kotlinx.datetime.LocalDate
 import androidx.compose.ui.test.performTextInput
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.todayIn
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.ledger.domain.DebtDirection
 import com.nomoney.ledger.domain.DebtInfo
@@ -18,6 +31,7 @@ import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.ReconciliationStatus
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
+import com.nomoney.reporting.domain.TransactionAccount
 import com.nomoney.reporting.domain.TransactionListItem
 import com.nomoney.reporting.domain.TransactionSubtitle
 import org.junit.Rule
@@ -25,6 +39,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 /**
@@ -48,6 +63,7 @@ class TransactionsListScreenBehaviorTest {
         tagCount: Int = 0,
         debtInfo: DebtInfo? = null,
         reconciliationStatus: ReconciliationStatus = ReconciliationStatus.UNRECONCILED,
+        occurredAt: Instant = Instant.parse("2026-01-05T00:00:00Z"),
     ) = TransactionListItem(
         id = id,
         entryType = EntryType.EXPENSE,
@@ -55,7 +71,7 @@ class TransactionsListScreenBehaviorTest {
         note = null,
         subtitle = subtitle,
         amount = Money(BigDecimal.parseString("-40"), usd),
-        occurredAt = Instant.parse("2026-01-05T00:00:00Z"),
+        occurredAt = occurredAt,
         tagCount = tagCount,
         debtInfo = debtInfo,
         reconciliationStatus = reconciliationStatus,
@@ -84,6 +100,32 @@ class TransactionsListScreenBehaviorTest {
     }
 
     @Test
+    fun `bank menu keeps multiple distinct selections and clears only banks`() {
+        val options = listOf(TransactionAccount("a", "Banco"), TransactionAccount("b", "Banco"))
+        var ids by mutableStateOf(emptySet<String>())
+        composeTestRule.setContent {
+            NoMoneyTheme {
+                TransactionsListScreen(
+                    state = TransactionsListUiState.EmptySearch(query = "consulta", accountOptions = options, selectedAccountIds = ids),
+                    onQueryChange = {},
+                    onRetry = {},
+                    onAccountIdToggled = { id -> ids = if (id in ids) ids - id else ids + id },
+                    onClearAccounts = { ids = emptySet() },
+                )
+            }
+        }
+        composeTestRule.onNodeWithText("TODOS LOS BANCOS ▾").performClick()
+        composeTestRule.onNodeWithText("Banco (1)").assertIsDisplayed().assertIsOff().performClick()
+        composeTestRule.onNodeWithText("Banco (2)").assertIsDisplayed().assertIsOff().performClick()
+        composeTestRule.onNodeWithText("Banco (1)").assertIsOn()
+        composeTestRule.onNodeWithText("Banco (2)").assertIsOn()
+        kotlin.test.assertEquals(setOf("a", "b"), ids)
+        composeTestRule.onNodeWithText("Todos los bancos").performClick()
+        kotlin.test.assertEquals(emptySet(), ids)
+        composeTestRule.onNodeWithText("Todos los bancos").assertIsOn()
+    }
+
+    @Test
     fun `the empty-no-data state shows its title and cta`() {
         setContent(TransactionsListUiState.EmptyNoData)
 
@@ -99,15 +141,33 @@ class TransactionsListScreenBehaviorTest {
     }
 
     @Test
-    fun `section headers render in the order the state provides`() {
+    fun `the screen derives a section heading from the transaction date`() {
+        val zone = TimeZone.currentSystemDefault()
+        val today = Clock.System.todayIn(zone)
         val sections = listOf(
-            TransactionSection(label = "Hoy", items = listOf(item("e1"))),
-            TransactionSection(label = "Ayer", items = listOf(item("e2"))),
+            TransactionSection(label = "ignored", items = listOf(item("e1", occurredAt = today.atStartOfDayIn(zone)))),
         )
         setContent(TransactionsListUiState.Populated(sections = sections, query = ""))
 
-        composeTestRule.onNodeWithText("Hoy").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Ayer").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Hoy", ignoreCase = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `scrolling reveals the earlier date group after the later one`() {
+        val zone = TimeZone.currentSystemDefault()
+        val year = Clock.System.todayIn(zone).year - 1
+        val sections = listOf(16, 14).map { day ->
+            val instant = LocalDate(year, 1, day).atStartOfDayIn(zone)
+            TransactionSection(label = "ignored", items = listOf(item("e$day", occurredAt = instant)))
+        }
+        setContent(TransactionsListUiState.Populated(sections = sections, query = ""))
+
+        val later = hasText("16 de enero de $year", ignoreCase = true)
+        val earlier = hasText("14 de enero de $year", ignoreCase = true)
+        composeTestRule.onNode(later).performScrollTo().assertIsDisplayed()
+        composeTestRule.onNode(hasScrollToIndexAction() and hasAnyDescendant(later))
+            .performScrollToNode(earlier)
+        composeTestRule.onNode(earlier).assertIsDisplayed()
     }
 
     @Test
@@ -130,7 +190,7 @@ class TransactionsListScreenBehaviorTest {
         setContent(TransactionsListUiState.Populated(sections = sections, query = ""))
 
         // `StatusBadge` uppercases its text (same as `StatusBadgeBehaviorTest`'s own assertions).
-        composeTestRule.onNodeWithText(TransactionsListLabels.tagCountLabel(2).uppercase()).assertIsDisplayed()
+        composeTestRule.onNodeWithText(TransactionsListLabels.tagCountLabel(2), ignoreCase = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -146,7 +206,7 @@ class TransactionsListScreenBehaviorTest {
         )
         setContent(TransactionsListUiState.Populated(sections = sections, query = ""))
 
-        composeTestRule.onNodeWithText(TransactionsListLabels.debtLabel(debtInfo).uppercase()).assertIsDisplayed()
+        composeTestRule.onNodeWithText(TransactionsListLabels.debtLabel(debtInfo), ignoreCase = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -159,6 +219,7 @@ class TransactionsListScreenBehaviorTest {
         )
         setContent(TransactionsListUiState.Populated(sections = sections, query = ""))
 
+        composeTestRule.onAllNodesWithTag(transactionsListEntryRowTestTag)[0].performScrollTo()
         composeTestRule
             .onNodeWithText(TransactionsListLabels.reconciliationLabel(ReconciliationStatus.RECONCILED).uppercase())
             .assertIsDisplayed()
@@ -241,7 +302,7 @@ class TransactionsListScreenBehaviorTest {
     fun `a non-null onBack renders the top bar with its title`() {
         setContent(TransactionsListUiState.EmptyNoData, onBack = {})
 
-        composeTestRule.onNodeWithText(TransactionsListLabels.TITLE).assertIsDisplayed()
+        composeTestRule.onNodeWithText(TransactionsListLabels.TITLE, ignoreCase = true).assertIsDisplayed()
     }
 
     @Test

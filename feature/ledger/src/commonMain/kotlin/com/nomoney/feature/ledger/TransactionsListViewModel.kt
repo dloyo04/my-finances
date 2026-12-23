@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nomoney.ledger.domain.DebtFilter
 import com.nomoney.reporting.domain.TransactionListItem
+import com.nomoney.reporting.domain.TransactionSubtitle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,8 @@ class TransactionsListViewModel(
     private var query: String = ""
     private var debtFilter: DebtFilter = DebtFilter.ALL
     private var selectedTag: String? = null
+    private var selectedAccount: String? = null
+    private var selectedAccountIds: Set<String> = emptySet()
 
     init {
         load()
@@ -62,10 +65,33 @@ class TransactionsListViewModel(
         _state.value = buildState(items)
     }
 
+    fun onAccountSelected(accountName: String?) {
+        this.selectedAccountIds = emptySet()
+        this.selectedAccount = if (this.selectedAccount == accountName) null else accountName
+        val items = cachedItems ?: return
+        _state.value = buildState(items)
+    }
+
+    fun onAccountIdToggled(accountId: String) {
+        selectedAccount = null
+        selectedAccountIds = if (accountId in selectedAccountIds) selectedAccountIds - accountId else selectedAccountIds + accountId
+        val items = cachedItems ?: return
+        _state.value = buildState(items)
+    }
+
+    fun clearAccountFilter() {
+        selectedAccount = null
+        selectedAccountIds = emptySet()
+        val items = cachedItems ?: return
+        _state.value = buildState(items)
+    }
+
     fun clearAllFilters() {
         this.query = ""
         this.debtFilter = DebtFilter.ALL
         this.selectedTag = null
+        this.selectedAccount = null
+        this.selectedAccountIds = emptySet()
         val items = cachedItems ?: return
         _state.value = buildState(items)
     }
@@ -89,22 +115,28 @@ class TransactionsListViewModel(
         if (items.isEmpty()) return TransactionsListUiState.EmptyNoData
 
         val availableTags = items.flatMap { it.tags }.distinct().sorted()
+        val availableAccounts = items.flatMap { it.accountNames() }.distinct().sorted()
+        val accountOptions = items.flatMap { it.accounts }.distinctBy { it.id }.sortedWith(compareBy({ it.name }, { it.id }))
         val trimmedQuery = query.trim()
 
         val filtered = items.filter { item ->
+            val itemAccounts = item.accountNames()
             val matchesDebt = when (debtFilter) {
                 DebtFilter.ALL -> true
                 DebtFilter.EXCLUDE_DEBT -> item.debtInfo == null
                 DebtFilter.ONLY_DEBT -> item.debtInfo != null
             }
             val matchesTag = selectedTag == null || selectedTag in item.tags
+            val matchesAccount = (selectedAccount == null || selectedAccount in itemAccounts) &&
+                (selectedAccountIds.isEmpty() || item.accounts.any { it.id in selectedAccountIds })
             val matchesQuery = trimmedQuery.isEmpty() ||
                 item.payee?.contains(trimmedQuery, ignoreCase = true) == true ||
                 item.note?.contains(trimmedQuery, ignoreCase = true) == true ||
                 item.debtInfo?.counterpartyName?.contains(trimmedQuery, ignoreCase = true) == true ||
-                item.tags.any { it.contains(trimmedQuery, ignoreCase = true) }
+                item.tags.any { it.contains(trimmedQuery, ignoreCase = true) } ||
+                itemAccounts.any { it.contains(trimmedQuery, ignoreCase = true) }
 
-            matchesDebt && matchesTag && matchesQuery
+            matchesDebt && matchesTag && matchesAccount && matchesQuery
         }
 
         if (filtered.isEmpty()) {
@@ -113,6 +145,10 @@ class TransactionsListViewModel(
                 debtFilter = debtFilter,
                 selectedTag = selectedTag,
                 availableTags = availableTags,
+                selectedAccount = selectedAccount,
+                availableAccounts = availableAccounts,
+                selectedAccountIds = selectedAccountIds,
+                accountOptions = accountOptions,
             )
         }
 
@@ -123,6 +159,17 @@ class TransactionsListViewModel(
             debtFilter = debtFilter,
             selectedTag = selectedTag,
             availableTags = availableTags,
+            selectedAccount = selectedAccount,
+            availableAccounts = availableAccounts,
+            selectedAccountIds = selectedAccountIds,
+            accountOptions = accountOptions,
         )
     }
+
+    private fun TransactionListItem.accountNames(): List<String> = when (val sub = subtitle) {
+        is TransactionSubtitle.Categorized -> listOf(sub.accountName)
+        is TransactionSubtitle.Transfer -> listOf(sub.fromAccountName, sub.toAccountName)
+        is TransactionSubtitle.Split -> listOf(sub.accountName)
+        is TransactionSubtitle.Uncategorized -> listOf(sub.accountName)
+    }.filter { it.isNotBlank() }
 }

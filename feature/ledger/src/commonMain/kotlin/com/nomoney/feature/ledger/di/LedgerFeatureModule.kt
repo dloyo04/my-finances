@@ -61,6 +61,7 @@ val ledgerFeatureModule = module {
     viewModel { (entryId: String) ->
         val getTransactionDetail: GetTransactionDetailUseCase = get()
         val entryRepo: LedgerEntryRepository = get()
+        val debtRepo: com.nomoney.ledger.repository.DebtRepository? = getOrNull()
         TransactionDetailViewModel(
             entryId = entryId,
             loadTransactionDetail = { getTransactionDetail(it) },
@@ -74,7 +75,12 @@ val ledgerFeatureModule = module {
                 }
                 entryRepo.update(existing.copy(debtInfo = updatedDebt))
             },
-            archiveTransaction = { id -> entryRepo.softDelete(id) },
+            archiveTransaction = { id ->
+                val archivedAsDebt = debtRepo?.archiveByLedgerEntryId(id) == true
+                if (!archivedAsDebt) {
+                    entryRepo.softDelete(id)
+                }
+            },
         )
     }
     viewModel { (entryId: String) ->
