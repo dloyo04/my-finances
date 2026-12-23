@@ -1,0 +1,94 @@
+package com.nomoney.android.glyph
+
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.nothing.ketchum.GlyphMatrixManager
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadow.api.Shadow
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [33], application = Application::class, shadows = [NoMoneyAppGlyphControllerTest.FakeMatrixManager::class])
+class NoMoneyAppGlyphControllerTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    @Before
+    fun setup() {
+        NoMoneyAppGlyphController.stopAndClose()
+        FakeMatrixManager.callback = null
+        FakeMatrixManager.registrations = 0
+    }
+
+    @After
+    fun teardown() {
+        NoMoneyAppGlyphController.stopAndClose()
+    }
+
+    @Test
+    fun `same category remains active until the last notification is dismissed`() {
+        val notifications = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notifications.createNotificationChannel(NotificationChannel("test", "Test", NotificationManager.IMPORTANCE_DEFAULT))
+        val notification = Notification.Builder(context, "test").setSmallIcon(android.R.drawable.ic_dialog_info).build()
+        notifications.notify(ActiveGlyphAlertTracker.TAG_DRAFT, 1, notification)
+        notifications.notify(ActiveGlyphAlertTracker.TAG_DRAFT, 2, notification)
+        ActiveGlyphAlertTracker.reconcileWithSystemShade(context)
+        val callback = requireNotNull(FakeMatrixManager.callback)
+
+        notifications.cancel(ActiveGlyphAlertTracker.TAG_DRAFT, 1)
+        ActiveGlyphAlertTracker.clear(context, ActiveGlyphAlert.BANK_OR_VOICE_DRAFT)
+        assertEquals(setOf(ActiveGlyphAlert.BANK_OR_VOICE_DRAFT), ActiveGlyphAlertTracker.activeAlerts.value)
+
+        notifications.cancel(ActiveGlyphAlertTracker.TAG_DRAFT, 2)
+        ActiveGlyphAlertTracker.clear(context, ActiveGlyphAlert.BANK_OR_VOICE_DRAFT)
+        assertEquals(emptySet<ActiveGlyphAlert>(), ActiveGlyphAlertTracker.activeAlerts.value)
+        callback.onServiceConnected(null)
+        assertEquals(0, FakeMatrixManager.registrations)
+    }
+
+    @Test
+    fun `late connection after last alert is cleared does not register`() {
+        NoMoneyAppGlyphController.syncWithActiveAlerts(context, setOf(ActiveGlyphAlert.BUDGET_ALERT))
+        val callback = requireNotNull(FakeMatrixManager.callback)
+        NoMoneyAppGlyphController.syncWithActiveAlerts(context, emptySet())
+
+        callback.onServiceConnected(null)
+
+        assertEquals(0, FakeMatrixManager.registrations)
+    }
+
+    @Implements(GlyphMatrixManager::class)
+    class FakeMatrixManager {
+        @Implementation
+        fun init(callback: GlyphMatrixManager.Callback) {
+            Companion.callback = callback
+        }
+
+        @Implementation
+        fun register(device: String) {
+            registrations++
+        }
+
+        @Implementation fun closeAppMatrix() = Unit
+        @Implementation fun unInit() = Unit
+
+        companion object {
+            var callback: GlyphMatrixManager.Callback? = null
+            var registrations = 0
+
+            @JvmStatic
+            @Implementation
+            fun getInstance(context: Context): GlyphMatrixManager = Shadow.newInstanceOf(GlyphMatrixManager::class.java)
+        }
+    }
+}

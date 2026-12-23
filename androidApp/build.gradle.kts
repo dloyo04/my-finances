@@ -101,8 +101,8 @@ android {
         applicationId = "com.nomoney.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "0.2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -174,6 +174,8 @@ dependencies {
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.glance.appwidget)
+    implementation(libs.androidx.biometric)
+    implementation(files("libs/glyph-matrix-sdk-2.0.aar"))
 
     // The shell owns navigation, which is behavior, so it is unit-testable and
     // must be tested. Robolectric + compose-ui-test is the same pair every
