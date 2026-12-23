@@ -45,7 +45,7 @@ private val backCircleSize: Dp = 38.dp
 fun BackupRoute(
     onRequestExport: (onJsonTargetReady: ((String) -> Boolean) -> Unit) -> Unit,
     onRequestCsvExport: (onCsvTargetReady: ((String) -> Boolean) -> Unit) -> Unit,
-    onRequestImport: (onJsonLoaded: (String) -> Unit) -> Unit,
+    onRequestImport: (onJsonLoaded: (String, Boolean) -> Unit) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BackupViewModel = koinViewModel(),
@@ -60,7 +60,7 @@ fun BackupRoute(
             onRequestCsvExport { writer -> viewModel.exportCsv(writer) }
         },
         onImportClick = {
-            onRequestImport { json -> viewModel.restoreBackup(json) }
+            onRequestImport { json, confirmed -> viewModel.restoreBackup(json, confirmed) }
         },
         onBack = onBack,
         modifier = modifier,
@@ -134,7 +134,7 @@ fun BackupScreen(
                 style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
             )
             BasicText(
-                text = "Exporta todas tus cuentas, movimientos y categorías en un archivo JSON local. Al restaurar se reemplaza el estado actual de forma atómica.",
+                text = "Exporta todas tus cuentas, movimientos y categorías en un archivo JSON local. Al restaurar se reemplaza el estado actual; si ocurre un error, algunos datos podrían quedar restaurados y otros no.",
                 style = typography.body.copy(color = colors.onSurface),
             )
 

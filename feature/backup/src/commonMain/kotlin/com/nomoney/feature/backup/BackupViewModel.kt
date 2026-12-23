@@ -80,11 +80,11 @@ class BackupViewModel(
         }
     }
 
-    fun restoreBackup(json: String) {
+    fun restoreBackup(json: String, confirmMissingMetadata: Boolean = false) {
         viewModelScope.launch {
             _state.update { it.copy(isBusy = true, statusMessage = null, errorMessage = null) }
             try {
-                when (val result = restoreBackupUseCase(json)) {
+                when (val result = restoreBackupUseCase(json, confirmMissingMetadata)) {
                     RestoreResult.Success -> _state.update {
                         it.copy(isBusy = false, statusMessage = "Datos restaurados correctamente")
                     }

@@ -58,8 +58,25 @@ import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.mascot.NoMoneyEmote
 import com.nomoney.ui.mascot.NoMoneyMascot
 import com.nomoney.ui.modal.NoMoneyBottomSheet
+import com.nomoney.ui.toggle.NoMoneySwitch
+
+data class SettingsSecurityUiState(
+    val lockEnabled: Boolean = false,
+    val biometricEnabled: Boolean = true,
+    val pinConfigured: Boolean = false,
+    val hideInRecents: Boolean = false,
+    val databaseEncrypted: Boolean = true,
+)
 
 enum class AppThemeMode { SYSTEM, DARK, LIGHT }
+
+enum class FeedbackSoundStyle(val label: String) {
+    NOTHING_CHIME("Chime"),
+    DOT_POP("Pop"),
+    COIN_BELL("Campana"),
+    SILENT("Silencio"),
+    SYSTEM_TONE("Del teléfono"),
+}
 
 @Immutable
 data class WidgetPresetItem(
@@ -86,15 +103,31 @@ fun SettingsScreen(
     state: SettingsUiState,
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onThemeModeSelected: (AppThemeMode) -> Unit = {},
+    feedbackSoundStyle: FeedbackSoundStyle = FeedbackSoundStyle.NOTHING_CHIME,
+    onFeedbackSoundStyleSelected: (FeedbackSoundStyle) -> Unit = {},
+    systemToneName: String? = null,
+    onPickSystemTone: () -> Unit = {},
     onBaseCurrencySelected: (String) -> Unit = {},
     widgetPresets: List<WidgetPresetItem> = emptyList(),
     onWidgetPresetSaved: (index: Int, preset: WidgetPresetItem) -> Unit = { _, _ -> },
+    security: SettingsSecurityUiState = SettingsSecurityUiState(),
+    onToggleLock: (Boolean) -> Unit = {},
+    onSavePin: (String) -> Unit = {},
+    onToggleBiometric: (Boolean) -> Unit = {},
+    onToggleHideInRecents: (Boolean) -> Unit = {},
+    notificationListenerEnabled: Boolean = false,
+    onOpenNotificationListenerSettings: () -> Unit = {},
+    microphonePermissionGranted: Boolean = false,
+    onRequestMicrophonePermission: () -> Unit = {},
+    onOpenGlyphToysManager: () -> Unit = {},
+    onPreviewGlyphAnimation: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = NoMoneyTheme.colors
     val typography = NoMoneyTheme.typography
     val spacing = NoMoneyTheme.spacing
     var editingPresetIndex by remember { mutableStateOf<Int?>(null) }
+    var showPinSetupSheet by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(
@@ -124,6 +157,19 @@ fun SettingsScreen(
                 )
             }
 
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                FormSectionLabel(text = "TONO DE CONFIRMACIÓN")
+                FeedbackSoundSelector(
+                    selected = feedbackSoundStyle,
+                    onSelect = onFeedbackSoundStyleSelected,
+                )
+                SystemTonePickerRow(
+                    isSelected = feedbackSoundStyle == FeedbackSoundStyle.SYSTEM_TONE,
+                    toneName = systemToneName,
+                    onClick = onPickSystemTone,
+                )
+            }
+
             BaseCurrencyCard(
                 currency = state.baseCurrency,
                 onSelectCurrency = onBaseCurrencySelected,
@@ -131,7 +177,31 @@ fun SettingsScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 FormSectionLabel(text = SettingsLabels.SECURITY_SECTION)
-                SecurityRow()
+                SecuritySection(
+                    security = security,
+                    onToggleLock = { enabled ->
+                        if (enabled && !security.pinConfigured) {
+                            showPinSetupSheet = true
+                        } else {
+                            onToggleLock(enabled)
+                        }
+                    },
+                    onConfigurePin = { showPinSetupSheet = true },
+                    onToggleBiometric = onToggleBiometric,
+                    onToggleHideInRecents = onToggleHideInRecents,
+                    notificationListenerEnabled = notificationListenerEnabled,
+                    onOpenNotificationListenerSettings = onOpenNotificationListenerSettings,
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                FormSectionLabel(text = "GLYPH MATRIX")
+                GlyphSection(
+                    microphonePermissionGranted = microphonePermissionGranted,
+                    onRequestMicrophonePermission = onRequestMicrophonePermission,
+                    onOpenGlyphToysManager = onOpenGlyphToysManager,
+                    onPreviewGlyphAnimation = onPreviewGlyphAnimation,
+                )
             }
 
             AppInfo(version = state.appVersion)
@@ -155,6 +225,118 @@ fun SettingsScreen(
                 )
             }
         }
+
+        NoMoneyBottomSheet(
+            visible = showPinSetupSheet,
+            onDismiss = { showPinSetupSheet = false },
+        ) {
+            PinSetupSheetContent(
+                isChanging = security.pinConfigured,
+                onSavePin = { pin ->
+                    onSavePin(pin)
+                    showPinSetupSheet = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeedbackSoundSelector(
+    selected: FeedbackSoundStyle,
+    onSelect: (FeedbackSoundStyle) -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+    val style = LocalSurfaceStyle.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(style.surfaceModifier(NoMoneyTheme.shapes.pill, SurfaceRole.Card))
+            .padding(spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
+        listOf(
+            FeedbackSoundStyle.NOTHING_CHIME,
+            FeedbackSoundStyle.DOT_POP,
+            FeedbackSoundStyle.COIN_BELL,
+            FeedbackSoundStyle.SILENT,
+        ).forEach { option ->
+            val isSelected = option == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(NoMoneyTheme.shapes.pill)
+                    .background(
+                        color = if (isSelected) colors.primary.copy(alpha = 0.70f) else Color.Transparent,
+                        shape = NoMoneyTheme.shapes.pill,
+                    )
+                    .clickable { onSelect(option) }
+                    .padding(vertical = spacing.sm),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = option.label.uppercase(),
+                    style = typography.monoLabel.copy(
+                        fontSize = 10.sp,
+                        color = if (isSelected) onColorFor(colors.primary) else colors.onSurfaceVariant,
+                    ),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SystemTonePickerRow(
+    isSelected: Boolean,
+    toneName: String?,
+    onClick: () -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+    val style = LocalSurfaceStyle.current
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .clip(NoMoneyTheme.shapes.pill)
+                        .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
+                } else {
+                    style.surfaceModifier(NoMoneyTheme.shapes.pill, SurfaceRole.Card)
+                },
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = spacing.lg, vertical = spacing.md),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = if (isSelected && !toneName.isNullOrBlank()) {
+                "TONO NATIVO · ${toneName.uppercase()}"
+            } else {
+                "ELEGIR TONO DEL TELÉFONO"
+            },
+            style = typography.monoLabel.copy(
+                fontSize = 10.sp,
+                color = if (isSelected) onColorFor(colors.primary) else colors.onSurface,
+            ),
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        BasicText(
+            text = "→",
+            style = typography.monoLabel.copy(
+                color = if (isSelected) onColorFor(colors.primary) else colors.primary,
+            ),
+        )
     }
 }
 
@@ -495,37 +677,189 @@ private fun BaseCurrencyCard(
 }
 
 @Composable
-private fun SecurityRow() {
+private fun SecuritySection(
+    security: SettingsSecurityUiState,
+    onToggleLock: (Boolean) -> Unit,
+    onConfigurePin: () -> Unit,
+    onToggleBiometric: (Boolean) -> Unit,
+    onToggleHideInRecents: (Boolean) -> Unit,
+    notificationListenerEnabled: Boolean,
+    onOpenNotificationListenerSettings: () -> Unit,
+) {
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
 
     Column(modifier = Modifier.fillMaxWidth()) {
         NothingDottedHorizontalDivider()
-        Column(
-            modifier = Modifier
-                .alpha(NoMoneyOpacity.disabled)
-                .padding(vertical = spacing.xs),
-        ) {
+        DetailRow(
+            label = "Bloqueo de aplicación",
+            value = if (security.lockEnabled) "Activo · PIN requerido al abrir" else "Protege tus finanzas con PIN o huella",
+            showDivider = false,
+            leading = {
+                NoMoneyIcon(
+                    icon = PhosphorIcons.Regular.Fingerprint,
+                    contentDescription = null,
+                    tint = if (security.lockEnabled) colors.primary else colors.onSurfaceVariant,
+                )
+            },
+            trailing = {
+                NoMoneySwitch(
+                    checked = security.lockEnabled,
+                    onCheckedChange = onToggleLock,
+                )
+            },
+        )
+        if (security.pinConfigured) {
+            NothingDottedHorizontalDivider()
             DetailRow(
-                label = SettingsLabels.SECURITY_TITLE,
-                value = SettingsLabels.SECURITY_SUBTITLE,
+                label = "Desbloqueo biométrico",
+                value = "Huella o reconocimiento facial",
                 showDivider = false,
-                leading = {
-                    NoMoneyIcon(
-                        icon = PhosphorIcons.Regular.Fingerprint,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
+                trailing = {
+                    NoMoneySwitch(
+                        checked = security.biometricEnabled,
+                        onCheckedChange = onToggleBiometric,
                     )
                 },
+            )
+            NothingDottedHorizontalDivider()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onConfigurePin)
+                    .padding(vertical = spacing.md),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "Cambiar PIN",
+                    style = typography.bodyStrong.copy(color = colors.onSurface),
+                )
+                BasicText(
+                    text = "CONFIGURAR →",
+                    style = typography.monoLabel.copy(color = colors.primary),
+                )
+            }
+        }
+        NothingDottedHorizontalDivider()
+        DetailRow(
+            label = "Ocultar en apps recientes",
+            value = "Bloquea capturas y vista previa",
+            showDivider = false,
+            trailing = {
+                NoMoneySwitch(
+                    checked = security.hideInRecents,
+                    onCheckedChange = onToggleHideInRecents,
+                )
+            },
+        )
+        NothingDottedHorizontalDivider()
+        DetailRow(
+            label = "Cifrado de base de datos",
+            value = "SQLCipher AES-256 · Keystore",
+            showDivider = false,
+            trailing = {
+                StatusBadge(
+                    text = if (security.databaseEncrypted) "ACTIVO" else "INACTIVO",
+                    colors = NoMoneyTheme.semanticColors.income,
+                )
+            },
+        )
+        NothingDottedHorizontalDivider()
+        Box(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenNotificationListenerSettings)) {
+            DetailRow(
+                label = "Detección de notificaciones bancarias",
+                value = "BDV · Mercantil · Tesoro · Bancamiga · BVC · Binance",
+                showDivider = false,
                 trailing = {
                     StatusBadge(
-                        text = SettingsLabels.SECURITY_COMING_SOON,
-                        colors = NoMoneyTheme.semanticColors.adjustment,
+                        text = if (notificationListenerEnabled) "ACTIVO" else "ACTIVAR",
+                        colors = if (notificationListenerEnabled) {
+                            NoMoneyTheme.semanticColors.income
+                        } else {
+                            NoMoneyTheme.semanticColors.adjustment
+                        },
                     )
                 },
             )
         }
         NothingDottedHorizontalDivider()
+    }
+}
+
+@Composable
+private fun PinSetupSheetContent(
+    isChanging: Boolean,
+    onSavePin: (String) -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+    var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = spacing.xl, vertical = spacing.md),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        BasicText(
+            text = if (isChanging) "CAMBIAR PIN" else "CONFIGURAR PIN",
+            style = typography.display.copy(fontSize = 16.sp, color = colors.onSurface),
+        )
+        SettingsSheetField(
+            label = "PIN (4 A 8 DÍGITOS)",
+            value = pin,
+            placeholder = "Ej. 1234",
+            keyboardType = KeyboardType.NumberPassword,
+            onValueChange = { input ->
+                pin = input.filter { it.isDigit() }.take(8)
+                error = null
+            },
+        )
+        SettingsSheetField(
+            label = "CONFIRMAR PIN",
+            value = confirmPin,
+            placeholder = "Repite el PIN",
+            keyboardType = KeyboardType.NumberPassword,
+            onValueChange = { input ->
+                confirmPin = input.filter { it.isDigit() }.take(8)
+                error = null
+            },
+        )
+        if (error != null) {
+            BasicText(
+                text = error!!,
+                style = typography.caption.copy(color = colors.primary),
+            )
+        }
+        val canSubmit = pin.length in 4..8 && confirmPin.length in 4..8
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(NoMoneyTheme.shapes.pill)
+                .background(if (canSubmit) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                .clickable(enabled = canSubmit) {
+                    if (pin != confirmPin) {
+                        error = "Los PIN no coinciden."
+                    } else {
+                        onSavePin(pin)
+                    }
+                }
+                .padding(vertical = spacing.md),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = "GUARDAR PIN",
+                style = typography.monoLabel.copy(
+                    color = if (canSubmit) onColorFor(colors.primary) else colors.onSurface3,
+                ),
+            )
+        }
+        Spacer(modifier = Modifier.height(dockClearance))
     }
 }
 
@@ -556,5 +890,122 @@ private fun AppInfo(version: String) {
             text = SettingsLabels.TAGLINE,
             style = typography.caption.copy(color = colors.onSurface3, textAlign = TextAlign.Center),
         )
+    }
+}
+
+@Composable
+private fun GlyphSection(
+    microphonePermissionGranted: Boolean,
+    onRequestMicrophonePermission: () -> Unit,
+    onOpenGlyphToysManager: () -> Unit,
+    onPreviewGlyphAnimation: (String) -> Unit,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+    val style = LocalSurfaceStyle.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
+            .padding(spacing.lg),
+        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpenGlyphToysManager)
+                .padding(vertical = spacing.xs),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BasicText(
+                    text = "Activar NoMoney Glyph Toy",
+                    style = typography.bodyStrong.copy(color = colors.onSurface),
+                )
+                BasicText(
+                    text = "Abre el gestor de Glyph Toys para añadir NoMoney al carrusel.",
+                    style = typography.caption.copy(color = colors.onSurfaceVariant),
+                )
+            }
+            BasicText(
+                text = "ABRIR",
+                style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.primary),
+            )
+        }
+
+        NothingDottedHorizontalDivider()
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onRequestMicrophonePermission)
+                .padding(vertical = spacing.xs),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BasicText(
+                    text = "Dictado por voz (mantener pulsado)",
+                    style = typography.bodyStrong.copy(color = colors.onSurface),
+                )
+                BasicText(
+                    text = if (microphonePermissionGranted) {
+                        "Micrófono permitido · crea borrador en 1 toque"
+                    } else {
+                        "Permite el micrófono para dictar gastos desde el botón Glyph."
+                    },
+                    style = typography.caption.copy(color = colors.onSurfaceVariant),
+                )
+            }
+            BasicText(
+                text = if (microphonePermissionGranted) "ACTIVO" else "PERMITIR",
+                style = typography.monoLabel.copy(
+                    fontSize = 10.sp,
+                    color = if (microphonePermissionGranted) colors.onSurface else colors.primary,
+                ),
+            )
+        }
+
+        NothingDottedHorizontalDivider()
+
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+            BasicText(
+                text = "PROBAR ANIMACIÓN EN MATRIZ",
+                style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurfaceVariant),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                listOf(
+                    "VOICE" to "VOZ",
+                    "BANK" to "BANCO",
+                    "BUDGET" to "PRESUP.",
+                    "GOAL" to "META",
+                ).forEach { (key, label) ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(NoMoneyTheme.shapes.pill)
+                            .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
+                            .clickable { onPreviewGlyphAnimation(key) }
+                            .padding(vertical = spacing.sm),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        BasicText(
+                            text = label,
+                            style = typography.monoLabel.copy(
+                                fontSize = 9.5.sp,
+                                color = onColorFor(colors.primary),
+                            ),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
