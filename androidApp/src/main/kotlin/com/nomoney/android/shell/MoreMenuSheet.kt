@@ -2,6 +2,8 @@ package com.nomoney.android.shell
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +71,8 @@ object MoreMenuLabels {
     const val CATEGORIES = "Categorías"
     const val INCOME_SOURCES = "Fuentes"
     const val BUDGETS = "Presupuestos"
+    const val DEBTS = "Deudas"
+    const val SHOPPING_LIST = "Compras"
     const val GOALS = "Metas"
     const val RECURRING = "Recurrentes"
     const val EXCHANGE_RATES = "Tasas"
@@ -117,6 +121,7 @@ fun MoreMenuSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(
                     start = spacing.xl,
                     end = spacing.xl,

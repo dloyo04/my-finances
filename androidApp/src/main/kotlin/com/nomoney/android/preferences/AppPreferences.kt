@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.nomoney.feature.accounts.AccountVisualStyle
 import com.nomoney.feature.rates.PagoMovilProfile
 import com.nomoney.feature.settings.AppThemeMode
+import com.nomoney.feature.settings.FeedbackSoundStyle
 import com.nomoney.feature.settings.WidgetPresetItem
 import com.nomoney.ledger.domain.Profile
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +65,40 @@ class AppPreferences(context: Context) {
 
     private val _accountVisuals = MutableStateFlow(readAccountVisuals(prefs))
     val accountVisuals: StateFlow<Map<String, AccountVisualStyle>> = _accountVisuals.asStateFlow()
+
+    private val _privacyHidden = MutableStateFlow(prefs.getBoolean(KEY_PRIVACY_HIDDEN, false))
+    val privacyHidden: StateFlow<Boolean> = _privacyHidden.asStateFlow()
+
+    private val _feedbackSoundStyle = MutableStateFlow(readFeedbackSoundStyle(prefs))
+    val feedbackSoundStyle: StateFlow<FeedbackSoundStyle> = _feedbackSoundStyle.asStateFlow()
+
+    private val _systemToneUri = MutableStateFlow(prefs.getString(KEY_SYSTEM_TONE_URI, null))
+    val systemToneUri: StateFlow<String?> = _systemToneUri.asStateFlow()
+
+    private val _systemToneName = MutableStateFlow(prefs.getString(KEY_SYSTEM_TONE_NAME, null))
+    val systemToneName: StateFlow<String?> = _systemToneName.asStateFlow()
+
+    fun setFeedbackSoundStyle(style: FeedbackSoundStyle) {
+        prefs.edit().putString(KEY_FEEDBACK_SOUND_STYLE, style.name).apply()
+        _feedbackSoundStyle.value = style
+    }
+
+    fun setSystemTone(uri: String?, name: String?) {
+        prefs.edit()
+            .putString(KEY_SYSTEM_TONE_URI, uri)
+            .putString(KEY_SYSTEM_TONE_NAME, name)
+            .putString(KEY_FEEDBACK_SOUND_STYLE, if (uri != null) FeedbackSoundStyle.SYSTEM_TONE.name else FeedbackSoundStyle.SILENT.name)
+            .apply()
+        _systemToneUri.value = uri
+        _systemToneName.value = name
+        _feedbackSoundStyle.value = if (uri != null) FeedbackSoundStyle.SYSTEM_TONE else FeedbackSoundStyle.SILENT
+    }
+
+    fun togglePrivacyHidden() {
+        val next = !_privacyHidden.value
+        prefs.edit().putBoolean(KEY_PRIVACY_HIDDEN, next).apply()
+        _privacyHidden.value = next
+    }
 
     fun setAccountVisual(accountId: String, colorKey: String?, monogram: String?) {
         val cleanMonogram = monogram?.trim()?.uppercase()?.take(4)?.takeIf { it.isNotEmpty() }
@@ -149,6 +184,15 @@ class AppPreferences(context: Context) {
         private const val KEY_PAGO_MOVIL_PROFILES = "pago_movil_profiles_json"
         private const val KEY_ACTIVE_PROFILE = "active_profile_id"
         private const val KEY_ACCOUNT_VISUALS = "account_visuals_json"
+        private const val KEY_PRIVACY_HIDDEN = "privacy_hidden"
+        private const val KEY_FEEDBACK_SOUND_STYLE = "feedback_sound_style"
+        private const val KEY_SYSTEM_TONE_URI = "feedback_system_tone_uri"
+        private const val KEY_SYSTEM_TONE_NAME = "feedback_system_tone_name"
+
+        private fun readFeedbackSoundStyle(prefs: SharedPreferences): FeedbackSoundStyle {
+            val raw = prefs.getString(KEY_FEEDBACK_SOUND_STYLE, null) ?: return FeedbackSoundStyle.NOTHING_CHIME
+            return runCatching { FeedbackSoundStyle.valueOf(raw) }.getOrDefault(FeedbackSoundStyle.NOTHING_CHIME)
+        }
         private const val ALL_PROFILES_SENTINEL = "__ALL__"
         private const val PRESET_COUNT = 3
 

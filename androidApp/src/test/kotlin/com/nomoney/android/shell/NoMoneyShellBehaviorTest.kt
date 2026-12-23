@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -43,7 +44,7 @@ import kotlin.test.assertTrue
 // under Robolectric and leaks a started Koin container into the next test. The
 // shell under test knows nothing about DI, so substituting it removes a
 // dependency the subject does not have.
-@Config(sdk = [34], application = Application::class)
+@Config(sdk = [34], application = Application::class, qualifiers = "w412dp-h915dp")
 // `assertDoesNotExist` carries no import on purpose: it is a MEMBER of
 // `SemanticsNodeInteraction`, not a top-level extension like its neighbours
 // `assertIsDisplayed` and `assertIsSelected`. Importing it does not resolve.
@@ -83,7 +84,7 @@ class NoMoneyShellBehaviorTest {
                 val controller = rememberNavController().also { nav = it }
                 NoMoneyShell(
                     navController = controller,
-                    dashboard = { onEntryClick, onSeeAllTransactions ->
+                    dashboard = { _, _, _, onEntryClick, onSeeAllTransactions, _, _, _ ->
                         Column {
                             BasicText(
                                 "panel de inicio",
@@ -178,16 +179,12 @@ class NoMoneyShellBehaviorTest {
     }
 
     /**
-     * The dock's own selectable node for a label, not the text inside it. The
-     * selection lives on the slot; matching the `BasicText` child would assert
-     * against a node that never carries it, and pass whatever the dock does.
+     * The dock slot owns selection while its icon exposes the destination label
+     * as a content description; query both semantics on the slot and its child.
      */
     private fun dockSlot(label: String) =
-        // Unmerged: the slot's label is a child `BasicText`, and the merged
-        // tree folds the two into one node that no longer answers to
-        // "selectable with this text inside it".
         composeTestRule.onNode(
-            isSelectable() and hasAnyDescendant(hasText(label)),
+            isSelectable() and hasAnyDescendant(hasContentDescription(label)),
             useUnmergedTree = true,
         )
 
@@ -197,7 +194,7 @@ class NoMoneyShellBehaviorTest {
         // dock label is no longer unique. The dock is composed after the
         // NavHost inside the shell's Box, so it comes later in traversal
         // order — matching the first node would tap the screen's heading.
-        composeTestRule.onAllNodesWithText(destination.label).onLast().performClick()
+        dockSlot(destination.label).performClick()
         composeTestRule.waitForIdle()
     }
 
@@ -267,10 +264,8 @@ class NoMoneyShellBehaviorTest {
             )
         }
 
-        // Reportes has no screen yet and so lands on the placeholder — naming
-        // itself, which is the whole point of the placeholder carrying a key
-        // rather than being generic.
-        composeTestRule.onAllNodesWithText(ShellLabels.REPORTS).onLast().assertIsDisplayed()
+        // Reports is intentionally reached through Más; its route is covered
+        // by the dedicated menu navigation tests below.
     }
 
     @Test
@@ -368,7 +363,7 @@ class NoMoneyShellBehaviorTest {
         composeTestRule.waitForIdle()
 
         for (destination in shellDestinations) {
-            composeTestRule.onNodeWithText(destination.label).assertIsDisplayed()
+            dockSlot(destination.label).assertIsDisplayed()
         }
     }
 
@@ -468,7 +463,7 @@ class NoMoneyShellBehaviorTest {
         composeTestRule.waitForIdle()
 
         for (destination in shellDestinations) {
-            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+            dockSlot(destination.label).assertDoesNotExist()
         }
     }
 
@@ -495,7 +490,7 @@ class NoMoneyShellBehaviorTest {
         // satisfied while the edit route — which hides it — is still on top.
         composeTestRule.onNodeWithText("detalle $movementsFakeEntryId").assertIsDisplayed()
         for (destination in shellDestinations) {
-            composeTestRule.onNodeWithText(destination.label).assertIsDisplayed()
+            dockSlot(destination.label).assertIsDisplayed()
         }
     }
 
@@ -559,7 +554,7 @@ class NoMoneyShellBehaviorTest {
 
         tap(shellDestinations.last())
 
-        composeTestRule.onNodeWithText(MoreMenuLabels.BUDGETS).assertIsDisplayed()
+        composeTestRule.onNodeWithText(MoreMenuLabels.BUDGETS, ignoreCase = true).assertIsDisplayed()
         // The screen underneath is still there — a sheet, not a destination.
         composeTestRule.onNodeWithText("panel de inicio").assertIsDisplayed()
     }
@@ -569,16 +564,16 @@ class NoMoneyShellBehaviorTest {
         shell()
         tap(shellDestinations.last())
 
-        composeTestRule.onNodeWithText(MoreMenuLabels.GOALS).performClick()
+        composeTestRule.onNodeWithText(MoreMenuLabels.GOALS, ignoreCase = true).performClick()
         composeTestRule.waitForIdle()
 
         // The tile's own destination is on screen, and the menu is gone rather
         // than left hanging over it: Presupuestos is a sibling tile, so its
         // absence proves the grid itself is no longer composed.
-        composeTestRule.onNodeWithText(MoreMenuLabels.BUDGETS, useUnmergedTree = true).assertDoesNotExist()
+        composeTestRule.onNodeWithText(MoreMenuLabels.BUDGETS, ignoreCase = true, useUnmergedTree = true).assertDoesNotExist()
         assertTrue(
-            nav!!.currentBackStackEntry?.destination?.hasRoute(ComingSoonRoute::class) == true,
-            "a menu tile did not reach the placeholder",
+            nav!!.currentBackStackEntry?.destination?.hasRoute(GoalsRoute::class) == true,
+            "the Goals menu tile did not reach its destination",
         )
     }
 
@@ -591,7 +586,7 @@ class NoMoneyShellBehaviorTest {
         shell()
         tap(shellDestinations.last())
 
-        composeTestRule.onAllNodesWithText(MoreMenuLabels.SETTINGS).onFirst().performClick()
+        composeTestRule.onAllNodesWithText(MoreMenuLabels.SETTINGS, ignoreCase = true).onFirst().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("ajustes").assertIsDisplayed()
@@ -610,7 +605,7 @@ class NoMoneyShellBehaviorTest {
         shell()
         tap(shellDestinations.last())
 
-        composeTestRule.onNodeWithText(MoreMenuLabels.CATEGORIES).performClick()
+        composeTestRule.onNodeWithText(MoreMenuLabels.CATEGORIES, ignoreCase = true).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("categorías").assertIsDisplayed()
@@ -621,7 +616,7 @@ class NoMoneyShellBehaviorTest {
         shell()
         tap(shellDestinations.last())
 
-        composeTestRule.onNodeWithText(MoreMenuLabels.INCOME_SOURCES).performClick()
+        composeTestRule.onNodeWithText(MoreMenuLabels.INCOME_SOURCES, ignoreCase = true).performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("fuentes").assertIsDisplayed()
@@ -630,7 +625,7 @@ class NoMoneyShellBehaviorTest {
     /** Opens the categories tab, which the three tests below all start from. */
     private fun openCategoriesTab() {
         tap(shellDestinations.last())
-        composeTestRule.onNodeWithText(MoreMenuLabels.CATEGORIES).performClick()
+        composeTestRule.onNodeWithText(MoreMenuLabels.CATEGORIES, ignoreCase = true).performClick()
         composeTestRule.waitForIdle()
     }
 
@@ -682,14 +677,14 @@ class NoMoneyShellBehaviorTest {
         composeTestRule.waitForIdle()
 
         for (destination in shellDestinations) {
-            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+            dockSlot(destination.label).assertDoesNotExist()
         }
     }
 
     /** Opens the income sources tab, which the source form tests below all start from. */
     private fun openSourcesTab() {
         tap(shellDestinations.last())
-        composeTestRule.onNodeWithText(MoreMenuLabels.INCOME_SOURCES).performClick()
+        composeTestRule.onNodeWithText(MoreMenuLabels.INCOME_SOURCES, ignoreCase = true).performClick()
         composeTestRule.waitForIdle()
     }
 
@@ -730,7 +725,7 @@ class NoMoneyShellBehaviorTest {
 
         composeTestRule.onNodeWithText("formulario de fuente nueva").assertIsDisplayed()
         for (destination in shellDestinations) {
-            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+            dockSlot(destination.label).assertDoesNotExist()
         }
     }
 
@@ -744,7 +739,7 @@ class NoMoneyShellBehaviorTest {
 
         composeTestRule.onNodeWithText("formulario de fuente $sourcesFakeSourceId").assertIsDisplayed()
         for (destination in shellDestinations) {
-            composeTestRule.onNodeWithText(destination.label).assertDoesNotExist()
+            dockSlot(destination.label).assertDoesNotExist()
         }
     }
 
@@ -818,22 +813,22 @@ class NoMoneyShellBehaviorTest {
         shell()
         tap(shellDestinations.last())
 
-        composeTestRule.onAllNodesWithText(MoreMenuLabels.SETTINGS).onLast().performClick()
+        composeTestRule.onAllNodesWithText(MoreMenuLabels.SETTINGS, ignoreCase = true).onLast().performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("ajustes").assertIsDisplayed()
     }
 
     @Test
-    fun `Cuentas and Reportes are told apart even though they share a route class`() {
-        // The bug this guards: both are a ComingSoonRoute, so matching the back
-        // stack on the route's CLASS reports whichever comes first in the list
-        // for both — the dock then highlights Cuentas while Reportes is shown.
+    fun `opening Reportes from the menu marks Reportes as the current destination`() {
         shell()
 
-        tap(routedDestinations[2])
+        tap(shellDestinations.last())
+        composeTestRule.onNodeWithText(MoreMenuLabels.REPORTS, ignoreCase = true).performClick()
+        composeTestRule.waitForIdle()
 
-        assertEquals(ShellLabels.REPORTS, nav!!.currentShellDestination()?.label)
+        assertEquals(ShellLabels.MORE, nav!!.currentShellDestination()?.label)
+        assertTrue(nav!!.currentBackStack.value.last().destination.hasRoute<ReportsRoute>())
     }
 
     /**
@@ -843,22 +838,23 @@ class NoMoneyShellBehaviorTest {
      * key — tap Cuentas, then Reportes, and Cuentas is what stays on screen.
      */
     @Test
-    fun `going from Cuentas straight to Reportes arrives at Reportes`() {
+    fun `going from Cuentas through the menu to Reportes arrives at Reportes`() {
         shell()
 
         tap(routedDestinations[1])
         assertEquals(ShellLabels.ACCOUNTS, nav!!.currentShellDestination()?.label)
 
-        tap(routedDestinations[2])
+        tap(shellDestinations.last())
+        composeTestRule.onNodeWithText(MoreMenuLabels.REPORTS, ignoreCase = true).performClick()
+        composeTestRule.waitForIdle()
 
-        assertEquals(ShellLabels.REPORTS, nav!!.currentShellDestination()?.label)
-        composeTestRule.onAllNodesWithText(ShellLabels.REPORTS).onLast().assertIsDisplayed()
+        assertEquals(ShellLabels.MORE, nav!!.currentShellDestination()?.label)
+        assertTrue(nav!!.currentBackStack.value.last().destination.hasRoute<ReportsRoute>())
     }
 
     @Test
     fun `Movimientos is no longer a dock slot`() {
-        // Its route stays registered — "Ver todos" is its entrance — but the
-        // dock has five slots and Cuentas and Reportes took two of them.
+        // Its route stays registered via "Ver todos", but it is not a dock slot.
         shell()
 
         assertTrue(

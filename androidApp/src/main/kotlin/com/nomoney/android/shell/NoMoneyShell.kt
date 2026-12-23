@@ -48,6 +48,9 @@ import kotlinx.serialization.Serializable
 data object DashboardRoute
 
 @Serializable
+data object PendingDraftsRoute
+
+@Serializable
 data object MovementsRoute
 
 /**
@@ -125,12 +128,20 @@ data object RecurringRoute
 data object GoalsRoute
 
 @Serializable
+data object DebtsRoute
+
+@Serializable
+data object ShoppingListRoute
+
+@Serializable
 data class QuickEntryNavRoute(
     val mode: String = "EXPENSE",
     val amount: String = "",
     val currency: String = "USD",
     val categoryName: String? = null,
     val accountName: String? = null,
+    val note: String? = null,
+    val draftId: String? = null,
 )
 
 /**
@@ -234,7 +245,9 @@ private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
         destination.hasRoute(BudgetsRoute::class) ||
         destination.hasRoute(ReportsRoute::class) ||
         destination.hasRoute(RecurringRoute::class) ||
-        destination.hasRoute(GoalsRoute::class)
+        destination.hasRoute(GoalsRoute::class) ||
+        destination.hasRoute(DebtsRoute::class) ||
+        destination.hasRoute(ShoppingListRoute::class)
     return if (isMoreOwnedRoute) shellDestinations.firstOrNull { it.route == null } else null
 }
 
@@ -282,10 +295,13 @@ private fun shellDestinationFor(entry: NavBackStackEntry?): ShellDestination? {
 fun NoMoneyShell(
     dashboard: @Composable (
         onAddEntry: () -> Unit,
+        onQuickAction: (mode: String) -> Unit,
+        onConfirmBankDraft: (id: String, mode: String, amount: String, currency: String, bankName: String, note: String?) -> Unit,
         onEntryClick: (String) -> Unit,
         onSeeAllTransactions: () -> Unit,
         onOpenConverter: () -> Unit,
         onOpenAccounts: (currencyCode: String?) -> Unit,
+        onOpenPendingDrafts: () -> Unit,
     ) -> Unit,
     movements: @Composable (onEntryClick: (String) -> Unit, onBack: (() -> Unit)?) -> Unit,
     settings: @Composable () -> Unit,
@@ -307,6 +323,9 @@ fun NoMoneyShell(
     reports: @Composable (onBack: () -> Unit) -> Unit = {},
     recurring: @Composable (onBack: () -> Unit) -> Unit = {},
     goals: @Composable (onBack: () -> Unit) -> Unit = {},
+    pendingDrafts: @Composable (onBack: () -> Unit, onConfirm: (QuickEntryNavRoute) -> Unit) -> Unit = { _, _ -> },
+    debt: (@Composable (onBack: () -> Unit, onOpenLegacyMovements: () -> Unit, onEditEntry: (String) -> Unit) -> Unit)? = null,
+    shoppingList: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     quickEntry: @Composable (
         route: QuickEntryNavRoute,
         onClose: () -> Unit,
@@ -367,6 +386,19 @@ fun NoMoneyShell(
             composable<DashboardRoute> {
                 dashboard(
                     { navController.navigate(QuickEntryNavRoute()) { launchSingleTop = true } },
+                    { mode -> navController.navigate(QuickEntryNavRoute(mode = mode)) { launchSingleTop = true } },
+                    { id, mode, amount, currency, bankName, note ->
+                        navController.navigate(
+                            QuickEntryNavRoute(
+                                mode = mode,
+                                amount = amount,
+                                currency = currency,
+                                accountName = bankName,
+                                note = note,
+                                draftId = id,
+                            ),
+                        ) { launchSingleTop = true }
+                    },
                     onEntryClick,
                     { navController.navigate(TransactionsSeeAllRoute) { launchSingleTop = true } },
                     { navController.openTab(ConverterRoute) },
@@ -374,6 +406,13 @@ fun NoMoneyShell(
                         pendingAccountsCurrency = currencyCode
                         navController.openTab(AccountsRoute)
                     },
+                    { navController.navigate(PendingDraftsRoute) { launchSingleTop = true } },
+                )
+            }
+            composable<PendingDraftsRoute> {
+                pendingDrafts(
+                    { navController.popBackStack() },
+                    { route -> navController.navigate(route) { launchSingleTop = true } },
                 )
             }
             composable<AccountsRoute> {
@@ -398,6 +437,16 @@ fun NoMoneyShell(
                     { navController.popBackStack() },
                     { navController.popBackStack() },
                 )
+            }
+            composable<DebtsRoute> {
+                debt?.invoke(
+                    { navController.popBackStack() },
+                    { navController.navigate(TransactionsSeeAllRoute) { launchSingleTop = true } },
+                    onEditEntry,
+                )
+            }
+            composable<ShoppingListRoute> {
+                shoppingList?.invoke { navController.popBackStack() }
             }
             composable<MovementsRoute> { movements(onEntryClick, null) }
             composable<TransactionsSeeAllRoute> { movements(onEntryClick) { navController.popBackStack() } }
@@ -519,7 +568,10 @@ fun NoMoneyShell(
         // let the user tab away with the sheet still up.
         MoreMenuSheet(
             visible = moreMenuOpen,
-            entries = moreMenuEntries(),
+            entries = moreMenuEntries(
+                includeDebts = debt != null,
+                includeShoppingList = shoppingList != null,
+            ),
             onSelect = { key ->
                 // Dismiss BEFORE navigating, never after: the sheet animates
                 // out over the screen it was opened from, and reversing the
@@ -533,9 +585,12 @@ fun NoMoneyShell(
                     ShellDestinationKey.ACCOUNTS -> navController.openTab(AccountsRoute)
                     ShellDestinationKey.BACKUP -> navController.navigate(BackupRoute) { launchSingleTop = true }
                     ShellDestinationKey.BUDGETS -> navController.navigate(BudgetsRoute) { launchSingleTop = true }
+                    ShellDestinationKey.DEBTS -> if (debt != null) navController.navigate(DebtsRoute) { launchSingleTop = true }
+                    ShellDestinationKey.SHOPPING_LIST -> if (shoppingList != null) navController.navigate(ShoppingListRoute) { launchSingleTop = true }
                     ShellDestinationKey.REPORTS -> navController.navigate(ReportsRoute) { launchSingleTop = true }
                     ShellDestinationKey.RECURRING -> navController.navigate(RecurringRoute) { launchSingleTop = true }
                     ShellDestinationKey.GOALS -> navController.navigate(GoalsRoute) { launchSingleTop = true }
+                    ShellDestinationKey.PENDING_DRAFTS -> navController.navigate(PendingDraftsRoute) { launchSingleTop = true }
                 }
             },
             onOpenSettings = {

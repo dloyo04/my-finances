@@ -10,6 +10,7 @@ import com.nomoney.exchange.sync.ConnectivityRestoredSyncTrigger
 import com.nomoney.exchange.usecase.ScheduleExchangeRateSyncUseCase
 import com.nomoney.ledger.domain.ActiveProfileConfig
 import com.nomoney.ledger.repository.ProfileRepository
+import com.nomoney.security.android.SqlCipherDatabaseManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -41,6 +42,8 @@ class NoMoneyApplication : Application() {
         // Schedule the periodic exchange-rate sync and start the connectivity-restored
         // trigger — best-effort background sync, never blocks app startup.
         val koin = GlobalContext.get()
+        // Encrypt any pre-existing plaintext Room databases atomically before first query.
+        koin.get<SqlCipherDatabaseManager>().ensureReadyAndMigrated()
         // Hydrate active workspace/profile and ensure default Personal profile exists.
         val appPrefs = koin.get<AppPreferences>()
         koin.get<ActiveProfileConfig>().selectProfile(appPrefs.activeProfileId.value)

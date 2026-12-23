@@ -5,4 +5,6 @@
     <string name="widget_quick_entry_desc">Anota gastos, ingresos o transferencias con calculadora en 1 toque.</string>
     <string name="widget_converter_label">NoMoney · Conversor BCV / USDT</string>
     <string name="widget_converter_desc">Consulta tasas BCV USD, BCV EUR y Binance USDT en vivo.</string>
+    <string name="glyph_toy_name">NoMoney</string>
+    <string name="glyph_toy_summary">Mantén pulsado para dictar gastos por voz y ver alertas financieras animadas.</string>
 </resources>

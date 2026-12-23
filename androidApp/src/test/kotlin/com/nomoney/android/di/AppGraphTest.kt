@@ -1,6 +1,8 @@
 package com.nomoney.android.di
 
 import android.app.Application
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import com.nomoney.di.sharedAndroidModules
@@ -51,6 +53,8 @@ import kotlin.test.assertNotNull
 class AppGraphTest {
 
     private val hostSqliteDriver = module {
+        // The other capability databases use a helper factory, not the ledger driver.
+        single<SupportSQLiteOpenHelper.Factory> { FrameworkSQLiteOpenHelperFactory() }
         single<AppDatabase> {
             createAppDatabase(context = androidContext(), driver = AndroidSQLiteDriver())
         }
