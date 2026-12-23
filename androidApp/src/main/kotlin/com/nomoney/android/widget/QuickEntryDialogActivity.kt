@@ -3,7 +3,16 @@ package com.nomoney.android.widget
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import com.nomoney.android.feedback.AndroidNoMoneyFeedback
+import com.nomoney.android.feedback.NoMoneyFeedbackBanner
+import com.nomoney.android.notifications.NoMoneyAlertEvaluator
+import kotlinx.coroutines.delay
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +68,7 @@ import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.nomoney.android.preferences.AppPreferences
 import com.nomoney.categorization.domain.Category
 import com.nomoney.categorization.domain.CategoryKind
+import com.nomoney.categorization.domain.CategoryTreeService
 import com.nomoney.categorization.repository.CategoryRepository
 import com.nomoney.categorization.usecase.CreateCategoryUseCase
 import com.nomoney.designsystem.NoMoneyTheme
@@ -78,6 +88,7 @@ import com.nomoney.ledger.usecase.CreateTransferResult
 import com.nomoney.ledger.usecase.CreateTransferUseCase
 import com.nomoney.ledger.usecase.TransferRequest
 import com.nomoney.money.Money
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
@@ -213,7 +224,15 @@ class QuickEntryDialogActivity : ComponentActivity() {
                 val spacing = NoMoneyTheme.spacing
                 val typography = NoMoneyTheme.typography
                 val scope = rememberCoroutineScope()
-                val feedback = remember { AndroidNoMoneyFeedback(applicationContext) }
+                val feedback = remember {
+                    AndroidNoMoneyFeedback(
+                        context = applicationContext,
+                        useSystemToast = false,
+                        soundStyleProvider = { appPreferences.feedbackSoundStyle.value },
+                        systemToneUriProvider = { appPreferences.systemToneUri.value },
+                    )
+                }
+                val activeFeedbackBanner by feedback.banner.collectAsStateWithLifecycle()
 
                 var widgetPreset by remember { mutableStateOf(WidgetBgPreset.fromId(initialPresetId)) }
                 var widgetOpacity by remember { mutableStateOf(initialOpacity) }
@@ -223,6 +242,8 @@ class QuickEntryDialogActivity : ComponentActivity() {
                 var expression by remember { mutableStateOf("0") }
                 var noteText by remember { mutableStateOf("") }
                 var categorySearch by remember { mutableStateOf("") }
+                var categoryParentId by remember { mutableStateOf<String?>(null) }
+                val categoryTree = remember { CategoryTreeService() }
 
                 var allCategories by remember { mutableStateOf<List<Category>>(emptyList()) }
                 var accountsWithBalances by remember { mutableStateOf<List<AccountWithBalance>>(emptyList()) }
@@ -234,6 +255,13 @@ class QuickEntryDialogActivity : ComponentActivity() {
 
                 var errorMessage by remember { mutableStateOf<String?>(null) }
                 var isSaving by remember { mutableStateOf(false) }
+                var isCommitted by remember { mutableStateOf(false) }
+                val attemptId = androidx.compose.runtime.saveable.rememberSaveable { Uuid.random().toString() }
+                val attempt = remember(attemptId) {
+                    WidgetSaveAttempt(attemptId) { ledgerEntryRepository.getById(it) != null }
+                }
+
+                BackHandler(enabled = isSaving) { }
 
                 LaunchedEffect(Unit) {
                     if (initialPresetId.isNullOrBlank() || !hasOpacityExtra) {
@@ -272,13 +300,11 @@ class QuickEntryDialogActivity : ComponentActivity() {
                 )
                 val dialogAlpha = resolveDialogSurfaceAlpha(widgetOpacity)
 
-                // Scope accounts to active profile (falling back to all if profile has none)
                 val scopedAccounts = remember(accountsWithBalances, activeProfileId) {
                     if (activeProfileId.isNullOrBlank()) {
                         accountsWithBalances
                     } else {
                         accountsWithBalances.filter { it.account.profileId == activeProfileId }
-                            .ifEmpty { accountsWithBalances }
                     }
                 }
                 val sourceAccount = remember(scopedAccounts, sourceAccountId, favoriteAccountId) {
@@ -296,7 +322,8 @@ class QuickEntryDialogActivity : ComponentActivity() {
                     allCategories.filter { it.kind == activeKind }
                 }
                 val resolvedCategory = remember(modeCategories, selectedCategoryId) {
-                    modeCategories.firstOrNull { it.id == selectedCategoryId } ?: modeCategories.firstOrNull()
+                    modeCategories.firstOrNull { it.id == selectedCategoryId }
+                        ?: categoryTree.childrenOf(modeCategories, null).firstOrNull()
                 }
 
                 val evaluatedAmount = remember(expression) { evaluateCalculatorExpression(expression) }
@@ -356,10 +383,14 @@ class QuickEntryDialogActivity : ComponentActivity() {
                             is CreateCategoryUseCase.Result.Created -> {
                                 allCategories = runCatching { categoryRepository.getActive().first() }
                                     .getOrDefault(allCategories)
-                                selectedCategoryId = newId
-                                categorySearch = ""
-                                activeSheet = QuickPopupSheet.KEYPAD
-                                errorMessage = null
+                                val currentKind = if (mode == QuickDialogMode.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
+                                if (mode != QuickDialogMode.TRANSFER && currentKind == activeKind) {
+                                    selectedCategoryId = newId
+                                    categoryParentId = null
+                                    categorySearch = ""
+                                    activeSheet = QuickPopupSheet.KEYPAD
+                                    errorMessage = null
+                                }
                                 feedback.success("Categoría creada")
                             }
 
@@ -377,7 +408,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                 }
 
                 fun saveRecord() {
-                    if (isSaving) return
+                    if (isSaving || isCommitted) return
                     val amount = evaluateCalculatorExpression(expression)
                     if (amount == null || amount <= BigDecimal.ZERO) {
                         errorMessage = "INGRESA UN MONTO"
@@ -386,8 +417,8 @@ class QuickEntryDialogActivity : ComponentActivity() {
                     }
                     val src = sourceAccount?.account
                     if (src == null) {
-                        errorMessage = "CREA UNA CUENTA EN LA APP"
-                        feedback.error("Crea una cuenta en la app")
+                        errorMessage = "NO HAY CUENTAS EN EL PERFIL ACTUAL"
+                        feedback.error("No hay cuentas en el perfil actual")
                         return
                     }
 
@@ -395,6 +426,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                     isSaving = true
 
                     scope.launch {
+                        try {
                         if (mode == QuickDialogMode.TRANSFER) {
                             val dst = destAccount?.account
                             if (dst == null || dst.id == src.id) {
@@ -417,9 +449,8 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 )
                             }
                             val now = Clock.System.now()
-                            val result = createTransferUseCase(
-                                TransferRequest(
-                                    id = Uuid.random().toString(),
+                            val request = TransferRequest(
+                                    id = attemptId,
                                     sourceAccountId = src.id,
                                     destinationAccountId = dst.id,
                                     sourceAmount = Money(
@@ -434,18 +465,23 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                     note = cleanNote,
                                     sourcePostingId = Uuid.random().toString(),
                                     destinationPostingId = Uuid.random().toString(),
-                                ),
-                            )
-                            if (result is CreateTransferResult.Created) {
+                                )
+                            val result = attempt.submit { createTransferUseCase(request) is CreateTransferResult.Created }
+                            if (result == WidgetSaveResult.ALREADY_SAVED) {
+                                isCommitted = true
+                                finish()
+                                return@launch
+                            }
+                            if (result == WidgetSaveResult.SAVED) {
+                                isCommitted = true
                                 val summary = "⇄ $activeSymbol ${amount.formatQuickMoney()}"
+                                feedback.success("Transferencia: $activeSymbol ${amount.formatQuickMoney()}")
                                 QuickEntryWidget.recordSavedEntryAcrossWidgets(
                                     context = applicationContext,
                                     isIncome = false,
                                     summaryText = summary,
                                 )
-                                feedback.success(
-                                    "Transferencia registrada: $activeSymbol ${amount.formatQuickMoney()} (${src.name} → ${dst.name})",
-                                )
+                                delay(750L)
                                 finish()
                             } else {
                                 isSaving = false
@@ -461,7 +497,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                             )
                             val postingAmount = if (isIncome) roundedAmount else roundedAmount.negate()
                             val now = Clock.System.now()
-                            val entryId = Uuid.random().toString()
+                            val entryId = attemptId
                             val entry = LedgerEntry(
                                 id = entryId,
                                 entryType = entryType,
@@ -480,22 +516,40 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 note = cleanNote,
                                 categoryId = resolvedCategory?.id,
                             )
-                            val saved = runCatching { createTransactionUseCase(entry) }.isSuccess
-                            if (saved) {
+                            val result = attempt.submit {
+                                createTransactionUseCase(entry)
+                                true
+                            }
+                            if (result == WidgetSaveResult.ALREADY_SAVED) {
+                                isCommitted = true
+                                finish()
+                                return@launch
+                            }
+                            run {
+                                isCommitted = true
                                 val sign = if (isIncome) "+" else "−"
                                 val formatted = "$sign $activeSymbol ${roundedAmount.formatQuickMoney()}"
+                                val kindLabel = if (isIncome) "Ingreso registrado" else "Gasto registrado"
+                                feedback.success("$kindLabel: $formatted")
                                 QuickEntryWidget.recordSavedEntryAcrossWidgets(
                                     context = applicationContext,
                                     isIncome = isIncome,
                                     summaryText = formatted,
                                     categoryId = resolvedCategory?.id,
                                 )
-                                val kindLabel = if (isIncome) "Ingreso registrado" else "Gasto registrado"
-                                val detail = resolvedCategory?.name ?: src.name
-                                feedback.success("$kindLabel: $formatted · $detail")
+                                NoMoneyAlertEvaluator.evaluateAsync(applicationContext)
+                                delay(750L)
                                 finish()
+                            }
+                        }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            isSaving = false
+                            if (isCommitted) {
+                                errorMessage = "GUARDADO; NO SE COMPLETÓ LA ACTUALIZACIÓN"
+                                feedback.error("Guardado, pero no se completó la actualización")
                             } else {
-                                isSaving = false
                                 errorMessage = "ERROR AL GUARDAR"
                                 feedback.error("Error al guardar")
                             }
@@ -514,11 +568,16 @@ class QuickEntryDialogActivity : ComponentActivity() {
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = { finish() },
+                            onClick = { if (!isSaving) finish() },
                         )
                         .padding(horizontal = spacing.lg, vertical = spacing.xl),
                     contentAlignment = Alignment.Center,
                 ) {
+                    NoMoneyFeedbackBanner(
+                        message = activeFeedbackBanner,
+                        onDismiss = feedback::dismissBanner,
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -589,6 +648,11 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null,
                                             onClick = {
+                                                if (mode != tab) {
+                                                    selectedCategoryId = null
+                                                    categoryParentId = null
+                                                    categorySearch = ""
+                                                }
                                                 mode = tab
                                                 activeSheet = QuickPopupSheet.KEYPAD
                                                 errorMessage = null
@@ -784,6 +848,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                     modifier = Modifier.weight(1f),
                                     onClick = {
                                         categorySearch = ""
+                                        categoryParentId = null
                                         activeSheet = if (activeSheet == QuickPopupSheet.CATEGORY) {
                                             QuickPopupSheet.KEYPAD
                                         } else {
@@ -828,6 +893,8 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 SearchableCategoryPickerPanel(
                                     categories = modeCategories,
                                     selectedCategoryId = resolvedCategory?.id,
+                                    parentId = categoryParentId,
+                                    tree = categoryTree,
                                     query = categorySearch,
                                     palette = palette,
                                     tileBg = keyTileBg,
@@ -839,7 +906,22 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                     onSelect = { cat ->
                                         selectedCategoryId = cat.id
                                         categorySearch = ""
+                                        if (categoryTree.childrenOf(modeCategories, cat.id).isNotEmpty()) {
+                                            categoryParentId = cat.id
+                                        } else {
+                                            activeSheet = QuickPopupSheet.KEYPAD
+                                        }
+                                    },
+                                    onSelectParent = {
+                                        selectedCategoryId = categoryParentId
+                                        categorySearch = ""
                                         activeSheet = QuickPopupSheet.KEYPAD
+                                    },
+                                    onBack = {
+                                        val parent = modeCategories.firstOrNull { it.id == categoryParentId }
+                                        categoryParentId = parent?.parentId
+                                        selectedCategoryId = categoryParentId
+                                        categorySearch = ""
                                     },
                                     onCreateNew = { name -> createInlineCategory(name) },
                                 )
@@ -882,6 +964,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                         interactionSource = remember { MutableInteractionSource() },
                                         indication = null,
                                         onClick = {
+                                            if (isSaving) return@clickable
                                             if (activeSheet != QuickPopupSheet.KEYPAD) {
                                                 activeSheet = QuickPopupSheet.KEYPAD
                                             } else {
@@ -897,7 +980,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                     .size(qeConfirmDisc)
                                     .clip(CircleShape)
                                     .background(palette.accent)
-                                    .clickable(enabled = !isSaving) { saveRecord() },
+                                    .clickable(enabled = !isSaving && !isCommitted) { saveRecord() },
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Canvas(modifier = Modifier.size(18.dp)) {
@@ -1041,26 +1124,38 @@ private fun AccountPickerPanel(
 private fun SearchableCategoryPickerPanel(
     categories: List<Category>,
     selectedCategoryId: String?,
+    parentId: String?,
+    tree: CategoryTreeService,
     query: String,
     palette: OpaqueWidgetDialogPalette,
     tileBg: Color,
     activeBg: Color,
     onQueryChange: (String) -> Unit,
     onSelect: (Category) -> Unit,
+    onSelectParent: () -> Unit,
+    onBack: () -> Unit,
     onCreateNew: (String) -> Unit,
 ) {
     val spacing = NoMoneyTheme.spacing
     val typography = NoMoneyTheme.typography
+    val motion = NoMoneyTheme.motion
     val trimmed = query.trim()
-    val filtered = remember(categories, trimmed) {
+    val parent = categories.firstOrNull { it.id == parentId }
+    val filtered = remember(categories, parentId, trimmed) {
         if (trimmed.isEmpty()) {
-            categories
+            tree.childrenOf(categories, parentId)
         } else {
-            categories.filter { it.name.contains(trimmed, ignoreCase = true) }
+            categories.filter { category ->
+                tree.pathTo(categories, category).joinToString(" › ") { it.name }
+                    .contains(trimmed, ignoreCase = true)
+            }
         }
     }
     val exactMatchExists = remember(categories, trimmed) {
-        trimmed.isNotEmpty() && categories.any { it.name.equals(trimmed, ignoreCase = true) }
+        trimmed.isNotEmpty() && tree.childrenOf(categories, null).any { it.name.equals(trimmed, ignoreCase = true) }
+    }
+    BackHandler(enabled = parentId != null || trimmed.isNotEmpty()) {
+        if (trimmed.isNotEmpty()) onQueryChange("") else onBack()
     }
 
     Column(
@@ -1109,15 +1204,43 @@ private fun SearchableCategoryPickerPanel(
             }
         }
 
-        // Scrollable 2-column vertical category grid
+        if (parent != null && trimmed.isEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BasicText(
+                    text = "‹ VOLVER",
+                    style = typography.monoLabel.copy(color = palette.inkMuted),
+                    modifier = Modifier.clickable(onClick = onBack).padding(vertical = spacing.xs),
+                )
+                BasicText(
+                    text = "ELEGIR ${parent.name}",
+                    style = typography.monoLabel.copy(color = palette.accent),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).clickable(onClick = onSelectParent).padding(vertical = spacing.xs),
+                )
+            }
+        }
+
         val rows = remember(filtered) { filtered.chunked(2) }
+        AnimatedContent(
+            targetState = rows,
+            transitionSpec = {
+                fadeIn(tween(motion.quick, easing = motion.enter)) togetherWith
+                    fadeOut(tween(motion.quick, easing = motion.exit))
+            },
+            label = "category navigation",
+        ) { visibleRows ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = qePickerMaxHeight - 52.dp),
             verticalArrangement = Arrangement.spacedBy(spacing.xs),
         ) {
-            items(rows) { pair ->
+            items(visibleRows) { pair ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs),
@@ -1142,15 +1265,28 @@ private fun SearchableCategoryPickerPanel(
                                 )
                                 Spacer(modifier = Modifier.width(spacing.xs))
                             }
-                            BasicText(
-                                text = cat.name,
-                                style = typography.bodyStrong.copy(
-                                    fontSize = 11.5.sp,
-                                    color = if (selected) palette.ink else palette.inkMuted,
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                BasicText(
+                                    text = cat.name + if (tree.childrenOf(categories, cat.id).isNotEmpty()) " ›" else "",
+                                    style = typography.bodyStrong.copy(
+                                        fontSize = 11.5.sp,
+                                        color = if (selected) palette.ink else palette.inkMuted,
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (trimmed.isNotEmpty()) {
+                                    val context = tree.pathTo(categories, cat).dropLast(1).joinToString(" › ") { it.name }
+                                    if (context.isNotEmpty()) {
+                                        BasicText(
+                                            text = context,
+                                            style = typography.caption.copy(color = palette.inkSubtle),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                     if (pair.size == 1) {
@@ -1176,6 +1312,7 @@ private fun SearchableCategoryPickerPanel(
                     }
                 }
             }
+        }
         }
     }
 }
