@@ -114,6 +114,12 @@ fun ReportsScreen(
     val typography = NoMoneyTheme.typography
 
     var drilldownSlice by remember { mutableStateOf<ReportCategorySlice?>(null) }
+    var focusedCategoryId by remember(state.selectedMonth, state.selectedKind, state.selectedCurrency) {
+        mutableStateOf<String?>(null)
+    }
+    val focusedSlice = remember(state.slices, focusedCategoryId) {
+        state.slices.firstOrNull { it.categoryId == focusedCategoryId } ?: state.slices.firstOrNull()
+    }
 
     val activeTotal = when (state.selectedKind) {
         ReportKind.EXPENSES -> state.totalExpenses
@@ -422,84 +428,102 @@ fun ReportsScreen(
                         }
                     }
 
-                    Box(
-                        modifier = Modifier.size(donutCanvasSize),
-                        contentAlignment = Alignment.Center,
+                    // Interactive Top Categories Ring + Focused Category Focal Panel (Rial-inspired in Nothing OS)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.lg),
                     ) {
-                        val trackColor = colors.surfaceVariant
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokePx = donutStrokeWidth.toPx()
-                            val arcSize = Size(size.width - strokePx, size.height - strokePx)
-                            val topLeft = Offset(strokePx / 2f, strokePx / 2f)
+                        Box(
+                            modifier = Modifier.size(136.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val trackColor = colors.surfaceVariant
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val baseStrokePx = 16.dp.toPx()
+                                val focusStrokePx = 21.dp.toPx()
+                                val arcSize = Size(size.width - focusStrokePx, size.height - focusStrokePx)
+                                val topLeft = Offset(focusStrokePx / 2f, focusStrokePx / 2f)
 
-                            drawArc(
-                                color = trackColor,
-                                startAngle = 0f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokePx, cap = StrokeCap.Butt),
-                            )
-
-                            var startAngle = -90f
-                            state.slices.forEachIndexed { idx, slice ->
-                                val sweep = (slice.sweepFraction * 360f).coerceAtLeast(2f)
-                                val gap = if (state.slices.size > 1) 3.5f else 0f
-                                val arcColor = slicePalette[idx % slicePalette.size]
                                 drawArc(
-                                    color = arcColor,
-                                    startAngle = startAngle,
-                                    sweepAngle = (sweep - gap).coerceAtLeast(1.5f),
+                                    color = trackColor,
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = arcSize,
-                                    style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+                                    style = Stroke(width = baseStrokePx, cap = StrokeCap.Butt),
                                 )
-                                startAngle += sweep
+
+                                var startAngle = -90f
+                                state.slices.forEachIndexed { idx, slice ->
+                                    val sweep = (slice.sweepFraction * 360f).coerceAtLeast(2f)
+                                    val gap = if (state.slices.size > 1) 3.5f else 0f
+                                    val isFocused = focusedSlice?.categoryId == slice.categoryId
+                                    val arcColor = slicePalette[idx % slicePalette.size]
+                                        .copy(alpha = if (focusedSlice == null || isFocused) 1f else 0.40f)
+                                    drawArc(
+                                        color = arcColor,
+                                        startAngle = startAngle,
+                                        sweepAngle = (sweep - gap).coerceAtLeast(1.5f),
+                                        useCenter = false,
+                                        topLeft = topLeft,
+                                        size = arcSize,
+                                        style = Stroke(
+                                            width = if (isFocused) focusStrokePx else baseStrokePx,
+                                            cap = StrokeCap.Butt,
+                                        ),
+                                    )
+                                    startAngle += sweep
+                                }
                             }
+                            BasicText(
+                                text = focusedSlice?.let { "${it.sharePercent}%" } ?: "0%",
+                                style = typography.title.copy(color = colors.onSurface),
+                            )
                         }
 
-                        val formattedCenterTotal = formatMoney(activeTotal)
-                        val centerAmountFontSize = when {
-                            formattedCenterTotal.length <= 7 -> 24.sp
-                            formattedCenterTotal.length <= 10 -> 20.sp
-                            formattedCenterTotal.length <= 13 -> 16.sp
-                            else -> 13.sp
-                        }
                         Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier.width(donutInnerSafeWidth),
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(spacing.xs),
                         ) {
-                            BasicText(
-                                text = if (state.selectedKind == ReportKind.EXPENSES) "TOTAL GASTOS" else "TOTAL INGRESOS",
-                                style = typography.monoLabel.copy(
-                                    fontSize = 9.sp,
-                                    color = colors.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                ),
-                                maxLines = 1,
-                            )
-                            BasicText(
-                                text = formattedCenterTotal,
-                                style = typography.display.copy(
-                                    fontSize = centerAmountFontSize,
-                                    color = if (state.selectedKind == ReportKind.INCOME) semantic.income.fg else colors.onSurface,
-                                    textAlign = TextAlign.Center,
-                                ),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (state.slices.isNotEmpty()) {
+                            if (focusedSlice != null) {
+                                val focusIdx = state.slices.indexOfFirst { it.categoryId == focusedSlice.categoryId }.coerceAtLeast(0)
+                                val focusColor = slicePalette[focusIdx % slicePalette.size]
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                                ) {
+                                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(focusColor))
+                                    BasicText(
+                                        text = focusedSlice.categoryName.uppercase(),
+                                        style = typography.monoLabel.copy(color = colors.onSurface),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                                 BasicText(
-                                    text = "${state.slices.size} categorías",
-                                    style = typography.caption.copy(
-                                        fontSize = 10.sp,
-                                        color = colors.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
+                                    text = formatMoney(focusedSlice.amount),
+                                    style = typography.display.copy(
+                                        fontSize = 24.sp,
+                                        color = if (state.selectedKind == ReportKind.INCOME) semantic.income.fg else colors.onSurface,
                                     ),
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                BasicText(
+                                    text = "${focusedSlice.sharePercent}% DEL TOTAL · ${formatMoney(activeTotal)}",
+                                    style = typography.monoLabel.copy(fontSize = 9.5.sp, color = colors.onSurfaceVariant),
+                                    maxLines = 2,
+                                )
+                            } else {
+                                BasicText(
+                                    text = if (state.selectedKind == ReportKind.EXPENSES) "TOTAL GASTOS" else "TOTAL INGRESOS",
+                                    style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                                )
+                                BasicText(
+                                    text = formatMoney(activeTotal),
+                                    style = typography.display.copy(fontSize = 24.sp, color = colors.onSurface),
                                 )
                             }
                         }
@@ -576,7 +600,13 @@ fun ReportsScreen(
                         rank = index + 1,
                         slice = slice,
                         accentColor = accentColor,
-                        onClick = { drilldownSlice = slice },
+                        onClick = {
+                            if (focusedSlice?.categoryId == slice.categoryId) {
+                                drilldownSlice = slice
+                            } else {
+                                focusedCategoryId = slice.categoryId
+                            }
+                        },
                     )
                 }
             }

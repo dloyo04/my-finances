@@ -14,6 +14,7 @@ data class BudgetsUiState(
     val totalAssigned: Money = Money.zero(CurrencyCode("USD")),
     val totalSpent: Money = Money.zero(CurrencyCode("USD")),
     val totalRemaining: Money = Money.zero(CurrencyCode("USD")),
+    val excludesOtherCurrencies: Boolean = false,
     val overallPercentSpent: Int = 0,
     /** Fraction [0f..1f] of the selected month elapsed so far (for Cashew-style pace tick). */
     val monthElapsedFraction: Float = 0f,

@@ -15,6 +15,7 @@ val reportsFeatureModule = module {
             baseCurrencyConfig = get(),
             profitAndLossService = get(),
             cashFlowService = get(),
+            debtRepository = get(),
         )
     }
 }

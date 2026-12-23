@@ -13,6 +13,7 @@ import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
 import com.nomoney.ledger.domain.matchesDebtFilter
 import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.ledger.repository.DebtRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ledger.repository.ProfileRepository
 import com.nomoney.money.BaseCurrencyConfig
@@ -46,6 +47,7 @@ class ReportsViewModel(
     private val baseCurrencyConfig: BaseCurrencyConfig,
     private val profitAndLossService: ProfitAndLossService,
     private val cashFlowService: CashFlowService,
+    private val debtRepository: DebtRepository? = null,
 ) : ViewModel() {
 
     private companion object {
@@ -109,6 +111,10 @@ class ReportsViewModel(
                     allEntries.filter { entry -> entry.postings.any { it.accountId in scopedAccountIds } }
                 }
                 val categories = categoryRepository.getAll().first()
+                val linkedEntryIds = debtRepository?.observe(activeProfileId)?.first()
+                    ?.flatMap { record -> record.links.map { it.movement.ledgerEntryId } }
+                    ?.toSet()
+                    .orEmpty()
 
                 val report = profitAndLossService.summarize(
                     entries = scopedEntries,
@@ -117,6 +123,7 @@ class ReportsViewModel(
                     to = monthEnd,
                     reportingCurrency = currency,
                     debtFilter = current.debtFilter,
+                    linkedEntryIds = linkedEntryIds,
                 )
 
                 val (prevStart, prevEnd) = profitAndLossService.previousMonthRange(monthStart)
@@ -127,6 +134,7 @@ class ReportsViewModel(
                     to = prevEnd,
                     reportingCurrency = currency,
                     debtFilter = current.debtFilter,
+                    linkedEntryIds = linkedEntryIds,
                 )
 
                 val activeTotal = when (kind) {
@@ -151,6 +159,7 @@ class ReportsViewModel(
                 val targetEntryType = if (kind == ReportKind.EXPENSES) EntryType.EXPENSE else EntryType.INCOME
                 val periodMatchingEntries = scopedEntries.filter { entry ->
                     entry.archivedAt == null &&
+                        entry.id !in linkedEntryIds &&
                         entry.entryType == targetEntryType &&
                         entry.matchesDebtFilter(current.debtFilter) &&
                         entry.postings.singleOrNull()?.currency == currency &&

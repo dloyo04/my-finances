@@ -111,6 +111,7 @@ class BudgetsViewModel(
                         isLoading = false,
                         baseCurrency = currency,
                         readyToAssign = monthView.readyToAssign,
+                        excludesOtherCurrencies = monthView.excludesOtherCurrencies,
                         totalAssigned = totalAssigned,
                         totalSpent = totalSpent,
                         totalRemaining = totalRemaining,
@@ -177,7 +178,11 @@ class BudgetsViewModel(
             _state.update { it.copy(errorMessage = "Ingresa un monto válido mayor o igual a cero") }
             return
         }
-        val currency = baseCurrencyConfig.baseCurrency
+        val currency = _state.value.rows.firstOrNull { it.budgetId == budgetId }?.assigned?.currency
+        if (currency == null) {
+            _state.update { it.copy(errorMessage = "No se encontró el presupuesto") }
+            return
+        }
         viewModelScope.launch {
             when (editBudget(budgetId = budgetId, newLimit = Money(parsed, currency))) {
                 EditBudgetUseCase.Result.Updated -> {
@@ -190,6 +195,9 @@ class BudgetsViewModel(
                 }
                 EditBudgetUseCase.Result.InvalidLimit -> {
                     _state.update { it.copy(errorMessage = "El límite no puede ser negativo") }
+                }
+                EditBudgetUseCase.Result.CurrencyMismatch -> {
+                    _state.update { it.copy(errorMessage = "La moneda del presupuesto cambió. Vuelve a cargarlo.") }
                 }
             }
         }

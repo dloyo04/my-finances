@@ -268,6 +268,13 @@ fun BudgetsScreen(
                         )
                     }
 
+                    if (state.excludesOtherCurrencies) {
+                        BasicText(
+                            text = "Totales parciales en ${state.baseCurrency.value}: no incluyen otras monedas.",
+                            style = typography.caption.copy(color = colors.onSurfaceVariant),
+                        )
+                    }
+
                     // Overall budget health & Cashew daily allowance card
                     if (state.rows.isNotEmpty()) {
                         val overallFill = (state.overallPercentSpent / 100f).coerceIn(0f, 1f)
@@ -589,7 +596,7 @@ private fun BudgetRowCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 BasicText(
-                    text = if (isOver) "EXCESO DEL MES" else "DISPONIBLE ESTE MES",
+                    text = (if (isOver) "EXCESO DEL MES" else "DISPONIBLE ESTE MES") + " · ${row.assigned.currency.value}",
                     style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
                 )
             }
@@ -744,7 +751,7 @@ private fun CreateBudgetSheetContent(
                             .padding(vertical = spacing.sm),
                         contentAlignment = Alignment.Center,
                     ) {
-                        BasicText(text = "$$preset", style = typography.monoLabel.copy(color = colors.onSurface))
+                        BasicText(text = preset, style = typography.monoLabel.copy(color = colors.onSurface))
                     }
                 }
             }
