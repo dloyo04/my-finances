@@ -32,6 +32,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
+            api(libs.kotlinx.datetime)
             implementation(compose.ui)
             implementation(compose.foundation)
             implementation(compose.components.resources)
