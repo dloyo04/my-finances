@@ -84,11 +84,7 @@ class BankNotificationDraftStore(context: Context) {
 
     fun clearAll() = synchronized(LOCK) { writeDrafts(emptyList()) }
 
-    private fun readDrafts(): List<PendingBankDraft> {
-        val raw = prefs.getString(KEY_DRAFTS, null) ?: return emptyList()
-        return runCatching { json.decodeFromString<List<PendingBankDraft>>(raw) }
-            .getOrDefault(emptyList())
-    }
+    private fun readDrafts(): List<PendingBankDraft> = readDrafts(prefs)
 
     private fun writeDrafts(list: List<PendingBankDraft>) {
         val raw = json.encodeToString(list)
@@ -104,5 +100,15 @@ class BankNotificationDraftStore(context: Context) {
         private const val MAX_PENDING_DRAFTS = 12
         private const val DEDUP_WINDOW_MS = 120_000L
         private val json = Json { ignoreUnknownKeys = true }
+
+        /** Reading the actual pending drafts does not register another preferences listener. */
+        fun hasPendingDrafts(context: Context): Boolean = readDrafts(
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+        ).isNotEmpty()
+
+        private fun readDrafts(prefs: SharedPreferences): List<PendingBankDraft> {
+            val raw = prefs.getString(KEY_DRAFTS, null) ?: return emptyList()
+            return runCatching { json.decodeFromString<List<PendingBankDraft>>(raw) }.getOrDefault(emptyList())
+        }
     }
 }
