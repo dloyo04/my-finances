@@ -79,8 +79,10 @@ object DraftValidator {
         val issues = mutableSetOf<DraftIssue>()
         val amount = positiveAmount(candidate.amount)
         if (amount == null) issues += DraftIssue.AMOUNT
-        val code = candidate.currency?.takeIf { currency.matches(it) }
-        if (code == null || context.accounts.none { it.currency == code }) issues += DraftIssue.CURRENCY
+        val code = candidate.currency?.takeIf { candidateCode ->
+            currency.matches(candidateCode) && context.accounts.any { it.currency == candidateCode }
+        }
+        if (code == null) issues += DraftIssue.CURRENCY
         val accountId = context.accounts.singleOrNull { it.id == candidate.accountId && it.currency == code }?.id
         if (accountId == null) issues += DraftIssue.ACCOUNT
         val categoryId = context.categories.singleOrNull { it.id == candidate.categoryId && candidate.kind in it.kinds }?.id
@@ -104,9 +106,18 @@ object DraftValidator {
  */
 class FinancialInterpreter(private val model: LocalFinancialModel? = null) {
     suspend fun interpret(input: ExtractionInput, context: DraftContext): ValidatedDraft? {
+        val baseline = if (input.source == InputSource.VOICE) OfflineSpeechInterpreter.interpret(input.text, input.capturedOn, context) else null
         val proposed = try { model?.extract(input, context) } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (_: Exception) { null }
-            ?: if (input.source == InputSource.VOICE) OfflineSpeechInterpreter.interpret(input.text, input.capturedOn, context) else null
-        return proposed?.let { DraftValidator.validate(it, context) }
+        // The model may add context to an unambiguous amount, but cannot overwrite that evidence.
+        val candidate = when {
+            baseline == null -> proposed
+            proposed == null -> baseline
+            proposed.kind != baseline.kind || proposed.currency != baseline.currency ||
+                DraftValidator.positiveAmount(proposed.amount)?.compareTo(requireNotNull(DraftValidator.positiveAmount(baseline.amount))) != 0 ||
+                (proposed.date != null && proposed.date != baseline.date) -> baseline
+            else -> proposed.copy(date = baseline.date, accountId = baseline.accountId ?: proposed.accountId)
+        }
+        return candidate?.let { DraftValidator.validate(it, context) }
     }
 }
 
