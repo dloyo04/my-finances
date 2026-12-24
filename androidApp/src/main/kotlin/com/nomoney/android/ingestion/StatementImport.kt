@@ -10,7 +10,12 @@ import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import kotlin.time.Clock
 
-data class LoadedStatement(val preview: StatementPreview, val fingerprint: String)
+data class LoadedStatement(
+    val preview: StatementPreview,
+    val fingerprint: String,
+    val documentAccountId: String? = null,
+    val documentProfileId: String? = null,
+)
 
 object StatementImport {
     private const val MAX_BYTES = 1_000_000
@@ -33,6 +38,10 @@ object StatementImport {
 
     fun drafts(statement: LoadedStatement, account: Account): List<PendingBankDraft> {
         require(account.archivedAt == null)
+        require(statement.documentAccountId == null ||
+            (statement.documentAccountId == account.id && statement.documentProfileId == account.profileId)) {
+            "El documento pertenece a la cuenta y perfil seleccionados al leerlo"
+        }
         require(statement.preview.errors.isEmpty()) { "Corrige primero las filas inválidas" }
         require(statement.preview.rows.all { it.currency == account.currency.value }) { "La moneda del archivo debe coincidir con la cuenta" }
         val references = statement.preview.rows.mapNotNull { it.reference }
@@ -51,6 +60,6 @@ object StatementImport {
         }
     }
 
-    private fun hash(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
+    internal fun hash(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(bytes).joinToString("") { "%02x".format(it.toInt() and 255) }
 }

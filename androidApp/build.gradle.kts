@@ -177,6 +177,7 @@ dependencies {
     implementation(libs.litert.lm.android)
     implementation(libs.glance.appwidget)
     implementation(libs.androidx.biometric)
+    implementation(libs.mlkit.text.recognition)
     implementation(files("libs/glyph-matrix-sdk-2.0.aar"))
 
     // The shell owns navigation, which is behavior, so it is unit-testable and

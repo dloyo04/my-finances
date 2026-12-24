@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nomoney.android.notifications.BankNotificationDraftStore
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.ledger.domain.ActiveProfileConfig
+import com.nomoney.ledger.domain.Account
 import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ui.button.TextButton
@@ -40,6 +41,8 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
     val accounts by accountRepository.getActive().collectAsStateWithLifecycle(initialValue = emptyList())
     val scoped = accounts.filter { profileId != null && it.profileId == profileId }
     val scope = rememberCoroutineScope()
+    val reader = remember { DocumentStatementReader(Dispatchers.IO) }
+    var documentAccount by remember(profileId) { mutableStateOf<Account?>(null) }
     var accountId by remember(profileId) { mutableStateOf<String?>(null) }
     var loaded by remember(profileId) { mutableStateOf<LoadedStatement?>(null) }
     var result by remember(profileId) { mutableStateOf<String?>(null) }
@@ -53,6 +56,7 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
         loaded = null
+        accountId = null
         result = null
         scope.launch {
             try {
@@ -66,14 +70,50 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
             }
         }
     }
+    val pickDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val selected = documentAccount
+        documentAccount = null
+        if (uri == null || selected == null || selected.profileId != profileConfig.activeProfileId) {
+            return@rememberLauncherForActivityResult
+        }
+        busy = true
+        loaded = null
+        result = null
+        scope.launch {
+            try {
+                val statement = reader.read(context.applicationContext, uri, selected)
+                require(profileConfig.activeProfileId == selected.profileId) { "Cambió el perfil activo" }
+                loaded = statement
+                accountId = selected.id
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: IllegalArgumentException) {
+                result = error.message ?: "No se pudo leer el documento"
+            } catch (_: Exception) {
+                result = "No se pudo reconocer el estado de cuenta. Prueba una captura nítida o CSV."
+            } finally { busy = false }
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         BasicText("IMPORTAR ESTADO DE CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        BasicText("CSV · Sin conexión · Revisa cada movimiento antes de guardar.", style = typography.body)
+        BasicText("CSV, PDF o captura · Reconocimiento local · Revisa cada movimiento antes de guardar.", style = typography.body)
         if (profileId == null) {
             BasicText("Selecciona un perfil para importar.", style = typography.body)
         } else {
             TextButton("Elegir CSV", onClick = { pick.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "application/csv")) }, enabled = !busy)
             BasicText("Formato: date,description,amount,currency,reference (opcional). Fecha AAAA-MM-DD; gastos negativos, ingresos positivos.", style = typography.caption)
+            if (loaded == null) {
+                BasicText("PDF / captura: confirma la cuenta y la moneda del documento. Fechas DD/MM/AAAA o AAAA-MM-DD.", style = typography.caption)
+                scoped.forEach { account ->
+                    TextButton(label = (if (accountId == account.id) "✓ " else "") + account.name + " · " + account.currency.value,
+                        onClick = { accountId = account.id }, enabled = !busy)
+                }
+                val documentSource = scoped.firstOrNull { it.id == accountId }
+                TextButton("Elegir PDF o captura", onClick = {
+                    documentAccount = documentSource
+                    pickDocument.launch(arrayOf("application/pdf", "image/jpeg", "image/png", "image/webp"))
+                }, enabled = !busy && documentSource != null)
+            }
         }
         AnimatedVisibility(loaded != null, enter = fadeIn(tween(motion.standard)), exit = fadeOut(tween(motion.quick))) {
             loaded?.let { statement ->
@@ -85,12 +125,19 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                     statement.preview.rows.take(5).forEach { row ->
                         BasicText(if (hidden) "${row.date} · •••" else "${row.date} · ${row.description} · ${if (row.kind.name == "EXPENSE") "−" else "+"}${row.amount} ${row.currency}", style = typography.body)
                     }
+                    if (statement.documentAccountId != null) {
+                        BasicText("Reconocimiento visual. Los errores de lectura pueden alterar fechas e importes: compara todos los borradores con el documento. Si hay filas ambiguas, usa un recorte más claro o CSV.", style = typography.caption)
+                    }
                     BasicText("Cuenta del estado", style = typography.label)
-                    scoped.filter { account -> statement.preview.rows.all { it.currency == account.currency.value } }.forEach { account ->
+                    scoped.filter { account ->
+                        (statement.documentAccountId == null || statement.documentAccountId == account.id) &&
+                            statement.preview.rows.all { it.currency == account.currency.value }
+                    }.forEach { account ->
                         TextButton(label = (if (accountId == account.id) "✓ " else "") + account.name + " · " + account.currency.value,
                             onClick = { accountId = account.id }, enabled = !busy)
                     }
-                    val chosen = scoped.firstOrNull { it.id == accountId }
+                    val chosen = scoped.firstOrNull { it.id == accountId &&
+                        (statement.documentAccountId == null || statement.documentAccountId == it.id) }
                     FilledButton(
                         label = "Añadir borradores",
                         enabled = !busy && chosen != null && statement.preview.errors.isEmpty() && statement.preview.rows.isNotEmpty() &&
