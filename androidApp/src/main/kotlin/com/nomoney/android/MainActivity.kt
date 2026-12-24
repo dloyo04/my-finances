@@ -110,6 +110,8 @@ import com.nomoney.feature.recurring.RecurringRoute as RecurringFeatureRoute
 import com.nomoney.feature.reports.ReportsRoute as ReportsFeatureRoute
 import com.nomoney.feature.settings.AppThemeMode
 import com.nomoney.feature.settings.SettingsRoute
+import com.nomoney.android.intelligence.LocalIntelligenceSettings
+import com.nomoney.android.intelligence.LocalIntelligenceManager
 import com.nomoney.feature.sources.SourceEditRoute as SourceEditFeatureRoute
 import com.nomoney.feature.sources.SourcesRoute as SourcesFeatureRoute
 import com.nomoney.backup.domain.RestoreResult
@@ -620,6 +622,7 @@ class MainActivity : FragmentActivity() {
                                     },
                                     settings = {
                                         SettingsRoute(
+                                            localIntelligenceContent = { LocalIntelligenceSettings(koinInject<LocalIntelligenceManager>()) },
                                             themeMode = themeMode,
                                             onThemeModeSelected = appPreferences::setThemeMode,
                                             feedbackSoundStyle = feedbackSoundStyle,

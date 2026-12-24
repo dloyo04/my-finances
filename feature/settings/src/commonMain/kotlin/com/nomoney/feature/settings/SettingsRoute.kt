@@ -40,6 +40,7 @@ fun SettingsRoute(
     onPreviewGlyphAnimation: (String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = koinViewModel(),
+    localIntelligenceContent: (@Composable () -> Unit)? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -66,5 +67,6 @@ fun SettingsRoute(
         onOpenGlyphToysManager = onOpenGlyphToysManager,
         onPreviewGlyphAnimation = onPreviewGlyphAnimation,
         modifier = modifier,
+        localIntelligenceContent = localIntelligenceContent,
     )
 }

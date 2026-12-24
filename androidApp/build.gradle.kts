@@ -160,6 +160,7 @@ dependencies {
 
     implementation(compose.runtime)
     implementation(compose.foundation)
+    implementation(compose.animation)
     implementation(compose.ui)
 
     implementation(libs.androidx.core.ktx)
@@ -173,6 +174,7 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.litert.lm.android)
     implementation(libs.glance.appwidget)
     implementation(libs.androidx.biometric)
     implementation(files("libs/glyph-matrix-sdk-2.0.aar"))

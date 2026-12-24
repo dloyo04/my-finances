@@ -122,6 +122,7 @@ fun SettingsScreen(
     onOpenGlyphToysManager: () -> Unit = {},
     onPreviewGlyphAnimation: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    localIntelligenceContent: (@Composable () -> Unit)? = null,
 ) {
     val colors = NoMoneyTheme.colors
     val typography = NoMoneyTheme.typography
@@ -203,6 +204,8 @@ fun SettingsScreen(
                     onPreviewGlyphAnimation = onPreviewGlyphAnimation,
                 )
             }
+
+            localIntelligenceContent?.invoke()
 
             AppInfo(version = state.appVersion)
 
