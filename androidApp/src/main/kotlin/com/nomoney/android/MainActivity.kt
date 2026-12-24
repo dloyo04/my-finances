@@ -51,6 +51,7 @@ import com.nomoney.android.feedback.NoMoneyFeedbackBanner
 import com.nomoney.android.glyph.ActiveGlyphAlert
 import com.nomoney.android.glyph.ActiveGlyphAlertTracker
 import com.nomoney.android.glyph.GlyphVisualState
+import com.nomoney.android.glyph.GlyphMatrixShaderRenderer
 import com.nomoney.android.glyph.NoMoneyAppGlyphController
 import com.nomoney.android.notifications.BankDraftNotifier
 import com.nomoney.android.notifications.BankNotificationDraftStore
@@ -690,15 +691,22 @@ class MainActivity : FragmentActivity() {
                                             onPreviewGlyphAnimation = { key ->
                                                 val visual = when (key) {
                                                     "VOICE" -> GlyphVisualState.VOICE_RECORDING
+                                                    "PROCESS" -> GlyphVisualState.VOICE_PROCESSING
+                                                    "DRAFT" -> GlyphVisualState.VOICE_DRAFT_READY
+                                                    "SAVED" -> GlyphVisualState.TRANSACTION_SAVED
+                                                    "ERROR" -> GlyphVisualState.VOICE_ERROR
                                                     "BANK" -> GlyphVisualState.NOTIF_BANK
+                                                    "PENDING" -> GlyphVisualState.PAYMENT_PENDING
                                                     "BUDGET" -> GlyphVisualState.NOTIF_BUDGET
                                                     "GOAL" -> GlyphVisualState.NOTIF_GOAL
+                                                    "DUE" -> GlyphVisualState.NOTIF_DUE
                                                     else -> GlyphVisualState.IDLE
                                                 }
                                                 NoMoneyAppGlyphController.playTemporaryAnimation(
                                                     context = applicationContext,
                                                     state = visual,
-                                                    durationMs = 3000L,
+                                                    durationMs = GlyphMatrixShaderRenderer.durationMs(visual),
+                                                    budgetPercent = if (visual == GlyphVisualState.NOTIF_BUDGET) 75 else null,
                                                 )
                                             },
                                         )
@@ -973,6 +981,7 @@ class MainActivity : FragmentActivity() {
                                                 NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
                                                 NoMoneyAlertEvaluator.evaluateAsync(applicationContext)
                                                 feedback.success("Movimiento registrado")
+                                                NoMoneyAppGlyphController.playSavedFeedback(applicationContext)
                                                 onSaved()
                                             },
                                         )

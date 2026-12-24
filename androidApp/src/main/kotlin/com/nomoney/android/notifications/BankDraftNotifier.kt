@@ -15,6 +15,8 @@ import com.nomoney.android.MainActivity
 import com.nomoney.android.R
 import com.nomoney.android.glyph.ActiveGlyphAlert
 import com.nomoney.android.glyph.ActiveGlyphAlertTracker
+import com.nomoney.android.glyph.GlyphVisualState
+import com.nomoney.android.glyph.NoMoneyAppGlyphController
 
 /**
  * Posts local suggestion notifications when [BankNotificationListenerService] detects
@@ -28,7 +30,12 @@ object BankDraftNotifier {
     private const val CHANNEL_DESC = "Sugerencias para registrar movimientos detectados en avisos bancarios."
     private const val SIGNAL_RED_ARGB = 0xFFD71921.toInt()
 
-    fun notifyDraft(context: Context, draft: PendingBankDraft) {
+    fun notifyDraft(context: Context, draft: PendingBankDraft, showBankDetection: Boolean = true) {
+        // HOLD must reflect the persisted draft even if the shade permission is disabled.
+        ActiveGlyphAlertTracker.reconcileWithSystemShade(context)
+        if (showBankDetection && NoMoneyAppGlyphController.isPhone3GlyphMatrixDevice()) {
+            NoMoneyAppGlyphController.playTemporaryAnimation(context, GlyphVisualState.NOTIF_BANK, 3200L)
+        }
         if (!canPostNotifications(context)) return
         ensureChannel(context)
 
@@ -96,7 +103,7 @@ object BankDraftNotifier {
                 notificationId,
                 notification,
             )
-            ActiveGlyphAlertTracker.markActive(context, ActiveGlyphAlert.BANK_OR_VOICE_DRAFT)
+            ActiveGlyphAlertTracker.reconcileWithSystemShade(context)
         }
     }
 
@@ -118,8 +125,8 @@ object BankDraftNotifier {
                 ActiveGlyphAlertTracker.TAG_DRAFT,
                 notificationIdFor(draftId),
             )
-            ActiveGlyphAlertTracker.reconcileWithSystemShade(context)
         }
+        ActiveGlyphAlertTracker.reconcileWithSystemShade(context)
     }
 
     fun canPostNotifications(context: Context): Boolean {
