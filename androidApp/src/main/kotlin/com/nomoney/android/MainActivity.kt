@@ -46,6 +46,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nomoney.android.ingestion.StatementImportPanel
+import com.nomoney.feature.quickentry.QuickEntryReview
 import com.nomoney.android.feedback.AndroidNoMoneyFeedback
 import com.nomoney.android.feedback.NoMoneyFeedbackBanner
 import com.nomoney.android.glyph.ActiveGlyphAlert
@@ -126,6 +128,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 
 /**
  * Main entry Activity and the app's composition root.
@@ -419,6 +422,7 @@ class MainActivity : FragmentActivity() {
                                 val profiles by profileRepository.getActive().collectAsStateWithLifecycle(initialValue = emptyList())
                                 val activeProfileId by activeProfileConfig.activeProfileIdFlow.collectAsStateWithLifecycle()
                                 val profileScope = rememberCoroutineScope()
+                                val visibleDrafts = pendingBankDrafts.filter { it.profileId == null || it.profileId == activeProfileId }
                                 val profileOptions = remember(profiles) {
                                     profiles.map { profile ->
                                         DashboardProfileOption(
@@ -547,7 +551,7 @@ class MainActivity : FragmentActivity() {
                                                 feedback.success("Pago Móvil copiado")
                                             },
                                             onOpenPendingDrafts = onOpenPendingDrafts,
-                                            pendingBankDrafts = pendingBankDrafts.map { draft ->
+                                            pendingBankDrafts = visibleDrafts.map { draft ->
                                                 DashboardBankDraftItem(
                                                     id = draft.id,
                                                     bankName = draft.bankName,
@@ -927,7 +931,8 @@ class MainActivity : FragmentActivity() {
                                     },
                                     pendingDrafts = { onBack, onConfirm ->
                                         PendingDraftsScreen(
-                                            drafts = pendingBankDrafts,
+                                            drafts = visibleDrafts,
+                                            statementImport = { StatementImportPanel(activeProfileId, bankDraftStore) },
                                             onBack = onBack,
                                             onConfirm = { draft ->
                                                 onConfirm(QuickEntryNavRoute(
@@ -943,17 +948,29 @@ class MainActivity : FragmentActivity() {
                                         )
                                     },
                                     quickEntry = { route, onClose, onSaved ->
-                                        val mode = runCatching { QuickEntryMode.valueOf(route.mode) }
+                                        val persisted = visibleDrafts.firstOrNull { it.id == route.draftId }
+                                        val unavailable = route.draftId != null && persisted == null
+                                        val strict = persisted?.source != null || unavailable
+                                        val mode = runCatching { QuickEntryMode.valueOf(persisted?.mode ?: route.mode) }
                                             .getOrDefault(QuickEntryMode.EXPENSE)
                                         QuickEntryFeatureRoute(
                                             prefill = QuickEntryPrefill(
                                                 mode = mode,
-                                                amount = route.amount,
-                                                currencyCode = route.currency,
+                                                amount = if (unavailable) "" else persisted?.amount ?: route.amount,
+                                                currencyCode = if (unavailable) "USD" else persisted?.currency ?: route.currency,
                                                 categoryName = route.categoryName,
-                                                accountName = route.accountName,
-                                                note = route.note,
+                                                accountName = if (unavailable) null else route.accountName,
+                                                note = if (unavailable) null else persisted?.note ?: route.note,
                                                 favoriteAccountId = favoriteAccountId,
+                                                review = if (strict) QuickEntryReview(
+                                                    draftId = requireNotNull(route.draftId),
+                                                    profileId = persisted?.profileId,
+                                                    accountId = persisted?.reviewAccountId,
+                                                    date = persisted?.reviewDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                                                    currency = persisted?.currency ?: "USD",
+                                                    fromStatement = persisted?.source == "STATEMENT",
+                                                    categoryId = persisted?.reviewCategoryId,
+                                                ) else null,
                                             ),
                                             templates = widgetPresets.map { preset ->
                                                 QuickEntryTemplate(

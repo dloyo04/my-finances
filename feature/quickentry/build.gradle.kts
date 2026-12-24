@@ -33,6 +33,7 @@ kotlin {
             api(project(":shared:categorization"))
             api(project(":shared:exchange"))
             api(project(":shared:money"))
+            implementation(project(":shared:ingestion"))
 
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)

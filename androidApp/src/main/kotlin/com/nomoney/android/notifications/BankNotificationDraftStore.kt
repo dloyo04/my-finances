@@ -18,6 +18,11 @@ data class PendingBankDraft(
     val currency: String,
     val note: String? = null,
     val receivedAtEpochMs: Long,
+    val profileId: String? = null,
+    val reviewDate: String? = null,
+    val reviewAccountId: String? = null,
+    val reviewCategoryId: String? = null,
+    val source: String? = null,
 )
 
 /**
@@ -43,33 +48,41 @@ class BankNotificationDraftStore(context: Context) {
         prefs.registerOnSharedPreferenceChangeListener(listener)
     }
 
-    @Synchronized
-    fun addDraft(draft: PendingBankDraft): Boolean {
+    fun addDraft(draft: PendingBankDraft): Boolean = synchronized(LOCK) {
         val current = readDrafts()
         val isDuplicate = current.any { existing ->
-            existing.bankName == draft.bankName &&
-                existing.amount == draft.amount &&
-                existing.currency == draft.currency &&
-                existing.mode == draft.mode &&
-                kotlin.math.abs(existing.receivedAtEpochMs - draft.receivedAtEpochMs) < DEDUP_WINDOW_MS
+            existing.id == draft.id || (draft.source == null && existing.source == null &&
+                existing.bankName == draft.bankName && existing.amount == draft.amount &&
+                existing.currency == draft.currency && existing.mode == draft.mode &&
+                kotlin.math.abs(existing.receivedAtEpochMs - draft.receivedAtEpochMs) < DEDUP_WINDOW_MS)
         }
-        if (isDuplicate) return false
-
-        val updated = (listOf(draft) + current).take(MAX_PENDING_DRAFTS)
+        if (isDuplicate) return@synchronized false
+        // Imported rows and confirmed captures must not be evicted by a bank notification.
+        val imported = current.filter { it.source != null }
+        val bank = current.filter { it.source == null }
+        val updated = if (draft.source == null) imported + (listOf(draft) + bank).take(MAX_PENDING_DRAFTS)
+            else if (imported.size >= MAX_REVIEW_DRAFTS) return@synchronized false
+            else listOf(draft) + imported + bank
         writeDrafts(updated)
-        return true
+        true
     }
 
-    @Synchronized
-    fun removeDraft(id: String) {
-        val updated = readDrafts().filterNot { it.id == id }
-        writeDrafts(updated)
+    /** Stages the whole validated preview or refuses it; never truncates a statement. */
+    fun addStatementDrafts(drafts: List<PendingBankDraft>): Boolean = synchronized(LOCK) {
+        require(drafts.all { it.source == "STATEMENT" && it.profileId != null && it.reviewAccountId != null })
+        val current = readDrafts()
+        val existingIds = current.map { it.id }.toSet()
+        val additions = drafts.filterNot { it.id in existingIds }.distinctBy { it.id }
+        if (current.count { it.source != null } + additions.size > MAX_REVIEW_DRAFTS) return@synchronized false
+        writeDrafts(additions + current)
+        true
     }
 
-    @Synchronized
-    fun clearAll() {
-        writeDrafts(emptyList())
+    fun removeDraft(id: String) = synchronized(LOCK) {
+        writeDrafts(readDrafts().filterNot { it.id == id })
     }
+
+    fun clearAll() = synchronized(LOCK) { writeDrafts(emptyList()) }
 
     private fun readDrafts(): List<PendingBankDraft> {
         val raw = prefs.getString(KEY_DRAFTS, null) ?: return emptyList()
@@ -78,7 +91,7 @@ class BankNotificationDraftStore(context: Context) {
     }
 
     private fun writeDrafts(list: List<PendingBankDraft>) {
-        val raw = runCatching { json.encodeToString(list) }.getOrDefault("[]")
+        val raw = json.encodeToString(list)
         prefs.edit().putString(KEY_DRAFTS, raw).apply()
         _drafts.value = list
     }
@@ -86,6 +99,8 @@ class BankNotificationDraftStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "nomoney_bank_drafts_prefs"
         private const val KEY_DRAFTS = "pending_bank_drafts_json"
+        private val LOCK = Any()
+        private const val MAX_REVIEW_DRAFTS = 500
         private const val MAX_PENDING_DRAFTS = 12
         private const val DEDUP_WINDOW_MS = 120_000L
         private val json = Json { ignoreUnknownKeys = true }

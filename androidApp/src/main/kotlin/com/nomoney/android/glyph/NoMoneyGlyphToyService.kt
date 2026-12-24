@@ -26,6 +26,18 @@ import com.nothing.ketchum.Glyph
 import com.nothing.ketchum.GlyphMatrixManager
 import com.nothing.ketchum.GlyphToy
 import kotlinx.coroutines.CoroutineScope
+import com.nomoney.ledger.domain.ActiveProfileConfig
+import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.categorization.repository.CategoryRepository
+import com.nomoney.categorization.domain.CategoryKind
+import com.nomoney.ingestion.domain.AccountOption
+import com.nomoney.ingestion.domain.CategoryOption
+import com.nomoney.ingestion.domain.DraftContext
+import com.nomoney.ingestion.domain.LocalFinancialModel
+import com.nomoney.ingestion.domain.MovementKind
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -74,7 +86,7 @@ class NoMoneyGlyphToyService : Service() {
     private var liveVoiceRms = 0.25f
 
     @Volatile
-    private var lastPartialTranscript: String? = null
+    private var voiceProfileId: String? = null
 
     @Volatile
     private var voiceHandled = false
@@ -208,7 +220,7 @@ class NoMoneyGlyphToyService : Service() {
             applicationContext,
             Manifest.permission.RECORD_AUDIO,
         ) == PackageManager.PERMISSION_GRANTED
-        if (!hasMic || !SpeechRecognizer.isRecognitionAvailable(applicationContext)) {
+        if (!hasMic || Build.VERSION.SDK_INT < 31 || !SpeechRecognizer.isOnDeviceRecognitionAvailable(applicationContext)) {
             Log.w("NoMoneyGlyphVoice", "speech unavailable: micGranted=$hasMic")
             return
         }
@@ -218,15 +230,17 @@ class NoMoneyGlyphToyService : Service() {
         voiceActive = true
         voiceReleased = false
         voiceHandled = false
-        lastPartialTranscript = null
+        voiceProfileId = GlobalContext.get().get<ActiveProfileConfig>().activeProfileId
+        if (voiceProfileId == null) { clearVoiceSession(); return }
         liveVoiceRms = 0.30f
         startRecognition(session)
     }
 
     private fun startRecognition(session: Long) {
+        if (Build.VERSION.SDK_INT < 31) return
         if (!voiceActive || voiceReleased || voiceSession != session) return
         try {
-            val recognizer = SpeechRecognizer.createSpeechRecognizer(applicationContext)
+            val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(applicationContext)
             speechRecognizer = recognizer
             recognizer.setRecognitionListener(object : RecognitionListener {
                 private fun current() = voiceActive && voiceSession == session
@@ -244,28 +258,22 @@ class NoMoneyGlyphToyService : Service() {
                 override fun onError(error: Int) {
                     if (!current()) return
                     Log.w("NoMoneyGlyphVoice", "speech error=$error")
-                    handleSpokenTranscript(lastPartialTranscript)
+                    handleSpokenTranscript(null)
                 }
                 override fun onResults(results: Bundle?) {
                     if (!current()) return
                     val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     val finalResult = matches?.firstOrNull()
                     Log.d("NoMoneyGlyphVoice", "speech final received: hasResult=${!finalResult.isNullOrBlank()}")
-                    handleSpokenTranscript(finalResult ?: lastPartialTranscript)
+                    handleSpokenTranscript(finalResult)
                 }
-                override fun onPartialResults(partialResults: Bundle?) {
-                    if (!current()) return
-                    val partial = partialResults
-                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                        ?.firstOrNull()
-                    if (!partial.isNullOrBlank()) lastPartialTranscript = partial
-                }
+                override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
             fun intentFor(language: String? = null) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 if (language != null) putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             }
@@ -298,7 +306,7 @@ class NoMoneyGlyphToyService : Service() {
                         override fun onSupportResult(recognitionSupport: RecognitionSupport) {
                             val language = selectSpanishVoiceLocale(
                                 recognitionSupport.installedOnDeviceLanguages,
-                                recognitionSupport.onlineLanguages,
+                                emptyList(),
                             )
                             begin(language, if (language == null) "default" else "supported Spanish")
                         }
@@ -335,14 +343,14 @@ class NoMoneyGlyphToyService : Service() {
             speechRecognizer?.stopListening()
         } catch (e: RuntimeException) {
             Log.w("NoMoneyGlyphVoice", "speech stop failed: ${e.javaClass.simpleName}")
-            handleSpokenTranscript(lastPartialTranscript)
+            handleSpokenTranscript(null)
             return
         }
         if (!voiceActive || voiceSession != session) return
         val timeout = Runnable {
             if (voiceActive && voiceSession == session) {
                 Log.d("NoMoneyGlyphVoice", "speech final timeout")
-                handleSpokenTranscript(lastPartialTranscript)
+                handleSpokenTranscript(null)
             }
         }
         voiceTimeout = timeout
@@ -358,7 +366,7 @@ class NoMoneyGlyphToyService : Service() {
         supportTimeout?.let(mainHandler::removeCallbacks)
         supportTimeout = null
         listeningStarted = false
-        lastPartialTranscript = null
+        voiceProfileId = null
         val recognizer = speechRecognizer
         speechRecognizer = null
         try {
@@ -376,25 +384,44 @@ class NoMoneyGlyphToyService : Service() {
     private fun handleSpokenTranscript(transcript: String?) {
         if (voiceHandled || !voiceActive) return
         voiceHandled = true
+        val profileId = voiceProfileId
         clearVoiceSession()
 
-        if (transcript == null) {
+        if (transcript == null || profileId == null) {
             Log.d("NoMoneyGlyphVoice", "speech transcript unavailable")
             return
         }
-        val draft = VoiceExpenseParser.parseToDraft(transcript)
-        Log.d("NoMoneyGlyphVoice", "speech parse: success=${draft != null}")
-        if (draft == null) return
-        val store = BankNotificationDraftStore(applicationContext)
-        val accepted = store.addDraft(draft)
-        Log.d("NoMoneyGlyphVoice", "speech store: ${if (accepted) "accepted" else "deduplicated"}")
-        if (accepted) {
-            Log.d("NoMoneyGlyphVoice", "speech notification attempted")
-            BankDraftNotifier.notifyDraft(applicationContext, draft)
+        serviceScope.launch {
+            try {
+                val koin = GlobalContext.get()
+                val accounts = koin.get<AccountRepository>().getActive().first().filter { it.profileId == profileId }
+                val categories = koin.get<CategoryRepository>().getActive().first()
+                val context = DraftContext(profileId, accounts.map { AccountOption(it.id, it.name, it.currency.value) },
+                    categories.map { category ->
+                        CategoryOption(category.id, category.name, when (category.kind) {
+                            CategoryKind.INCOME -> setOf(MovementKind.INCOME)
+                            CategoryKind.EXPENSE -> setOf(MovementKind.EXPENSE)
+                            CategoryKind.BOTH -> setOf(MovementKind.INCOME, MovementKind.EXPENSE)
+                        })
+                    })
+                val draft = VoiceExpenseParser.parseToDraft(transcript, context, koin.getOrNull<LocalFinancialModel>())
+                if (draft != null) {
+                    withContext(Dispatchers.Main.immediate) {
+                        val store = BankNotificationDraftStore(applicationContext)
+                        if (store.addDraft(draft)) {
+                            BankDraftNotifier.notifyDraft(applicationContext, draft)
+                            val now = SystemClock.elapsedRealtime()
+                            confirmedStartedElapsedMs = now
+                            confirmedUntilElapsedMs = now + 1400L
+                        }
+                    }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("NoMoneyGlyphVoice", "local interpretation failed: ${error.javaClass.simpleName}")
+            }
         }
-        val now = SystemClock.elapsedRealtime()
-        confirmedStartedElapsedMs = now
-        confirmedUntilElapsedMs = now + 1400L
     }
 
     private fun teardown() {
