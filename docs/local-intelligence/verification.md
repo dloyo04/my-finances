@@ -25,3 +25,7 @@ Build and test on the repo's Android SDK/Gradle versions:
 For device performance, record APK bytes excluding model packs; model file bytes and cache separately. Measure cold and warm model response with five synthetic requests, app PSS memory, generation errors and fallback on an ARM64 low-memory device and a Nothing Phone (3). Model accuracy depends on the actual weights: test explicit numbers, Venezuelan terminology, spoken numbers, relative dates, refunds, transfers and ambiguous requests. A valid JSON response is not proof of semantic correctness. OCR must be compared with the original row count and amounts; an unrecognized layout requires CSV or a bank-specific adapter.
 
 No release is considered verified until physical Android checks pass. Jev/Kev remain intentionally outside this delivery.
+
+## Current verification record
+
+The integrated Glyph + local intelligence tree passed 57 focused JVM tests (21 original and guard-focused ingestion tests, 13 visual document parser tests, five statement draft mapping tests, eight Quick Entry tests, four atomic model installer tests and six Glyph renderer tests). Tests were compiled with Kotlin 2.3.10, real project domain classes and Android SDK 37 where needed. The Android model adapter was separately compiled against the real LiteRT-LM 0.20.1 AAR; the document adapter against the real bundled ML Kit 16.0.1 APIs. Actual model execution, OCR instrumentation, the full APK and device behavior remain unverified until the full build and hardware tests complete.
