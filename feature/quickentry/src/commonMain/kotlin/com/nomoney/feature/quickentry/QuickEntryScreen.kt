@@ -205,7 +205,7 @@ fun QuickEntryScreen(
 
     val activeAccount = state.accounts.firstOrNull { it.id == state.selectedAccountId }
     val targetCategoryKind = if (state.mode == QuickEntryMode.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
-    val kindCategories = state.categories.filter { it.kind == targetCategoryKind }
+    val kindCategories = state.categories.filter { it.kind == targetCategoryKind || it.kind == CategoryKind.BOTH }
     val rootCategories = kindCategories.filter { it.parentId == null }
     val selectedCategory = kindCategories.firstOrNull { it.id == state.selectedCategoryId }
     val activeRootId = selectedCategory?.parentId ?: selectedCategory?.id
@@ -714,6 +714,20 @@ fun QuickEntryScreen(
                                     onClick = { onRemoveTag(tag) },
                                 )
                             }
+                        }
+                    }
+                }
+
+                AnimatedVisibility(
+                    visible = state.suggestedCategoryIds.isNotEmpty() && state.mode != QuickEntryMode.TRANSFER,
+                    enter = expandVertically(tween(motion.standard, easing = motion.enter)) + fadeIn(tween(motion.quick)),
+                    exit = shrinkVertically(tween(motion.quick, easing = motion.exit)) + fadeOut(tween(motion.quick)),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                        BasicText("SUGERIDAS · HISTORIAL", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
+                        state.suggestedCategoryIds.mapNotNull { id -> kindCategories.firstOrNull { it.id == id } }.forEach { cat ->
+                            GrayDotChip(label = cat.name, selected = cat.id == state.selectedCategoryId,
+                                onClick = { onCategorySelected(cat.id) })
                         }
                     }
                 }

@@ -15,6 +15,7 @@ val quickEntryFeatureModule = module {
             createTransactionUseCase = get(),
             createTransferUseCase = get(),
             createCategoryUseCase = get(),
+            localModel = getOrNull(),
         )
     }
 }

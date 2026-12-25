@@ -16,6 +16,13 @@ import com.nomoney.ledger.domain.DebtInfo
 import com.nomoney.ledger.domain.DebtStatus
 import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
+import com.nomoney.ingestion.domain.ConfirmedCategory
+import com.nomoney.ingestion.domain.HistoryCategorySuggester
+import com.nomoney.ingestion.domain.MovementKind
+import com.nomoney.ingestion.domain.LocalFinancialModel
+import com.nomoney.categorization.domain.Category
+import com.nomoney.ledger.domain.Account
+import com.nomoney.ledger.domain.SourceOfEntry
 import com.nomoney.ledger.domain.Posting
 import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
@@ -29,6 +36,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -54,12 +69,18 @@ class QuickEntryViewModel(
     private val createTransferUseCase: CreateTransferUseCase,
     private val createCategoryUseCase: CreateCategoryUseCase,
     private val clock: Clock = Clock.System,
+    private val localModel: LocalFinancialModel? = null,
+    private val historyDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuickEntryUiState())
     val state: StateFlow<QuickEntryUiState> = _state.asStateFlow()
 
     private var pendingPrefill: QuickEntryPrefill? = null
+    private data class SuggestionInput(
+        val note: String, val mode: QuickEntryMode,
+        val categoryHint: String?,
+    )
 
     init {
         viewModelScope.launch {
@@ -79,6 +100,53 @@ class QuickEntryViewModel(
             }
         }
 
+        viewModelScope.launch {
+            val choices = state.map { it.accounts to it.categories }.distinctUntilChanged()
+            val indexed = combine(choices, ledgerEntryRepository.getAll(), activeProfileConfig.activeProfileIdFlow) {
+                (accounts, categories), entries, profile ->
+                if (profile == null) return@combine null
+                val context = quickEntryDraftContext(profile, accounts, categories)
+                val scopedIds = context.accounts.map { it.id }.toSet()
+                val history = entries.mapNotNull { entry ->
+                    if (entry.archivedAt != null || entry.postings.singleOrNull()?.accountId !in scopedIds) return@mapNotNull null
+                    val category = entry.categoryId ?: return@mapNotNull null
+                    val note = entry.note?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val kind = when (entry.entryType) {
+                        EntryType.INCOME -> MovementKind.INCOME
+                        EntryType.EXPENSE -> MovementKind.EXPENSE
+                        else -> return@mapNotNull null
+                    }
+                    ConfirmedCategory(profile, kind, note, category)
+                }
+                context to HistoryCategorySuggester.index(context, history)
+            }.flowOn(historyDispatcher)
+            val input = state.map { SuggestionInput(it.note, it.mode, it.review?.categoryId) }.distinctUntilChanged()
+            combine(input, indexed, activeProfileConfig.activeProfileIdFlow) { current, index, profile ->
+                current to index?.takeIf { it.first.profileId == profile }
+            }.collectLatest { (current, index) ->
+                _state.update { it.copy(suggestedCategoryIds = emptyList()) }
+                if (index == null || current.mode == QuickEntryMode.TRANSFER || current.note.isBlank()) return@collectLatest
+                val (context, history) = index
+                val profile = context.profileId
+                if (activeProfileConfig.activeProfileId != profile) return@collectLatest
+                val kind = if (current.mode == QuickEntryMode.INCOME) MovementKind.INCOME else MovementKind.EXPENSE
+                val allowed = context.categories.filter { kind in it.kinds }.map { it.id }.toSet()
+                val confirmed = history.suggest(current.note, kind)
+                val suggested = (listOfNotNull(current.categoryHint) + confirmed).filter { it in allowed }.distinct().take(3)
+                _state.update { it.copy(suggestedCategoryIds = suggested) }
+                if (suggested.isEmpty() && allowed.isNotEmpty() && localModel != null && current.note.trim().length >= 3) {
+                    // A local model is expensive; do not invoke it on every keystroke.
+                    delay(400)
+                    val ids = try { localModel.suggestCategories(current.note, kind, context) }
+                        catch (cancelled: CancellationException) { throw cancelled }
+                        catch (_: Exception) { emptyList() }
+                    if (activeProfileConfig.activeProfileId == profile && _state.value.note == current.note &&
+                        _state.value.mode == current.mode) {
+                        _state.update { it.copy(suggestedCategoryIds = ids.filter { id -> id in allowed }.distinct().take(3)) }
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             combine(
                 accountRepository.getActive(),
@@ -100,6 +168,18 @@ class QuickEntryViewModel(
                 Triple(accounts, categories, bcvUsd to usdt)
             }.collect { (accounts, categories, rates) ->
                 _state.update { current ->
+                    val review = current.review
+                    if (review != null) {
+                        val scoped = accounts.filter { it.profileId == review.profileId && it.profileId == activeProfileConfig.activeProfileId &&
+                            it.currency.value == review.currency && (!review.fromStatement || it.id == review.accountId) }
+                        val selected = scoped.firstOrNull { it.id == current.selectedAccountId }
+                            ?: scoped.firstOrNull { it.id == review.accountId }
+                        return@update current.copy(
+                            accounts = scoped, categories = categories, selectedAccountId = selected?.id,
+                            selectedCategoryId = current.selectedCategoryId?.takeIf { id -> categories.any { it.id == id } },
+                            bcvUsdRate = rates.first, usdtRate = rates.second,
+                        )
+                    }
                     val prefill = pendingPrefill
                     val mode = prefill?.mode ?: current.mode
                     val desiredCurrency = prefill?.currencyCode ?: current.currencyCode
@@ -153,6 +233,24 @@ class QuickEntryViewModel(
     }
 
     fun applyPrefill(prefill: QuickEntryPrefill) {
+        val review = prefill.review
+        if (review != null) {
+            pendingPrefill = null
+            _state.update { current ->
+                val scoped = current.accounts.filter { it.profileId == review.profileId &&
+                    it.profileId == activeProfileConfig.activeProfileId && it.currency.value == review.currency &&
+                    (!review.fromStatement || it.id == review.accountId) }
+                current.copy(
+                    review = review, mode = prefill.mode, rawAmount = prefill.amount.ifBlank { "0" },
+                    currencyCode = review.currency, accounts = scoped,
+                    selectedAccountId = scoped.firstOrNull { it.id == review.accountId }?.id,
+                    selectedCategoryId = null, destinationAccountId = null, splitAllocations = emptyList(),
+                    note = prefill.note.orEmpty(), showNoteInput = true, selectedDate = review.date,
+                    selectedHour = null, selectedMinute = null, errorMessage = null,
+                )
+            }
+            return
+        }
         pendingPrefill = prefill
         val current = _state.value
         if (current.accounts.isNotEmpty()) {
@@ -178,6 +276,8 @@ class QuickEntryViewModel(
                     currencyCode = matchedAccount?.currency?.value ?: prefill.currencyCode,
                     selectedAccountId = matchedAccount?.id,
                     selectedCategoryId = matchedCategory?.id,
+                    note = prefill.note.orEmpty(),
+                    showNoteInput = !prefill.note.isNullOrBlank(),
                     errorMessage = null,
                 )
             }
@@ -185,6 +285,7 @@ class QuickEntryViewModel(
     }
 
     fun applyTemplate(template: QuickEntryTemplate) {
+        if (_state.value.review != null) return
         applyPrefill(
             QuickEntryPrefill(
                 mode = QuickEntryMode.EXPENSE,
@@ -197,12 +298,14 @@ class QuickEntryViewModel(
 
     fun setMode(mode: QuickEntryMode) {
         _state.update { current ->
+            if (current.review != null && (mode == QuickEntryMode.TRANSFER || current.review.fromStatement)) return@update current
+
             val targetKind = if (mode == QuickEntryMode.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
             val cat = current.categories.firstOrNull { it.kind == targetKind && it.parentId == null }
                 ?: current.categories.firstOrNull { it.kind == targetKind }
             current.copy(
                 mode = mode,
-                selectedCategoryId = cat?.id,
+                selectedCategoryId = if (current.review != null) null else cat?.id,
                 splitAllocations = emptyList(),
                 errorMessage = null,
             )
@@ -211,6 +314,8 @@ class QuickEntryViewModel(
 
     fun setCurrency(currencyCode: String) {
         _state.update { current ->
+            if (current.review != null) return@update current
+
             val matchedAccount = current.accounts.firstOrNull { it.currency.value == currencyCode }
                 ?: current.accounts.firstOrNull { it.id == current.selectedAccountId }
             current.copy(
@@ -396,6 +501,23 @@ class QuickEntryViewModel(
 
     fun save(onSaved: () -> Unit) {
         val current = _state.value
+        if (current.isSaving) return
+        val review = current.review
+        if (review != null) {
+            if (review.profileId == null || review.profileId != activeProfileConfig.activeProfileId ||
+                current.mode == QuickEntryMode.TRANSFER || current.currencyCode != review.currency ||
+                (review.fromStatement && current.selectedAccountId != review.accountId)) {
+                _state.update { it.copy(errorMessage = "Verifica el perfil y la cuenta del borrador") }
+                return
+            }
+            val category = current.categories.firstOrNull { it.id == current.selectedCategoryId }
+            val targetKind = if (current.mode == QuickEntryMode.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
+            if (category == null || category.archivedAt != null || category.kind !in setOf(targetKind, CategoryKind.BOTH) ||
+                current.splitAllocations.isNotEmpty() || current.debtEnabled) {
+                _state.update { it.copy(errorMessage = "Selecciona una categoría válida antes de guardar") }
+                return
+            }
+        }
         val parsed = runCatching { BigDecimal.parseString(current.rawAmount) }.getOrNull()
         if (parsed == null || parsed <= BigDecimal.ZERO) {
             _state.update { it.copy(errorMessage = "Ingresa un monto mayor a 0") }
@@ -408,8 +530,35 @@ class QuickEntryViewModel(
             return
         }
 
+        _state.update { it.copy(isSaving = true, errorMessage = null) }
         viewModelScope.launch {
-            _state.update { it.copy(isSaving = true, errorMessage = null) }
+            if (review != null) {
+                val live = try { accountRepository.getById(sourceAccount.id) to current.selectedCategoryId?.let { categoryRepository.getById(it) } }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) {
+                        _state.update { it.copy(isSaving = false, errorMessage = "No se pudo comprobar el borrador") }
+                        return@launch
+                    }
+                val (liveAccount, liveCategory) = live
+                val targetKind = if (current.mode == QuickEntryMode.INCOME) CategoryKind.INCOME else CategoryKind.EXPENSE
+                if (liveAccount == null || liveAccount.archivedAt != null || liveAccount.profileId != review.profileId ||
+                    liveAccount.currency.value != review.currency || activeProfileConfig.activeProfileId != review.profileId ||
+                    liveCategory == null || liveCategory.archivedAt != null || liveCategory.kind !in setOf(targetKind, CategoryKind.BOTH)) {
+                    _state.update { it.copy(isSaving = false, errorMessage = "La cuenta o categoría cambió. Revisa el borrador.") }
+                    return@launch
+                }
+                val prior = try { ledgerEntryRepository.getById("ingestion-${review.draftId}") }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) {
+                        _state.update { it.copy(isSaving = false, errorMessage = "No se pudo verificar si el borrador ya se guardó") }
+                        return@launch
+                    }
+                if (prior != null) {
+                    _state.update { it.copy(isSaving = false) }
+                    onSaved()
+                    return@launch
+                }
+            }
             val now = clock.now()
             val tz = TimeZone.currentSystemDefault()
             val localNow = now.toLocalDateTime(tz)
@@ -587,7 +736,7 @@ class QuickEntryViewModel(
                 emptyList()
             }
 
-            val entryId = Uuid.random().toString()
+            val entryId = review?.let { "ingestion-${it.draftId}" } ?: Uuid.random().toString()
             val entry = LedgerEntry(
                 id = entryId,
                 entryType = entryType,
@@ -608,6 +757,12 @@ class QuickEntryViewModel(
                 categoryAllocations = allocations,
                 tags = current.tags,
                 debtInfo = debtInfo,
+                externalId = review?.draftId,
+                sourceOfEntry = when {
+                    review?.fromStatement == true -> SourceOfEntry.IMPORT
+                    review != null -> SourceOfEntry.AGENT
+                    else -> SourceOfEntry.MANUAL
+                },
             )
 
             runCatching { createTransactionUseCase(entry) }

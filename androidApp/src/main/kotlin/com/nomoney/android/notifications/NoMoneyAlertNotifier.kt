@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.nomoney.android.MainActivity
@@ -34,6 +35,7 @@ object NoMoneyAlertNotifier {
             id = 4101,
             title = title,
             body = body,
+            percentUsed = percentUsed,
         )
     }
 
@@ -66,6 +68,7 @@ object NoMoneyAlertNotifier {
         id: Int,
         title: String,
         body: String,
+        percentUsed: Int? = null,
     ) {
         if (!BankDraftNotifier.canPostNotifications(context)) return
         ensureAlertChannel(context, CHANNEL_ID, CHANNEL_NAME, CHANNEL_DESC)
@@ -101,19 +104,22 @@ object NoMoneyAlertNotifier {
             .setAutoCancel(true)
             .setContentIntent(openPi)
             .setDeleteIntent(deletePi)
+            .addExtras(Bundle().apply {
+                percentUsed?.let { putInt(ActiveGlyphAlertTracker.EXTRA_BUDGET_PERCENT, it) }
+            })
             .build()
 
         runCatching {
             NotificationManagerCompat.from(context).notify(tag, id, notification)
-            ActiveGlyphAlertTracker.markActive(context, alert)
+            ActiveGlyphAlertTracker.markActive(context, alert, percentUsed)
         }
     }
 
 }
 
 /**
- * Clears the persistent Glyph Matrix animation the instant the user swipes away
- * any NoMoney financial alert or bank/voice draft notification.
+ * Reconciles the live Glyph state when a notification is swiped away. HOLD remains active
+ * until the actual pending draft is saved or explicitly discarded.
  */
 class AlertDismissReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {

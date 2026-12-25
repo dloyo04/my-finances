@@ -49,7 +49,7 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
+@Config(sdk = [34], application = com.nomoney.android.notifications.DraftTestApplication::class)
 class PendingDraftsLifecycleTest {
     private val dispatcher = StandardTestDispatcher()
     private lateinit var app: Application

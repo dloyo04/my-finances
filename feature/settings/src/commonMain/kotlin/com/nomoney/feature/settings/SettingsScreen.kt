@@ -122,6 +122,7 @@ fun SettingsScreen(
     onOpenGlyphToysManager: () -> Unit = {},
     onPreviewGlyphAnimation: (String) -> Unit = {},
     modifier: Modifier = Modifier,
+    localIntelligenceContent: (@Composable () -> Unit)? = null,
 ) {
     val colors = NoMoneyTheme.colors
     val typography = NoMoneyTheme.typography
@@ -203,6 +204,8 @@ fun SettingsScreen(
                     onPreviewGlyphAnimation = onPreviewGlyphAnimation,
                 )
             }
+
+            localIntelligenceContent?.invoke()
 
             AppInfo(version = state.appVersion)
 
@@ -976,34 +979,46 @@ private fun GlyphSection(
                 text = "PROBAR ANIMACIÓN EN MATRIZ",
                 style = typography.monoLabel.copy(fontSize = 10.sp, color = colors.onSurfaceVariant),
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            ) {
-                listOf(
-                    "VOICE" to "VOZ",
-                    "BANK" to "BANCO",
-                    "BUDGET" to "PRESUP.",
-                    "GOAL" to "META",
-                ).forEach { (key, label) ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(NoMoneyTheme.shapes.pill)
-                            .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                            .clickable { onPreviewGlyphAnimation(key) }
-                            .padding(vertical = spacing.sm),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = label,
-                            style = typography.monoLabel.copy(
-                                fontSize = 9.5.sp,
-                                color = onColorFor(colors.primary),
-                            ),
-                            maxLines = 1,
-                        )
+            val previews = listOf(
+                "IDLE" to "MINT",
+                "VOICE" to "REC",
+                "PROCESS" to "PRINT",
+                "DRAFT" to "CLIP",
+                "SAVED" to "VAULT",
+                "ERROR" to "JAM",
+                "BANK" to "TERMINAL",
+                "PENDING" to "HOLD",
+                "BUDGET" to "METER",
+                "GOAL" to "TROPHY",
+                "DUE" to "ALARM",
+            )
+            // Reuse the existing preview pill treatment; wrap into three-column rows.
+            previews.chunked(3).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
+                ) {
+                    row.forEach { (key, label) ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(NoMoneyTheme.shapes.pill)
+                                .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
+                                .clickable { onPreviewGlyphAnimation(key) }
+                                .padding(vertical = spacing.sm),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = label,
+                                style = typography.monoLabel.copy(
+                                    fontSize = 9.5.sp,
+                                    color = onColorFor(colors.primary),
+                                ),
+                                maxLines = 1,
+                            )
+                        }
                     }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

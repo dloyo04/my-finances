@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class)
+@Config(sdk = [34], application = com.nomoney.android.notifications.DraftTestApplication::class)
 class PendingDraftsNavigationTest {
     @get:Rule val compose = createComposeRule()
 

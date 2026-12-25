@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.nomoney.android.preferences.AppPreferences
+import com.nomoney.android.glyph.NoMoneyAppGlyphController
 import com.nomoney.categorization.domain.Category
 import com.nomoney.categorization.domain.CategoryKind
 import com.nomoney.categorization.domain.CategoryTreeService
@@ -449,6 +450,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 isCommitted = true
                                 val summary = "⇄ $activeSymbol ${amount.formatQuickMoney()}"
                                 feedback.success("Transferencia: $activeSymbol ${amount.formatQuickMoney()}")
+                                NoMoneyAppGlyphController.playSavedFeedback(applicationContext)
                                 QuickEntryWidget.recordSavedEntryAcrossWidgets(
                                     context = applicationContext,
                                     isIncome = false,
@@ -504,6 +506,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                                 val formatted = "$sign $activeSymbol ${roundedAmount.formatQuickMoney()}"
                                 val kindLabel = if (isIncome) "Ingreso registrado" else "Gasto registrado"
                                 feedback.success("$kindLabel: $formatted")
+                                NoMoneyAppGlyphController.playSavedFeedback(applicationContext)
                                 QuickEntryWidget.recordSavedEntryAcrossWidgets(
                                     context = applicationContext,
                                     isIncome = isIncome,
