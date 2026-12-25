@@ -9,8 +9,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +45,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,7 +58,6 @@ import com.nomoney.feature.settings.AppThemeMode
 import com.nomoney.ui.color.onColorFor
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
-import kotlin.math.roundToInt
 
 /** Calibrated dot-matrix pitch matching the Converter widget tile. */
 private val configDotGridPitch = 12.dp
@@ -98,12 +94,6 @@ private val swatchRingWidth = 1.dp
 
 /** Active indicator dot beneath the chosen swatch. */
 private val swatchActiveDotSize = 4.dp
-
-/** Height of the interactive Nothing dot-track opacity slider. */
-private val sliderTouchHeight = 32.dp
-
-/** Signal Red tactile slider thumb diameter. */
-private val sliderThumbRadius = 7.dp
 
 /** Circular Signal Red confirm disc matching the widget & amount pop-up. */
 private val configConfirmDiscSize = 44.dp
@@ -618,64 +608,6 @@ private fun SwatchCircle(
         } else {
             drawCircle(color = preset.nightColor)
         }
-    }
-}
-
-@Composable
-private fun NothingDotOpacitySlider(
-    valuePercent: Int,
-    activeColor: Color,
-    inactiveColor: Color,
-    thumbColor: Color,
-    onValueChange: (Int) -> Unit,
-) {
-    val range = (MAX_WIDGET_OPACITY_PERCENT - MIN_WIDGET_OPACITY_PERCENT).toFloat()
-    val fraction = ((valuePercent - MIN_WIDGET_OPACITY_PERCENT) / range).coerceIn(0f, 1f)
-
-    fun mapOffsetToPercent(x: Float, width: Float): Int {
-        if (width <= 0f) return valuePercent
-        val f = (x / width).coerceIn(0f, 1f)
-        val raw = MIN_WIDGET_OPACITY_PERCENT + f * range
-        return ((raw / 5f).roundToInt() * 5).coerceIn(MIN_WIDGET_OPACITY_PERCENT, MAX_WIDGET_OPACITY_PERCENT)
-    }
-
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(sliderTouchHeight)
-            .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    onValueChange(mapOffsetToPercent(offset.x, size.width.toFloat()))
-                }
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, _ ->
-                    change.consume()
-                    onValueChange(mapOffsetToPercent(change.position.x, size.width.toFloat()))
-                }
-            },
-    ) {
-        val pad = sliderThumbRadius.toPx()
-        val usableWidth = (size.width - pad * 2f).coerceAtLeast(1f)
-        val cy = size.height / 2f
-        val thumbX = pad + fraction * usableWidth
-
-        val stepCount = 18
-        for (i in 0..stepCount) {
-            val dotX = pad + (i.toFloat() / stepCount) * usableWidth
-            val isActive = dotX <= thumbX
-            drawCircle(
-                color = if (isActive) activeColor else inactiveColor,
-                radius = if (isActive) 2.dp.toPx() else 1.4.dp.toPx(),
-                center = Offset(dotX, cy),
-            )
-        }
-
-        drawCircle(
-            color = thumbColor,
-            radius = sliderThumbRadius.toPx(),
-            center = Offset(thumbX, cy),
-        )
     }
 }
 

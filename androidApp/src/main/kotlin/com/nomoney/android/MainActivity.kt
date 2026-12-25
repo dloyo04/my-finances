@@ -1,5 +1,6 @@
 package com.nomoney.android
 
+import com.nomoney.exchange.domain.VesQuoteTable
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -1172,20 +1173,13 @@ private fun rememberTrustedDebtDailyRate(): (com.nomoney.money.CurrencyCode, com
             .maxByOrNull { it.verifiedAt ?: kotlinx.datetime.Instant.DISTANT_PAST }
             ?.rate
 
-        fun vesPerUnit(code: String): com.ionspin.kotlin.bignum.decimal.BigDecimal? = when (code) {
-            "VES" -> com.ionspin.kotlin.bignum.decimal.BigDecimal.ONE
-            "USD" -> bcvUsd?.takeIf { it > com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO }
-            "EUR" -> bcvEur?.takeIf { it > com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO }
-            "USDT" -> usdt?.takeIf { it > com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO }
-            else -> null
-        }
-
-        { from, to ->
+        val quotes = VesQuoteTable(bcvUsd, bcvEur, usdt)
+        return@remember { from, to ->
             if (from == to) {
                 null
             } else {
-                val fromVes = vesPerUnit(from.value)
-                val toVes = vesPerUnit(to.value)
+                val fromVes = quotes.vesPerUnit(from.value)
+                val toVes = quotes.vesPerUnit(to.value)
                 if (fromVes == null || toVes == null || toVes <= com.ionspin.kotlin.bignum.decimal.BigDecimal.ZERO) {
                     null
                 } else {

@@ -1,8 +1,6 @@
 package com.nomoney.android.notifications
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -30,7 +28,7 @@ object BankDraftNotifier {
 
     fun notifyDraft(context: Context, draft: PendingBankDraft) {
         if (!canPostNotifications(context)) return
-        ensureChannel(context)
+        ensureAlertChannel(context, CHANNEL_ID, CHANNEL_NAME, CHANNEL_DESC)
 
         val notificationId = notificationIdFor(draft.id)
         val openIntent = launchIntent(context, draft)
@@ -133,20 +131,6 @@ object BankDraftNotifier {
         return NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
 
-    private fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = CHANNEL_DESC
-            enableVibration(true)
-        }
-        manager.createNotificationChannel(channel)
-    }
 
     private fun notificationIdFor(draftId: String): Int =
         (draftId.hashCode() and 0x7FFFFFFF).coerceAtLeast(1000)

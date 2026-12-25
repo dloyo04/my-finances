@@ -292,7 +292,7 @@ internal fun NothingWidgetAppearanceConfigScreen(
                             ),
                         )
                     }
-                    SharedNothingDotOpacitySlider(
+                    NothingDotOpacitySlider(
                         valuePercent = opacityPercent,
                         activeColor = colors.onSurface,
                         inactiveColor = colors.onSurface3.copy(alpha = 0.45f),
@@ -410,7 +410,7 @@ private fun SharedSwatchCircle(
 }
 
 @Composable
-private fun SharedNothingDotOpacitySlider(
+internal fun NothingDotOpacitySlider(
     valuePercent: Int,
     activeColor: Color,
     inactiveColor: Color,

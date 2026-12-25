@@ -1,5 +1,6 @@
 package com.nomoney.android.widget
 
+import com.nomoney.exchange.domain.VesQuoteTable
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -49,7 +50,6 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
-import com.ionspin.kotlin.bignum.decimal.DecimalMode
 import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.nomoney.android.R
 import com.nomoney.exchange.repository.ExchangeRateQuoteRepository
@@ -66,11 +66,6 @@ private val CONV_IS_CUSTOM_KEY = booleanPreferencesKey("conv_v3_is_custom")
 
 private val TARGET_CODE_PARAM = ActionParameters.Key<String>("target_code")
 private val TARGET_VALUE_PARAM = ActionParameters.Key<String>("target_value")
-
-private val widgetCalcMode = DecimalMode(
-    decimalPrecision = 12,
-    roundingMode = RoundingMode.ROUND_HALF_AWAY_FROM_ZERO,
-)
 
 private enum class WidgetCurrency(
     val code: String,
@@ -96,20 +91,10 @@ private data class WidgetRatesSnapshot(
     val usdt: BigDecimal? = null,
     val updatedDate: LocalDate? = null,
 ) {
-    fun vesPerUnit(currency: WidgetCurrency): BigDecimal? = when (currency) {
-        WidgetCurrency.VES -> BigDecimal.ONE
-        WidgetCurrency.USD -> bcvUsd?.takeIf { it > BigDecimal.ZERO }
-        WidgetCurrency.EUR -> bcvEur?.takeIf { it > BigDecimal.ZERO }
-        WidgetCurrency.USDT -> usdt?.takeIf { it > BigDecimal.ZERO }
-    }
+    private val quotes = VesQuoteTable(bcvUsd, bcvEur, usdt)
 
-    fun convert(amount: BigDecimal, from: WidgetCurrency, to: WidgetCurrency): BigDecimal? {
-        if (from == to) return amount
-        val fromVes = vesPerUnit(from) ?: return null
-        val toVes = vesPerUnit(to) ?: return null
-        if (toVes <= BigDecimal.ZERO) return null
-        return (amount * fromVes).divide(toVes, widgetCalcMode)
-    }
+    fun convert(amount: BigDecimal, from: WidgetCurrency, to: WidgetCurrency): BigDecimal? =
+        quotes.convert(amount, from.code, to.code, sharedCalcMode)
 }
 
 private data class ConvertedOutputRow(
