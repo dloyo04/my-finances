@@ -12,6 +12,13 @@ import com.ionspin.kotlin.bignum.decimal.RoundingMode
  */
 object MoneyDisplayFormatter {
 
+    fun compact(money: Money, privacyHidden: Boolean = false): String {
+        val formatted = format(money)
+        if (privacyHidden) return "${formatted.symbol} •••"
+        val sign = if (formatted.sign == MoneySign.NEGATIVE) "−" else ""
+        return "$sign${formatted.symbol} ${formatted.amount}"
+    }
+
     fun format(money: Money): FormattedMoney {
         val definition = CurrencyDefinition.forCode(money.currency.value)
         val magnitude = money.amount.abs()

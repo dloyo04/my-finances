@@ -9,12 +9,11 @@ import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
-import com.nomoney.reporting.domain.CategoryBreakdownEntry
 import com.nomoney.reporting.domain.ProfitAndLossService
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 
 /**
  * I/O wrapper around [AvailableToBudgetService]: gathers `Budget` assignment rows,
@@ -95,27 +94,13 @@ class CalculateAvailableToBudgetUseCase(
         }
     }
 
-    private fun findCategoryAmount(nodes: List<CategoryBreakdownEntry>, categoryId: String): Money? {
-        for (node in nodes) {
-            if (node.categoryId == categoryId) return node.amount
-            findCategoryAmount(node.children, categoryId)?.let { return it }
-        }
-        return null
-    }
-
     private fun monthsBetween(first: LocalDate, last: LocalDate): List<LocalDate> {
         val months = mutableListOf<LocalDate>()
         var month = first
         while (month <= last) {
             months += month
-            month = nextMonth(month)
+            month = month.plus(DatePeriod(months = 1))
         }
         return months
     }
-
-    private fun nextMonth(date: LocalDate): LocalDate =
-        if (date.monthNumber == 12) LocalDate(date.year + 1, 1, 1) else LocalDate(date.year, date.monthNumber + 1, 1)
-
-    private fun lastDayOfMonth(firstOfMonth: LocalDate): LocalDate =
-        nextMonth(firstOfMonth).minus(DatePeriod(days = 1))
 }

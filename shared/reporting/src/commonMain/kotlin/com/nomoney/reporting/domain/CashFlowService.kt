@@ -111,22 +111,9 @@ class CashFlowService(
             current = when (interval) {
                 CashFlowInterval.DAILY -> current.plus(DatePeriod(days = 1))
                 CashFlowInterval.WEEKLY -> current.plus(DatePeriod(days = 7))
-                CashFlowInterval.MONTHLY -> addMonthsSafe(current, 1)
+                CashFlowInterval.MONTHLY -> current.plus(DatePeriod(months = 1))
             }
         }
         return dates
-    }
-
-    private fun addMonthsSafe(date: LocalDate, months: Int): LocalDate {
-        val totalMonths = (date.monthNumber - 1) + months
-        val year = date.year + totalMonths.floorDiv(12)
-        val month = totalMonths.mod(12) + 1
-        val day = minOf(date.dayOfMonth, lastDayOfMonth(year, month))
-        return LocalDate(year, month, day)
-    }
-
-    private fun lastDayOfMonth(year: Int, month: Int): Int {
-        val firstOfNextMonth = if (month == 12) LocalDate(year + 1, 1, 1) else LocalDate(year, month + 1, 1)
-        return firstOfNextMonth.minus(DatePeriod(days = 1)).dayOfMonth
     }
 }

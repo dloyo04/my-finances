@@ -4,11 +4,8 @@ import com.nomoney.budgets.domain.Budget
 import com.nomoney.budgets.domain.BudgetProgress
 import com.nomoney.budgets.repository.BudgetRepository
 import com.nomoney.money.Money
-import com.nomoney.reporting.domain.CategoryBreakdownEntry
 import com.nomoney.reporting.domain.ProfitAndLossService
-import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 
 /**
  * Sums postings for a budget's category+month and returns a [BudgetProgress].
@@ -41,22 +38,5 @@ class CalculateBudgetSpentUseCase(
         val report = profitAndLossService.getProfitAndLoss(from, to, budget.limit.currency)
         return findCategoryAmount(report.expensesByCategory, budget.categoryId)
             ?: Money.zero(budget.limit.currency)
-    }
-
-    private fun findCategoryAmount(nodes: List<CategoryBreakdownEntry>, categoryId: String): Money? {
-        for (node in nodes) {
-            if (node.categoryId == categoryId) return node.amount
-            findCategoryAmount(node.children, categoryId)?.let { return it }
-        }
-        return null
-    }
-
-    private fun lastDayOfMonth(firstOfMonth: LocalDate): LocalDate {
-        val firstOfNextMonth = if (firstOfMonth.monthNumber == 12) {
-            LocalDate(firstOfMonth.year + 1, 1, 1)
-        } else {
-            LocalDate(firstOfMonth.year, firstOfMonth.monthNumber + 1, 1)
-        }
-        return firstOfNextMonth.minus(DatePeriod(days = 1))
     }
 }
