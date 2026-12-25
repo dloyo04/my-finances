@@ -46,10 +46,10 @@ internal fun fallbackVoiceLocale(deviceLocale: Locale): String? =
  *
  * - Default / AOD: renders volumetric animated SDF shaders (active NoMoney notification
  *   animations take priority over the idle sculpted `$` comet).
- * - Hold Glyph Button (`EVENT_ACTION_DOWN` -> `EVENT_ACTION_UP`): walkie-talkie voice
+ * - Hold Glyph Button continuously for three seconds: walkie-talkie voice
  *   recording with a live RMS-reactive 3D liquid orb. Releasing parses the spoken expense,
  *   creates a 1-tap confirmation draft + notification, and plays the shockwave `✓` animation.
- * - Long press (`EVENT_CHANGE`): cycles through currently active notification animations.
+ * - Shorter system long press (`EVENT_CHANGE`): cycles through active notifications on release.
  */
 class NoMoneyGlyphToyService : Service() {
 
@@ -57,7 +57,9 @@ class NoMoneyGlyphToyService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var glyphManager: GlyphMatrixManager? = null
+    @Volatile
     private var glyphConnected = false
+    private var toyBound = false
     private var renderJob: Job? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceSession = 0L
@@ -88,15 +90,25 @@ class NoMoneyGlyphToyService : Service() {
     @Volatile
     private var manualAlertIndex = 0
 
+    private val voiceHold = GlyphVoiceHold(
+        schedule = { task, delayMs -> mainHandler.postDelayed(task, delayMs) },
+        unschedule = mainHandler::removeCallbacks,
+        onStart = { if (toyBound && glyphConnected) startVoiceHold() },
+        onFinish = ::finishVoiceHold,
+        onCycle = ::cycleActiveAlert,
+        onCancel = ::clearVoiceSession,
+    )
+
     private val toyHandler = object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(msg: Message) {
             if (msg.what == GlyphToy.MSG_GLYPH_TOY) {
+                if (!toyBound) return
                 val event = msg.data?.getString(GlyphToy.MSG_GLYPH_TOY_DATA)
                 when (event) {
-                    GlyphToy.EVENT_ACTION_DOWN -> { Log.d("NoMoneyGlyphVoice", "toy down"); startVoiceHold() }
-                    GlyphToy.EVENT_ACTION_UP -> { Log.d("NoMoneyGlyphVoice", "toy up"); finishVoiceHold() }
-                    GlyphToy.EVENT_CHANGE -> { Log.d("NoMoneyGlyphVoice", "toy change"); cycleActiveAlert() }
-                    GlyphToy.EVENT_AOD -> { Log.d("NoMoneyGlyphVoice", "toy aod"); renderSingleAodFrame() }
+                    GlyphToy.EVENT_ACTION_DOWN -> { Log.d("NoMoneyGlyphVoice", "toy down"); voiceHold.down() }
+                    GlyphToy.EVENT_ACTION_UP -> { Log.d("NoMoneyGlyphVoice", "toy up"); voiceHold.up() }
+                    GlyphToy.EVENT_CHANGE -> { Log.d("NoMoneyGlyphVoice", "toy change"); voiceHold.change() }
+                    GlyphToy.EVENT_AOD -> { Log.d("NoMoneyGlyphVoice", "toy aod"); voiceHold.cancel(); renderSingleAodFrame() }
                 }
             } else {
                 super.handleMessage(msg)
@@ -107,6 +119,7 @@ class NoMoneyGlyphToyService : Service() {
     private val serviceMessenger = Messenger(toyHandler)
 
     override fun onBind(intent: Intent?): IBinder {
+        toyBound = true
         ActiveGlyphAlertTracker.reconcileWithSystemShade(applicationContext)
         initGlyphManager()
         return serviceMessenger.binder
@@ -138,6 +151,9 @@ class NoMoneyGlyphToyService : Service() {
 
                 override fun onServiceDisconnected(name: ComponentName?) {
                     glyphConnected = false
+                    mainHandler.post {
+                        if (glyphManager === gm && !glyphConnected) voiceHold.cancel()
+                    }
                 }
             })
         }
@@ -398,6 +414,8 @@ class NoMoneyGlyphToyService : Service() {
     }
 
     private fun teardown() {
+        toyBound = false
+        voiceHold.cancel()
         clearVoiceSession()
         renderJob?.cancel()
         renderJob = null
