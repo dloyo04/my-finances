@@ -32,12 +32,31 @@ object NoMoneyAppGlyphController {
     private var connected = false
     private var renderJob: Job? = null
     private var activeAlertsSnapshot: List<ActiveGlyphAlert> = emptyList()
-    private var previewOverride: Pair<GlyphVisualState, Long>? = null
+    internal data class TemporaryAnimation(
+        val state: GlyphVisualState,
+        val startedMs: Long,
+        val untilMs: Long,
+        val budgetPercent: Int?,
+    )
+
+    @Volatile
+    private var previewOverride: TemporaryAnimation? = null
+
+    /** The foreground Toy can take priority over app frames, so it reads the same brief signal. */
+    internal fun activeTemporaryAnimation(nowMs: Long): TemporaryAnimation? =
+        previewOverride?.takeIf { nowMs < it.untilMs }
     private var generation = 0L
 
     fun isPhone3GlyphMatrixDevice(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             runCatching { Common.is23112() }.getOrDefault(false)
+
+    /** Only call from a successful ledger write callback, never from draft creation. */
+    fun playSavedFeedback(context: Context) {
+        if (isPhone3GlyphMatrixDevice()) {
+            playTemporaryAnimation(context, GlyphVisualState.TRANSACTION_SAVED, 2400L)
+        }
+    }
 
     @Synchronized
     fun syncWithActiveAlerts(context: Context, alerts: Set<ActiveGlyphAlert>) {
@@ -54,9 +73,14 @@ object NoMoneyAppGlyphController {
      * for [durationMs], then returns to active alerts or closes the matrix.
      */
     @Synchronized
-    fun playTemporaryAnimation(context: Context, state: GlyphVisualState, durationMs: Long = 2200L) {
-        val until = SystemClock.elapsedRealtime() + durationMs
-        previewOverride = state to until
+    fun playTemporaryAnimation(
+        context: Context,
+        state: GlyphVisualState,
+        durationMs: Long = 2200L,
+        budgetPercent: Int? = null,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        previewOverride = TemporaryAnimation(state, now, now + durationMs, budgetPercent)
         ensureStarted(context.applicationContext)
     }
 
@@ -99,13 +123,15 @@ object NoMoneyAppGlyphController {
         val startedMs = SystemClock.elapsedRealtime()
         renderJob = scope.launch {
             var tickCount = 0
+            var lastState: GlyphVisualState? = null
+            var stateStartedMs = startedMs
             while (isActive) {
                 val reconcile = synchronized(this@NoMoneyAppGlyphController) {
                     if (generation != session || !isActive) return@launch
                     val now = SystemClock.elapsedRealtime()
                     val override = previewOverride
                     val stateToRender = when {
-                        override != null && now < override.second -> override.first
+                        override != null && now < override.untilMs -> override.state
                         override != null -> {
                             previewOverride = null
                             activeAlertsSnapshot.firstOrNull()?.visualState
@@ -120,9 +146,17 @@ object NoMoneyAppGlyphController {
                         stopAndClose()
                         return@launch
                     }
-                    val tSec = (now - startedMs) / 1000f
-                    val elapsed = if (override != null) (2.2f - ((override.second - now) / 1000f)).coerceAtLeast(0f) else tSec
-                    val frame = GlyphMatrixShaderRenderer.renderFrame(state = stateToRender, timeSec = tSec, stateElapsedSec = elapsed)
+                    if (lastState != stateToRender) {
+                        lastState = stateToRender
+                        stateStartedMs = now
+                    }
+                    val liveOverride = previewOverride
+                    val tSec = (now - (liveOverride?.startedMs ?: stateStartedMs)) / 1000f
+                    val frame = GlyphMatrixShaderRenderer.renderFrame(
+                        state = stateToRender,
+                        timeSec = tSec,
+                        budgetPercent = liveOverride?.budgetPercent ?: ActiveGlyphAlertTracker.budgetPercent,
+                    )
                     runCatching { manager?.setAppMatrixFrame(frame) }
                     tickCount++ % 30 == 0 && previewOverride == null
                 }

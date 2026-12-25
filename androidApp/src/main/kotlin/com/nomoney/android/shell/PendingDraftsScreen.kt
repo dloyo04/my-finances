@@ -25,6 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -79,6 +83,7 @@ fun PendingDraftsScreen(
     onBack: () -> Unit,
     onConfirm: (PendingBankDraft) -> Unit,
     onDiscard: (String) -> Unit,
+    statementImport: @Composable (() -> Unit)? = null,
 ) {
     val spacing = NoMoneyTheme.spacing
     val colors = NoMoneyTheme.colors
@@ -87,6 +92,11 @@ fun PendingDraftsScreen(
     val style = LocalSurfaceStyle.current
     val hidden = LocalPrivacyHidden.current
     val motion = NoMoneyTheme.motion
+    var page by remember { mutableIntStateOf(0) }
+    val pageSize = 20
+    val lastPage = ((drafts.size - 1).coerceAtLeast(0)) / pageSize
+    val currentPage = page.coerceAtMost(lastPage)
+    val pageDrafts = drafts.drop(currentPage * pageSize).take(pageSize)
 
     Column(
         modifier = Modifier
@@ -129,9 +139,11 @@ fun PendingDraftsScreen(
         }
 
         BasicText(
-            text = "Revisa los movimientos detectados por notificaciones o voz antes de anotarlos en tu libro.",
+            text = "Revisa los movimientos detectados por notificaciones, voz o importación antes de anotarlos en tu libro.",
             style = typography.body.copy(color = colors.onSurfaceVariant),
         )
+
+        statementImport?.invoke()
 
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             Row(
@@ -148,7 +160,7 @@ fun PendingDraftsScreen(
             NothingDottedHorizontalDivider()
 
             AnimatedContent(
-                targetState = drafts.toList(),
+                targetState = pageDrafts,
                 transitionSpec = {
                     fadeIn(tween(motion.standard, easing = motion.enter)) togetherWith
                         fadeOut(tween(motion.standard, easing = motion.exit))
@@ -235,6 +247,13 @@ fun PendingDraftsScreen(
                         }
                     }
                 }
+            }
+        }
+        if (lastPage > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                TextButton("Anterior", onClick = { page = currentPage - 1 }, enabled = currentPage > 0)
+                BasicText("${currentPage + 1}/${lastPage + 1}", style = typography.monoLabel)
+                TextButton("Siguiente", onClick = { page = currentPage + 1 }, enabled = currentPage < lastPage)
             }
         }
         Spacer(Modifier.height(dockClearance + spacing.xl))

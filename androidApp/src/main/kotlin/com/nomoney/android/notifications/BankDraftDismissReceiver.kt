@@ -13,7 +13,8 @@ class BankDraftDismissReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val draftId = intent.getStringExtra(MainActivity.EXTRA_BANK_DRAFT_ID) ?: return
-        BankNotificationDraftStore(context.applicationContext).removeDraft(draftId)
-        BankDraftNotifier.cancel(context.applicationContext, draftId)
+        if (BankNotificationDraftStore(context.applicationContext).removeDraft(draftId)) {
+            BankDraftNotifier.cancel(context.applicationContext, draftId)
+        }
     }
 }

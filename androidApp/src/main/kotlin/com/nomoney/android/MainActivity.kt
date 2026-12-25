@@ -46,11 +46,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nomoney.android.ingestion.StatementImportPanel
+import com.nomoney.feature.quickentry.QuickEntryReview
 import com.nomoney.android.feedback.AndroidNoMoneyFeedback
 import com.nomoney.android.feedback.NoMoneyFeedbackBanner
 import com.nomoney.android.glyph.ActiveGlyphAlert
 import com.nomoney.android.glyph.ActiveGlyphAlertTracker
 import com.nomoney.android.glyph.GlyphVisualState
+import com.nomoney.android.glyph.GlyphMatrixShaderRenderer
 import com.nomoney.android.glyph.NoMoneyAppGlyphController
 import com.nomoney.android.notifications.BankDraftNotifier
 import com.nomoney.android.notifications.BankNotificationDraftStore
@@ -108,6 +111,8 @@ import com.nomoney.feature.recurring.RecurringRoute as RecurringFeatureRoute
 import com.nomoney.feature.reports.ReportsRoute as ReportsFeatureRoute
 import com.nomoney.feature.settings.AppThemeMode
 import com.nomoney.feature.settings.SettingsRoute
+import com.nomoney.android.intelligence.LocalIntelligenceSettings
+import com.nomoney.android.intelligence.LocalIntelligenceManager
 import com.nomoney.feature.sources.SourceEditRoute as SourceEditFeatureRoute
 import com.nomoney.feature.sources.SourcesRoute as SourcesFeatureRoute
 import com.nomoney.backup.domain.RestoreResult
@@ -122,10 +127,12 @@ import com.nomoney.feature.settings.SettingsSecurityUiState
 import com.nomoney.security.port.BackupCryptoPort
 import com.nomoney.security.port.SecurityStoragePort
 import com.nomoney.ui.button.FilledButton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 
 /**
  * Main entry Activity and the app's composition root.
@@ -221,7 +228,17 @@ class MainActivity : FragmentActivity() {
             val systemToneUri by appPreferences.systemToneUri.collectAsStateWithLifecycle()
             val systemToneName by appPreferences.systemToneName.collectAsStateWithLifecycle()
             val bankDraftStore = remember { BankNotificationDraftStore(applicationContext) }
+            val draftScope = rememberCoroutineScope()
+            val discardDraft: (String) -> Unit = { id ->
+                draftScope.launch(Dispatchers.IO) {
+                    if (bankDraftStore.removeDraft(id)) BankDraftNotifier.cancel(applicationContext, id)
+                }
+            }
             val pendingBankDrafts by bankDraftStore.drafts.collectAsStateWithLifecycle()
+            // Statement imports stage drafts without posting a notification for every row.
+            androidx.compose.runtime.LaunchedEffect(pendingBankDrafts) {
+                ActiveGlyphAlertTracker.reconcileWithSystemShade(applicationContext)
+            }
             var notificationAccessGranted by remember {
                 mutableStateOf(BankNotificationListenerService.isNotificationAccessGranted(applicationContext))
             }
@@ -419,6 +436,7 @@ class MainActivity : FragmentActivity() {
                                 val profiles by profileRepository.getActive().collectAsStateWithLifecycle(initialValue = emptyList())
                                 val activeProfileId by activeProfileConfig.activeProfileIdFlow.collectAsStateWithLifecycle()
                                 val profileScope = rememberCoroutineScope()
+                                val visibleDrafts = pendingBankDrafts.filter { it.profileId == null || it.profileId == activeProfileId }
                                 val profileOptions = remember(profiles) {
                                     profiles.map { profile ->
                                         DashboardProfileOption(
@@ -547,7 +565,7 @@ class MainActivity : FragmentActivity() {
                                                 feedback.success("Pago Móvil copiado")
                                             },
                                             onOpenPendingDrafts = onOpenPendingDrafts,
-                                            pendingBankDrafts = pendingBankDrafts.map { draft ->
+                                            pendingBankDrafts = visibleDrafts.map { draft ->
                                                 DashboardBankDraftItem(
                                                     id = draft.id,
                                                     bankName = draft.bankName,
@@ -567,10 +585,7 @@ class MainActivity : FragmentActivity() {
                                                     draft.note,
                                                 )
                                             },
-                                            onDismissBankDraft = { draftId ->
-                                                bankDraftStore.removeDraft(draftId)
-                                                BankDraftNotifier.cancel(applicationContext, draftId)
-                                            },
+                                            onDismissBankDraft = discardDraft,
                                             ratesStrip = ratesStrip,
                                             profiles = profileOptions,
                                             activeProfileId = activeProfileId,
@@ -616,6 +631,7 @@ class MainActivity : FragmentActivity() {
                                     },
                                     settings = {
                                         SettingsRoute(
+                                            localIntelligenceContent = { LocalIntelligenceSettings(koinInject<LocalIntelligenceManager>()) },
                                             themeMode = themeMode,
                                             onThemeModeSelected = appPreferences::setThemeMode,
                                             feedbackSoundStyle = feedbackSoundStyle,
@@ -690,15 +706,22 @@ class MainActivity : FragmentActivity() {
                                             onPreviewGlyphAnimation = { key ->
                                                 val visual = when (key) {
                                                     "VOICE" -> GlyphVisualState.VOICE_RECORDING
+                                                    "PROCESS" -> GlyphVisualState.VOICE_PROCESSING
+                                                    "DRAFT" -> GlyphVisualState.VOICE_DRAFT_READY
+                                                    "SAVED" -> GlyphVisualState.TRANSACTION_SAVED
+                                                    "ERROR" -> GlyphVisualState.VOICE_ERROR
                                                     "BANK" -> GlyphVisualState.NOTIF_BANK
+                                                    "PENDING" -> GlyphVisualState.PAYMENT_PENDING
                                                     "BUDGET" -> GlyphVisualState.NOTIF_BUDGET
                                                     "GOAL" -> GlyphVisualState.NOTIF_GOAL
+                                                    "DUE" -> GlyphVisualState.NOTIF_DUE
                                                     else -> GlyphVisualState.IDLE
                                                 }
                                                 NoMoneyAppGlyphController.playTemporaryAnimation(
                                                     context = applicationContext,
                                                     state = visual,
-                                                    durationMs = 3000L,
+                                                    durationMs = GlyphMatrixShaderRenderer.durationMs(visual),
+                                                    budgetPercent = if (visual == GlyphVisualState.NOTIF_BUDGET) 75 else null,
                                                 )
                                             },
                                         )
@@ -927,7 +950,8 @@ class MainActivity : FragmentActivity() {
                                     },
                                     pendingDrafts = { onBack, onConfirm ->
                                         PendingDraftsScreen(
-                                            drafts = pendingBankDrafts,
+                                            drafts = visibleDrafts,
+                                            statementImport = { StatementImportPanel(activeProfileId, bankDraftStore) },
                                             onBack = onBack,
                                             onConfirm = { draft ->
                                                 onConfirm(QuickEntryNavRoute(
@@ -936,24 +960,33 @@ class MainActivity : FragmentActivity() {
                                                     note = draft.note, draftId = draft.id,
                                                 ))
                                             },
-                                            onDiscard = { id ->
-                                                bankDraftStore.removeDraft(id)
-                                                BankDraftNotifier.cancel(applicationContext, id)
-                                            },
+                                            onDiscard = discardDraft,
                                         )
                                     },
                                     quickEntry = { route, onClose, onSaved ->
-                                        val mode = runCatching { QuickEntryMode.valueOf(route.mode) }
+                                        val persisted = visibleDrafts.firstOrNull { it.id == route.draftId }
+                                        val unavailable = route.draftId != null && persisted == null
+                                        val strict = persisted?.source != null || unavailable
+                                        val mode = runCatching { QuickEntryMode.valueOf(persisted?.mode ?: route.mode) }
                                             .getOrDefault(QuickEntryMode.EXPENSE)
                                         QuickEntryFeatureRoute(
                                             prefill = QuickEntryPrefill(
                                                 mode = mode,
-                                                amount = route.amount,
-                                                currencyCode = route.currency,
+                                                amount = if (unavailable) "" else persisted?.amount ?: route.amount,
+                                                currencyCode = if (unavailable) "USD" else persisted?.currency ?: route.currency,
                                                 categoryName = route.categoryName,
-                                                accountName = route.accountName,
-                                                note = route.note,
+                                                accountName = if (unavailable) null else route.accountName,
+                                                note = if (unavailable) null else persisted?.note ?: route.note,
                                                 favoriteAccountId = favoriteAccountId,
+                                                review = if (strict) QuickEntryReview(
+                                                    draftId = requireNotNull(route.draftId),
+                                                    profileId = persisted?.profileId,
+                                                    accountId = persisted?.reviewAccountId,
+                                                    date = persisted?.reviewDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+                                                    currency = persisted?.currency ?: "USD",
+                                                    fromStatement = persisted?.source == "STATEMENT",
+                                                    categoryId = persisted?.reviewCategoryId,
+                                                ) else null,
                                             ),
                                             templates = widgetPresets.map { preset ->
                                                 QuickEntryTemplate(
@@ -973,6 +1006,7 @@ class MainActivity : FragmentActivity() {
                                                 NoMoneyWidgetUpdater.updateAllAsync(applicationContext)
                                                 NoMoneyAlertEvaluator.evaluateAsync(applicationContext)
                                                 feedback.success("Movimiento registrado")
+                                                NoMoneyAppGlyphController.playSavedFeedback(applicationContext)
                                                 onSaved()
                                             },
                                         )

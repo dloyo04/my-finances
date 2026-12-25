@@ -1,6 +1,8 @@
 package com.nomoney.android.di
 
 import com.nomoney.android.preferences.AppPreferences
+import com.nomoney.android.intelligence.LocalIntelligenceManager
+import com.nomoney.ingestion.domain.LocalFinancialModel
 import com.nomoney.android.startup.StartupViewModel
 import com.nomoney.categorization.domain.CategoryTreeSeeder
 import com.nomoney.android.BuildConfig
@@ -25,7 +27,7 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
 
 /**
- * What the composition root itself owns: the startup gate, and nothing else.
+ * The composition root owns startup and platform-specific adapters.
  *
  * Both use cases are adapted to plain suspending functions here rather than
  * injected as classes. That is what keeps [StartupViewModel] testable without a
@@ -33,6 +35,8 @@ import org.koin.dsl.module
  */
 val appModule = module {
     single { AppPreferences(androidContext()) }
+    single { LocalIntelligenceManager(androidContext()) }
+    single<LocalFinancialModel> { get<LocalIntelligenceManager>() }
     viewModel {
         val hasCompletedSetup: HasCompletedSetupUseCase = get()
         val hydrateBaseCurrency: HydrateBaseCurrencyUseCase = get()
