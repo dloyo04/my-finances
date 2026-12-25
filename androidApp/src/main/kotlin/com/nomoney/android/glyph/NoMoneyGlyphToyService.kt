@@ -29,12 +29,8 @@ import kotlinx.coroutines.CoroutineScope
 import com.nomoney.ledger.domain.ActiveProfileConfig
 import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.categorization.repository.CategoryRepository
-import com.nomoney.categorization.domain.CategoryKind
-import com.nomoney.ingestion.domain.AccountOption
-import com.nomoney.ingestion.domain.CategoryOption
-import com.nomoney.ingestion.domain.DraftContext
+import com.nomoney.feature.quickentry.quickEntryDraftContext
 import com.nomoney.ingestion.domain.LocalFinancialModel
-import com.nomoney.ingestion.domain.MovementKind
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
@@ -471,16 +467,9 @@ class NoMoneyGlyphToyService : Service() {
                     }
                     return@launch
                 }
-                val accounts = koin.get<AccountRepository>().getActive().first().filter { it.profileId == profileId }
+                val accounts = koin.get<AccountRepository>().getActive().first()
                 val categories = koin.get<CategoryRepository>().getActive().first()
-                val context = DraftContext(profileId, accounts.map { AccountOption(it.id, it.name, it.currency.value) },
-                    categories.map { category ->
-                        CategoryOption(category.id, category.name, when (category.kind) {
-                            CategoryKind.INCOME -> setOf(MovementKind.INCOME)
-                            CategoryKind.EXPENSE -> setOf(MovementKind.EXPENSE)
-                            CategoryKind.BOTH -> setOf(MovementKind.INCOME, MovementKind.EXPENSE)
-                        })
-                    })
+                val context = quickEntryDraftContext(profileId, accounts, categories)
                 val draft = VoiceExpenseParser.parseToDraft(transcript, context, koin.getOrNull<LocalFinancialModel>())
                 withContext(Dispatchers.Main.immediate) {
                     val currentProfileId = koin.get<ActiveProfileConfig>().activeProfileId

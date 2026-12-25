@@ -95,6 +95,7 @@ class QuickEntryDateTest {
         accountRepository, ledger, categories, quotes, ActiveProfileConfig(profile),
         CreateTransactionUseCase(ledger), CreateTransferUseCase(ledger),
         CreateCategoryUseCase(categories, CategoryTreeService()), clock,
+        historyDispatcher = dispatcher,
     )
 
     @Test fun expenseKeepsSelectedDateAcrossMidnightAndResets() = verifySave(QuickEntryMode.EXPENSE, EntryType.EXPENSE)

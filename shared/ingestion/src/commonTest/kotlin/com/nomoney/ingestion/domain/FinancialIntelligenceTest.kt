@@ -61,4 +61,18 @@ class FinancialIntelligenceTest {
         assertEquals(setOf("food", "other"), HistoryCategorySuggester.suggest("market", MovementKind.EXPENSE, scoped, history).toSet())
         assertTrue(HistoryCategorySuggester.suggest("merca", MovementKind.EXPENSE, scoped, history).isEmpty())
     }
+
+    @Test
+    fun `history index separates profiles and does not scan again on each query`() {
+        val expense = MovementKind.EXPENSE
+        val context = DraftContext("p", emptyList(), listOf(CategoryOption("food", "Food", setOf(expense))))
+        val history = mutableListOf(ConfirmedCategory("p", expense, "Café", "food"))
+        val index = HistoryCategorySuggester.index(context, history)
+        history.clear()
+        assertEquals(listOf("food"), index.suggest("cafe", expense))
+        assertTrue(index.suggest("caf", expense).isEmpty())
+        assertTrue(index.suggest("cafe", MovementKind.INCOME).isEmpty())
+        assertTrue(HistoryCategorySuggester.index(context.copy(profileId = "other"),
+            listOf(ConfirmedCategory("p", expense, "Café", "food"))).suggest("cafe", expense).isEmpty())
+    }
 }

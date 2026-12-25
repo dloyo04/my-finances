@@ -21,7 +21,7 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = Application::class, shadows = [NoMoneyAppGlyphControllerTest.FakeMatrixManager::class])
+@Config(sdk = [33], application = com.nomoney.android.notifications.DraftTestApplication::class, shadows = [NoMoneyAppGlyphControllerTest.FakeMatrixManager::class])
 class NoMoneyAppGlyphControllerTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
