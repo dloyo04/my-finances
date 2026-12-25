@@ -17,6 +17,19 @@ class MoneyDisplayFormatterTest {
     private val gbp = CurrencyCode("GBP")
     private val brl = CurrencyCode("BRL")
 
+    @Test
+    fun `compact money keeps the minus sign and masks both sign and value in private mode`() {
+        val debt = Money(BigDecimal.parseString("-10"), usd)
+        assertEquals("−$ 10.00", MoneyDisplayFormatter.compact(debt))
+        assertEquals("$ •••", MoneyDisplayFormatter.compact(debt, privacyHidden = true))
+    }
+
+    @Test
+    fun `positive amount input accepts decimal commas and rejects invalid or nonpositive amounts`() {
+        assertEquals(BigDecimal.parseString("12.75"), parsePositiveAmount(" 12,75 "))
+        for (input in listOf("", "abc", "0", "-1")) assertEquals(null, parsePositiveAmount(input))
+    }
+
     // --- Sign derivation ---
 
     @Test

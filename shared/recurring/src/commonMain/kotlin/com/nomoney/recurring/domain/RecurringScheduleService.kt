@@ -3,7 +3,6 @@ package com.nomoney.recurring.domain
 import kotlinx.datetime.DatePeriod
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
 /**
@@ -136,26 +135,9 @@ class RecurringScheduleService {
         RecurringFrequency.DAILY -> date.plus(DatePeriod(days = 1))
         RecurringFrequency.WEEKLY -> date.plus(DatePeriod(days = 7))
         RecurringFrequency.BIWEEKLY -> date.plus(DatePeriod(days = 14))
-        RecurringFrequency.MONTHLY -> addMonthsSafe(date, 1)
-        RecurringFrequency.QUARTERLY -> addMonthsSafe(date, 3)
-        RecurringFrequency.SEMIANNUAL -> addMonthsSafe(date, 6)
-        RecurringFrequency.ANNUAL -> addMonthsSafe(date, 12)
-    }
-
-    /**
-     * Adds [months] to [date], clamping the day-of-month to the target month's actual
-     * length (e.g. Jan 31 + 1 month = Feb 28/29, never "Mar 3").
-     */
-    private fun addMonthsSafe(date: LocalDate, months: Int): LocalDate {
-        val totalMonths = (date.monthNumber - 1) + months
-        val year = date.year + totalMonths.floorDiv(12)
-        val month = totalMonths.mod(12) + 1
-        val day = minOf(date.dayOfMonth, lastDayOfMonth(year, month))
-        return LocalDate(year, month, day)
-    }
-
-    private fun lastDayOfMonth(year: Int, month: Int): Int {
-        val firstOfNextMonth = if (month == 12) LocalDate(year + 1, 1, 1) else LocalDate(year, month + 1, 1)
-        return firstOfNextMonth.minus(DatePeriod(days = 1)).dayOfMonth
+        RecurringFrequency.MONTHLY -> date.plus(DatePeriod(months = 1))
+        RecurringFrequency.QUARTERLY -> date.plus(DatePeriod(months = 3))
+        RecurringFrequency.SEMIANNUAL -> date.plus(DatePeriod(months = 6))
+        RecurringFrequency.ANNUAL -> date.plus(DatePeriod(months = 12))
     }
 }

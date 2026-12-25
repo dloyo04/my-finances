@@ -1,5 +1,6 @@
 package com.nomoney.feature.rates
 
+import com.nomoney.exchange.domain.VesQuoteTable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
@@ -244,12 +245,8 @@ class ConverterViewModel(
         return fromVes.divide(toVes, calcDecimalMode)
     }
 
-    private fun vesPerUnit(currency: ConverterField, rates: LiveRatesSnapshot): BigDecimal? = when (currency) {
-        ConverterField.VES -> BigDecimal.ONE
-        ConverterField.USD -> rates.bcvUsd?.takeIf { it > BigDecimal.ZERO }
-        ConverterField.EUR -> rates.bcvEur?.takeIf { it > BigDecimal.ZERO }
-        ConverterField.USDT -> rates.usdt?.takeIf { it > BigDecimal.ZERO }
-    }
+    private fun vesPerUnit(currency: ConverterField, rates: LiveRatesSnapshot): BigDecimal? =
+        VesQuoteTable(rates.bcvUsd, rates.bcvEur, rates.usdt).vesPerUnit(currency.code)
 
     private fun extractSnapshot(quotes: List<ExchangeRateQuote>): LiveRatesSnapshot {
         fun latestFor(sourceId: String): ExchangeRateQuote? =

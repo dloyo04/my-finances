@@ -1,5 +1,6 @@
 package com.nomoney.android.widget
 
+import com.nomoney.exchange.domain.VesQuoteTable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import com.nomoney.android.feedback.AndroidNoMoneyFeedback
@@ -63,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
-import com.ionspin.kotlin.bignum.decimal.DecimalMode
 import com.ionspin.kotlin.bignum.decimal.RoundingMode
 import com.nomoney.android.preferences.AppPreferences
 import com.nomoney.android.glyph.NoMoneyAppGlyphController
@@ -125,11 +125,6 @@ private val qeConfirmDisc = 46.dp
 /** Maximum height of the in-popup searchable category or account picker list. */
 private val qePickerMaxHeight = 264.dp
 
-private val qeCalcMode = DecimalMode(
-    decimalPrecision = 12,
-    roundingMode = RoundingMode.ROUND_HALF_AWAY_FROM_ZERO,
-)
-
 private enum class QuickDialogMode(val label: String) {
     EXPENSE("GASTO"),
     INCOME("INGRESO"),
@@ -147,28 +142,6 @@ private data class AccountWithBalance(
     val account: Account,
     val balance: BigDecimal,
 )
-
-private data class QuickTransferRateTable(
-    val bcvUsd: BigDecimal? = null,
-    val bcvEur: BigDecimal? = null,
-    val usdt: BigDecimal? = null,
-) {
-    fun vesPerUnit(code: String): BigDecimal? = when (code) {
-        "VES" -> BigDecimal.ONE
-        "USD" -> bcvUsd?.takeIf { it > BigDecimal.ZERO }
-        "EUR" -> bcvEur?.takeIf { it > BigDecimal.ZERO }
-        "USDT" -> usdt?.takeIf { it > BigDecimal.ZERO }
-        else -> null
-    }
-
-    fun convert(amount: BigDecimal, from: String, to: String): BigDecimal? {
-        if (from == to) return amount
-        val fromVes = vesPerUnit(from) ?: return null
-        val toVes = vesPerUnit(to) ?: return null
-        if (toVes <= BigDecimal.ZERO) return null
-        return (amount * fromVes).divide(toVes, qeCalcMode)
-    }
-}
 
 /**
  * Full-featured Nothing OS Quick Entry Pop-Up launched from the compact 2×2 [QuickEntryWidget]:
@@ -248,7 +221,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
 
                 var allCategories by remember { mutableStateOf<List<Category>>(emptyList()) }
                 var accountsWithBalances by remember { mutableStateOf<List<AccountWithBalance>>(emptyList()) }
-                var rateTable by remember { mutableStateOf(QuickTransferRateTable()) }
+                var rateTable by remember { mutableStateOf(VesQuoteTable()) }
 
                 var selectedCategoryId by remember { mutableStateOf<String?>(null) }
                 var sourceAccountId by remember { mutableStateOf<String?>(null) }
@@ -289,8 +262,8 @@ class QuickEntryDialogActivity : ComponentActivity() {
                         val eur = quotes.filter { it.sourceId == "default-eur-bcv" }.maxByOrNull { it.effectiveDate }
                         val usdt = quotes.filter { it.sourceId == "default-binance-usdt" }.maxByOrNull { it.effectiveDate }
                             ?: quotes.filter { it.sourceId == "default-paralelo" }.maxByOrNull { it.effectiveDate }
-                        QuickTransferRateTable(bcvUsd = bcv?.rate, bcvEur = eur?.rate, usdt = usdt?.rate)
-                    }.getOrDefault(QuickTransferRateTable())
+                        VesQuoteTable(bcvUsd = bcv?.rate, bcvEur = eur?.rate, usdt = usdt?.rate)
+                    }.getOrDefault(VesQuoteTable())
                 }
 
                 val palette = resolveOpaqueWidgetDialogPalette(
@@ -356,7 +329,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                     } else {
                         val fromCode = sourceAccount?.account?.currency?.value ?: return@remember null
                         val toCode = destAccount?.account?.currency?.value ?: return@remember null
-                        if (fromCode == toCode) null else rateTable.convert(evaluatedAmount, fromCode, toCode)
+                        if (fromCode == toCode) null else rateTable.convert(evaluatedAmount, fromCode, toCode, sharedCalcMode)
                     }
                 }
 
@@ -438,7 +411,7 @@ class QuickEntryDialogActivity : ComponentActivity() {
                             val convertedDest = if (src.currency == dst.currency) {
                                 null
                             } else {
-                                val converted = rateTable.convert(amount, src.currency.value, dst.currency.value)
+                                val converted = rateTable.convert(amount, src.currency.value, dst.currency.value, sharedCalcMode)
                                 if (converted == null) {
                                     isSaving = false
                                     errorMessage = "SIN TASA PARA CONVERTIR"

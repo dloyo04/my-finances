@@ -1,12 +1,9 @@
 package com.nomoney.android.notifications
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -74,7 +71,7 @@ object NoMoneyAlertNotifier {
         percentUsed: Int? = null,
     ) {
         if (!BankDraftNotifier.canPostNotifications(context)) return
-        ensureChannel(context)
+        ensureAlertChannel(context, CHANNEL_ID, CHANNEL_NAME, CHANNEL_DESC)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -118,20 +115,6 @@ object NoMoneyAlertNotifier {
         }
     }
 
-    private fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            CHANNEL_NAME,
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = CHANNEL_DESC
-            enableVibration(true)
-        }
-        manager.createNotificationChannel(channel)
-    }
 }
 
 /**

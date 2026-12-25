@@ -1,5 +1,6 @@
 package com.nomoney.android.widget
 
+import com.nomoney.exchange.domain.VesQuoteTable
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -74,28 +75,6 @@ private val activeTabDotSize = 4.dp
 /** Circular hardware confirm disc echoing the widget's circular swap disc. */
 private val confirmDiscSize = 44.dp
 
-private data class DialogRateTable(
-    val bcvUsd: BigDecimal? = null,
-    val bcvEur: BigDecimal? = null,
-    val usdt: BigDecimal? = null,
-) {
-    fun vesPerUnit(code: String): BigDecimal? = when (code) {
-        "VES" -> BigDecimal.ONE
-        "USD" -> bcvUsd?.takeIf { it > BigDecimal.ZERO }
-        "EUR" -> bcvEur?.takeIf { it > BigDecimal.ZERO }
-        "USDT" -> usdt?.takeIf { it > BigDecimal.ZERO }
-        else -> null
-    }
-
-    fun convert(amount: BigDecimal, from: String, to: String): BigDecimal? {
-        if (from == to) return amount
-        val fromVes = vesPerUnit(from) ?: return null
-        val toVes = vesPerUnit(to) ?: return null
-        if (toVes <= BigDecimal.ZERO) return null
-        return (amount * fromVes).divide(toVes, sharedCalcMode)
-    }
-}
-
 private data class DialogConvertedItem(
     val code: String,
     val symbol: String,
@@ -151,7 +130,7 @@ class ConverterAmountDialogActivity : ComponentActivity() {
 
                 var widgetPreset by remember { mutableStateOf(WidgetBgPreset.fromId(initialPresetId)) }
                 var widgetOpacity by remember { mutableStateOf(initialOpacity) }
-                var rateTable by remember { mutableStateOf(DialogRateTable()) }
+                var rateTable by remember { mutableStateOf(VesQuoteTable()) }
                 var currencyCode by remember { mutableStateOf(initialCode) }
                 var copiedFeedback by remember { mutableStateOf<String?>(null) }
                 var expression by remember { mutableStateOf(initialRaw) }
@@ -168,8 +147,8 @@ class ConverterAmountDialogActivity : ComponentActivity() {
                         val eur = quotes.filter { it.sourceId == "default-eur-bcv" }.maxByOrNull { it.effectiveDate }
                         val usdt = quotes.filter { it.sourceId == "default-binance-usdt" }.maxByOrNull { it.effectiveDate }
                             ?: quotes.filter { it.sourceId == "default-paralelo" }.maxByOrNull { it.effectiveDate }
-                        DialogRateTable(bcvUsd = bcv?.rate, bcvEur = eur?.rate, usdt = usdt?.rate)
-                    }.getOrDefault(DialogRateTable())
+                        VesQuoteTable(bcvUsd = bcv?.rate, bcvEur = eur?.rate, usdt = usdt?.rate)
+                    }.getOrDefault(VesQuoteTable())
                 }
 
                 LaunchedEffect(copiedFeedback) {
@@ -236,7 +215,7 @@ class ConverterAmountDialogActivity : ComponentActivity() {
                 val allCodes = listOf("USD", "VES", "USDT", "EUR")
                 val convertedItems = remember(parsedAmount, currencyCode, rateTable) {
                     allCodes.filter { it != currencyCode }.map { target ->
-                        val converted = rateTable.convert(parsedAmount, currencyCode, target)
+                        val converted = rateTable.convert(parsedAmount, currencyCode, target, sharedCalcMode)
                         DialogConvertedItem(
                             code = target,
                             symbol = dialogCurrencySymbol(target),

@@ -1,5 +1,7 @@
 package com.nomoney.money
 
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+
 /**
  * The boundary where typed text becomes money.
  *
@@ -96,4 +98,11 @@ object AmountInput {
     // built inside the function would be recompiled on each keystroke.
     private val amountPattern = Regex("""^-?\d+(\.\d+)?$""")
     private val ambiguousGroupingPattern = Regex("""^-?\d+[.,]\d{3}$""")
+}
+
+/** Ungrouped goal and installment fields accept arbitrary fractional precision. */
+fun parsePositiveAmount(raw: String): BigDecimal? {
+    val clean = raw.trim().replace(',', '.')
+    if (clean.isEmpty()) return null
+    return runCatching { BigDecimal.parseString(clean) }.getOrNull()?.takeIf { it > BigDecimal.ZERO }
 }

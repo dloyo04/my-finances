@@ -1,5 +1,6 @@
 package com.nomoney.feature.budgets
 
+import com.nomoney.ui.format.formatMonthTitle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -886,13 +887,4 @@ private fun formatMoneyCompact(money: Money, includeSign: Boolean = false): Stri
         else -> ""
     }
     return "$prefix${formatted.symbol} ${formatted.amount}"
-}
-
-private fun formatMonthTitle(date: LocalDate): String {
-    val monthNames = listOf(
-        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
-    )
-    val name = monthNames[(date.month.number - 1).coerceIn(0, 11)]
-    return "$name ${date.year}"
 }

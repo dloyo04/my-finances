@@ -1,7 +1,6 @@
 package com.nomoney.feature.quickentry
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -48,12 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -64,7 +60,6 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Backspace
 import com.adamglin.phosphoricons.regular.Calendar
-import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.Check
 import com.adamglin.phosphoricons.regular.Lightning
 import com.adamglin.phosphoricons.regular.MagnifyingGlass
@@ -313,7 +308,7 @@ fun QuickEntryScreen(
             // Vertically centered form body above keypad with generous breathing room
             val formScrollState = rememberScrollState()
             var selectorTopPx by remember { mutableIntStateOf(0) }
-            LaunchedEffect(openSelector, formScrollState.maxValue) {
+            LaunchedEffect(openSelector, selectorTopPx, formScrollState.maxValue) {
                 if (openSelector != QuickEntryInlineSelector.NONE) {
                     formScrollState.scrollTo(selectorTopPx.coerceAtMost(formScrollState.maxValue))
                 }
@@ -465,69 +460,35 @@ fun QuickEntryScreen(
                             fadeOut(tween(motion.quick, easing = motion.exit)),
                     ) {
                         when (openSelector) {
-                            QuickEntryInlineSelector.ACCOUNT -> {
-                                val q = selectorQuery.trim()
-                                val filteredAccounts = remember(state.accounts, q) {
-                                    if (q.isEmpty()) {
-                                        state.accounts
-                                    } else {
-                                        state.accounts.filter {
-                                            it.name.contains(q, ignoreCase = true) ||
-                                                it.currency.value.contains(q, ignoreCase = true)
-                                        }
-                                    }
-                                }
-                                QuickEntryDropdownPanel(
-                                    query = selectorQuery,
-                                    onQueryChange = { selectorQuery = it },
-                                    searchPlaceholder = "Buscar cuenta",
-                                    searchContentDescription = "Buscar cuenta",
-                                    emptyText = "Sin cuentas coincidentes",
-                                    isEmpty = filteredAccounts.isEmpty(),
-                                ) {
-                                    filteredAccounts.forEach { acc ->
-                                        QuickEntryDropdownOptionRow(
-                                            title = acc.name,
-                                            trailingMeta = acc.currency.value,
-                                            selected = acc.id == state.selectedAccountId,
-                                            onClick = {
-                                                onAccountSelected(acc.id)
-                                                openSelector = QuickEntryInlineSelector.NONE
-                                            },
-                                        )
-                                    }
-                                }
-                            }
+                            QuickEntryInlineSelector.ACCOUNT,
                             QuickEntryInlineSelector.DESTINATION_ACCOUNT -> {
-                                val candidates = remember(state.accounts, state.selectedAccountId) {
-                                    state.accounts.filter { it.id != state.selectedAccountId }
-                                }
+                                val destination = openSelector == QuickEntryInlineSelector.DESTINATION_ACCOUNT
+                                val excluded = if (destination) state.selectedAccountId else null
+                                val selected = if (destination) state.destinationAccountId else state.selectedAccountId
+                                val searchLabel = if (destination) "Buscar cuenta destino" else "Buscar cuenta"
                                 val q = selectorQuery.trim()
-                                val filteredDest = remember(candidates, q) {
-                                    if (q.isEmpty()) {
-                                        candidates
-                                    } else {
-                                        candidates.filter {
-                                            it.name.contains(q, ignoreCase = true) ||
-                                                it.currency.value.contains(q, ignoreCase = true)
-                                        }
+                                val matches = remember(state.accounts, excluded, q) {
+                                    state.accounts.filter { account ->
+                                        account.id != excluded && (account.name.contains(q, ignoreCase = true) ||
+                                            account.currency.value.contains(q, ignoreCase = true))
                                     }
                                 }
                                 QuickEntryDropdownPanel(
                                     query = selectorQuery,
                                     onQueryChange = { selectorQuery = it },
-                                    searchPlaceholder = "Buscar cuenta destino",
-                                    searchContentDescription = "Buscar cuenta destino",
-                                    emptyText = "Sin cuentas destino coincidentes",
-                                    isEmpty = filteredDest.isEmpty(),
+                                    searchPlaceholder = searchLabel,
+                                    searchContentDescription = searchLabel,
+                                    emptyText = if (destination) "Sin cuentas destino coincidentes" else "Sin cuentas coincidentes",
+                                    isEmpty = matches.isEmpty(),
                                 ) {
-                                    filteredDest.forEach { acc ->
+                                    matches.forEach { account ->
                                         QuickEntryDropdownOptionRow(
-                                            title = acc.name,
-                                            trailingMeta = acc.currency.value,
-                                            selected = acc.id == state.destinationAccountId,
+                                            title = account.name,
+                                            trailingMeta = account.currency.value,
+                                            selected = account.id == selected,
                                             onClick = {
-                                                onDestinationAccountSelected(acc.id)
+                                                if (destination) onDestinationAccountSelected(account.id)
+                                                else onAccountSelected(account.id)
                                                 openSelector = QuickEntryInlineSelector.NONE
                                             },
                                         )
@@ -871,106 +832,113 @@ fun QuickEntryScreen(
                 }
             }
 
-            // Unified 1-2-3 Top Keypad with right-side thumb action column (C, ⌫, ✓ Confirmar)
-            val confirmBg = if (state.mode == QuickEntryMode.EXPENSE) colors.primary else colors.surface3
-            val confirmFg = if (state.mode == QuickEntryMode.EXPENSE) onColorFor(colors.primary) else colors.onSurface
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+            // Give the search field room even when the keyboard reduces the form viewport.
+            AnimatedVisibility(
+                visible = openSelector == QuickEntryInlineSelector.NONE,
+                enter = expandVertically(tween(motion.quick, easing = motion.enter)),
+                exit = shrinkVertically(tween(motion.quick, easing = motion.exit)),
             ) {
-                // Left 3 columns: 1-2-3 / 4-5-6 / 7-8-9 / .-0-00
-                Column(
-                    modifier = Modifier.weight(3f),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                // Unified 1-2-3 Top Keypad with right-side thumb action column (C, ⌫, ✓ Confirmar)
+                val confirmBg = if (state.mode == QuickEntryMode.EXPENSE) colors.primary else colors.surface3
+                val confirmFg = if (state.mode == QuickEntryMode.EXPENSE) onColorFor(colors.primary) else colors.onSurface
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
-                    val digitRows = listOf(
-                        listOf("1", "2", "3"),
-                        listOf("4", "5", "6"),
-                        listOf("7", "8", "9"),
-                        listOf(".", "0", "00"),
-                    )
-                    digitRows.forEach { row ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                        ) {
-                            row.forEach { key ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(keypadHeight)
-                                        .clip(NoMoneyTheme.shapes.pill)
-                                        .then(style.surfaceModifier(NoMoneyTheme.shapes.pill, SurfaceRole.Card))
-                                        .clickable { onKeyPressed(key) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    BasicText(
-                                        text = key,
-                                        style = typography.bodyStrong.copy(fontSize = keypadFontSize, color = colors.onSurface),
-                                    )
+                    // Left 3 columns: 1-2-3 / 4-5-6 / 7-8-9 / .-0-00
+                    Column(
+                        modifier = Modifier.weight(3f),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                    ) {
+                        val digitRows = listOf(
+                            listOf("1", "2", "3"),
+                            listOf("4", "5", "6"),
+                            listOf("7", "8", "9"),
+                            listOf(".", "0", "00"),
+                        )
+                        digitRows.forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                            ) {
+                                row.forEach { key ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(keypadHeight)
+                                            .clip(NoMoneyTheme.shapes.pill)
+                                            .then(style.surfaceModifier(NoMoneyTheme.shapes.pill, SurfaceRole.Card))
+                                            .clickable { onKeyPressed(key) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        BasicText(
+                                            text = key,
+                                            style = typography.bodyStrong.copy(fontSize = keypadFontSize, color = colors.onSurface),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                // Right column: C | ⌫ | ✓ Confirm (tall pill spanning 2 rows)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                ) {
-                    Box(
+                    // Right column: C | ⌫ | ✓ Confirm (tall pill spanning 2 rows)
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(keypadHeight)
-                            .clip(NoMoneyTheme.shapes.pill)
-                            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                            .clickable { onKeyPressed("C") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = "C",
-                            style = typography.bodyStrong.copy(fontSize = keypadFontSize, color = colors.primary),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(keypadHeight)
-                            .clip(NoMoneyTheme.shapes.pill)
-                            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                            .clickable { onKeyPressed("del") },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        NoMoneyIcon(
-                            icon = PhosphorIcons.Regular.Backspace,
-                            contentDescription = "Borrar",
-                            tint = colors.onSurface,
-                            size = 20.dp,
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
                             .weight(1f)
-                            .clip(NoMoneyTheme.shapes.card)
-                            .background(confirmBg, NoMoneyTheme.shapes.card)
-                            .clickable(enabled = !state.isSaving, onClick = onSave),
-                        contentAlignment = Alignment.Center,
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
-                        NoMoneyIcon(
-                            icon = PhosphorIcons.Regular.Check,
-                            contentDescription = "Guardar movimiento",
-                            tint = confirmFg,
-                            size = 26.dp,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(keypadHeight)
+                                .clip(NoMoneyTheme.shapes.pill)
+                                .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
+                                .clickable { onKeyPressed("C") },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = "C",
+                                style = typography.bodyStrong.copy(fontSize = keypadFontSize, color = colors.primary),
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(keypadHeight)
+                                .clip(NoMoneyTheme.shapes.pill)
+                                .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
+                                .clickable { onKeyPressed("del") },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            NoMoneyIcon(
+                                icon = PhosphorIcons.Regular.Backspace,
+                                contentDescription = "Borrar",
+                                tint = colors.onSurface,
+                                size = 20.dp,
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .clip(NoMoneyTheme.shapes.card)
+                                .background(confirmBg, NoMoneyTheme.shapes.card)
+                                .clickable(enabled = !state.isSaving, onClick = onSave),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            NoMoneyIcon(
+                                icon = PhosphorIcons.Regular.Check,
+                                contentDescription = "Guardar movimiento",
+                                tint = confirmFg,
+                                size = 26.dp,
+                            )
+                        }
                     }
                 }
             }
@@ -1142,239 +1110,6 @@ fun QuickEntryScreen(
                     activeSheet = QuickEntrySheet.None
                 },
             )
-        }
-    }
-}
-
-@Composable
-private fun QuickEntrySelectorToggle(
-    label: String,
-    value: String,
-    expanded: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-    val motion = NoMoneyTheme.motion
-    val style = LocalSurfaceStyle.current
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(
-            durationMillis = motion.quick,
-            easing = if (expanded) motion.enter else motion.exit,
-        ),
-        label = "selectorChevron",
-    )
-
-    Row(
-        modifier = modifier
-            .clip(NoMoneyTheme.shapes.formCard)
-            .then(
-                style.surfaceModifier(
-                    NoMoneyTheme.shapes.formCard,
-                    if (expanded) SurfaceRole.Selection else SurfaceRole.Card,
-                ),
-            )
-            .clickable(role = Role.DropdownList, onClick = onClick)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(spacing.xs),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            ) {
-                if (expanded) {
-                    Box(modifier = Modifier.size(spacing.xs).background(colors.primary, CircleShape))
-                }
-                BasicText(
-                    text = label,
-                    style = typography.monoLabel.copy(
-                        color = if (expanded) colors.primary else colors.onSurfaceVariant,
-                    ),
-                    maxLines = 1,
-                )
-            }
-            BasicText(
-                text = value,
-                style = typography.bodyStrong.copy(color = colors.onSurface),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        NoMoneyIcon(
-            icon = PhosphorIcons.Regular.CaretDown,
-            contentDescription = null,
-            tint = if (expanded) colors.primary else colors.onSurfaceVariant,
-            size = spacing.lg,
-            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
-        )
-    }
-}
-
-/** Max height for inline QuickEntry dropdown panels so the keypad stays reachable. */
-private val quickEntryDropdownMaxHeight: Dp = 220.dp
-
-@Composable
-private fun QuickEntryDropdownPanel(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    searchPlaceholder: String,
-    searchContentDescription: String,
-    emptyText: String,
-    isEmpty: Boolean,
-    trailingHeaderActionLabel: String? = null,
-    onTrailingHeaderAction: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-    val style = LocalSurfaceStyle.current
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(NoMoneyTheme.shapes.formCard)
-            .then(style.surfaceModifier(NoMoneyTheme.shapes.formCard, SurfaceRole.Card))
-            .padding(spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .padding(horizontal = spacing.md, vertical = spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.MagnifyingGlass,
-                    contentDescription = null,
-                    tint = colors.onSurfaceVariant,
-                    size = spacing.lg,
-                )
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
-                    cursorBrush = SolidColor(colors.primary),
-                    textStyle = typography.body.copy(color = colors.onSurface),
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { contentDescription = searchContentDescription },
-                    decorationBox = { inner ->
-                        if (query.isEmpty()) {
-                            BasicText(
-                                text = searchPlaceholder,
-                                style = typography.body.copy(color = colors.onSurface3),
-                            )
-                        }
-                        inner()
-                    },
-                )
-            }
-            if (trailingHeaderActionLabel != null && onTrailingHeaderAction != null) {
-                BasicText(
-                    text = trailingHeaderActionLabel,
-                    modifier = Modifier
-                        .clickable(onClick = onTrailingHeaderAction)
-                        .padding(horizontal = spacing.xs, vertical = spacing.xs),
-                    style = typography.monoLabel.copy(color = colors.primary),
-                )
-            }
-        }
-
-        NothingDottedHorizontalDivider()
-
-        if (isEmpty) {
-            BasicText(
-                text = emptyText,
-                modifier = Modifier.padding(vertical = spacing.sm),
-                style = typography.caption.copy(color = colors.onSurfaceVariant),
-            )
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = quickEntryDropdownMaxHeight)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(spacing.xs),
-            ) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickEntryDropdownOptionRow(
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    leadingPrefix: String? = null,
-    trailingMeta: String? = null,
-    indented: Boolean = false,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = if (indented) spacing.md else 0.dp)
-            .clip(NoMoneyTheme.shapes.pill)
-            .background(if (selected) colors.surface3 else colors.surface, NoMoneyTheme.shapes.pill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (leadingPrefix != null) {
-                BasicText(
-                    text = leadingPrefix,
-                    style = typography.caption.copy(color = colors.onSurfaceVariant),
-                )
-            }
-            BasicText(
-                text = title,
-                style = typography.bodyStrong.copy(
-                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (trailingMeta != null) {
-                BasicText(
-                    text = trailingMeta,
-                    style = typography.monoLabel.copy(color = colors.onSurface3),
-                )
-            }
-            if (selected) {
-                Box(modifier = Modifier.size(spacing.sm).background(colors.primary, CircleShape))
-            }
         }
     }
 }
