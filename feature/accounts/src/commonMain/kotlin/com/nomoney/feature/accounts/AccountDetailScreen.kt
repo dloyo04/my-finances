@@ -1,5 +1,6 @@
 package com.nomoney.feature.accounts
 
+import com.nomoney.ui.format.spanishMonthName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -38,11 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.ArrowsLeftRight
 import com.adamglin.phosphoricons.regular.CaretLeft
 import com.adamglin.phosphoricons.regular.CaretRight
 import com.adamglin.phosphoricons.regular.PencilSimple
-import com.adamglin.phosphoricons.regular.Sliders
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.ionspin.kotlin.bignum.decimal.DecimalMode
 import com.ionspin.kotlin.bignum.decimal.RoundingMode
@@ -381,7 +380,7 @@ internal fun AccountDetailScreen(
                 }
 
                 BasicText(
-                    text = formatDetailMoney(item.balance, privacyHidden),
+                    text = MoneyDisplayFormatter.compact(item.balance, privacyHidden),
                     style = typography.display.copy(fontSize = 34.sp, color = colors.onSurface),
                 )
 
@@ -395,7 +394,7 @@ internal fun AccountDetailScreen(
                         verifiedUsdtRate = verifiedUsdtRate,
                     )
                     BasicText(
-                        text = equivalent?.let { "≈ ${formatDetailMoney(it, privacyHidden)}" }
+                        text = equivalent?.let { "≈ ${MoneyDisplayFormatter.compact(it, privacyHidden)}" }
                             ?: "EQUIVALENTE EN $activeDisplayCode · NO DISPONIBLE",
                         style = typography.monoLabel.copy(
                             color = if (equivalent != null) colors.onSurfaceVariant else colors.primary,
@@ -460,7 +459,7 @@ internal fun AccountDetailScreen(
                             style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
                         )
                         BasicText(
-                            text = "↑ +${formatDetailMoney(monthIncome, privacyHidden)}",
+                            text = "↑ +${MoneyDisplayFormatter.compact(monthIncome, privacyHidden)}",
                             style = typography.bodyStrong.copy(color = semantic.income.fg),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -476,7 +475,7 @@ internal fun AccountDetailScreen(
                             style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
                         )
                         BasicText(
-                            text = "↓ −${formatDetailMoney(monthExpense, privacyHidden)}",
+                            text = "↓ −${MoneyDisplayFormatter.compact(monthExpense, privacyHidden)}",
                             style = typography.bodyStrong.copy(
                                 color = if (monthExpense.amount > BigDecimal.ZERO) colors.primary else colors.onSurface,
                             ),
@@ -584,13 +583,13 @@ internal fun AccountDetailScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                                     if (dayIn > BigDecimal.ZERO) {
                                         BasicText(
-                                            text = "+${formatDetailMoney(Money(dayIn, item.account.currency), privacyHidden)}",
+                                            text = "+${MoneyDisplayFormatter.compact(Money(dayIn, item.account.currency), privacyHidden)}",
                                             style = typography.monoLabel.copy(color = semantic.income.fg),
                                         )
                                     }
                                     if (dayOut > BigDecimal.ZERO) {
                                         BasicText(
-                                            text = "−${formatDetailMoney(Money(dayOut, item.account.currency), privacyHidden)}",
+                                            text = "−${MoneyDisplayFormatter.compact(Money(dayOut, item.account.currency), privacyHidden)}",
                                             style = typography.monoLabel.copy(color = colors.primary),
                                         )
                                     }
@@ -727,7 +726,7 @@ private fun AccountCurrencyConversionSheet(
                 TextButton(label = "Cerrar", onClick = onDismiss)
             } else {
                 BasicText(
-                    text = "SALDO A TRANSFERIR · ${formatDetailMoney(item.balance)}",
+                    text = "SALDO A TRANSFERIR · ${MoneyDisplayFormatter.compact(item.balance)}",
                     style = typography.monoLabel.copy(color = colors.onSurface),
                 )
                 Row(
@@ -781,7 +780,7 @@ private fun AccountCurrencyConversionSheet(
                 )
                 BasicText(
                     text = computedDestination?.let {
-                        "RECIBIRÁS · ${formatDetailMoney(Money(it, CurrencyCode(targetCurrency)))}"
+                        "RECIBIRÁS · ${MoneyDisplayFormatter.compact(Money(it, CurrencyCode(targetCurrency)))}"
                     } ?: "INGRESA UNA TASA VÁLIDA PARA CALCULAR",
                     style = typography.monoLabel.copy(
                         color = if (computedDestination != null) colors.onSurface else colors.onSurfaceVariant,
@@ -800,29 +799,6 @@ private fun AccountCurrencyConversionSheet(
             Spacer(Modifier.height(spacing.md))
         }
     }
-}
-
-private fun formatDetailMoney(money: Money, privacyHidden: Boolean = false): String {
-    val formatted = MoneyDisplayFormatter.format(money)
-    if (privacyHidden) return "${formatted.symbol} •••"
-    val sign = if (formatted.sign == MoneySign.NEGATIVE) "−" else ""
-    return "$sign${formatted.symbol} ${formatted.amount}"
-}
-
-private fun spanishMonthName(month: Int): String = when (month) {
-    1 -> "Enero"
-    2 -> "Febrero"
-    3 -> "Marzo"
-    4 -> "Abril"
-    5 -> "Mayo"
-    6 -> "Junio"
-    7 -> "Julio"
-    8 -> "Agosto"
-    9 -> "Septiembre"
-    10 -> "Octubre"
-    11 -> "Noviembre"
-    12 -> "Diciembre"
-    else -> ""
 }
 
 private fun spanishMonthShort(month: Int): String = when (month) {

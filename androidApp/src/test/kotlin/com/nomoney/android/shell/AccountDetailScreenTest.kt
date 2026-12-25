@@ -108,8 +108,10 @@ class AccountDetailScreenTest {
         assertTrue(monthIncomeBounds.top - transferBounds.bottom >= 16f, "Month summary must be separated from action buttons")
         assertTrue(searchBounds.top - monthIncomeBounds.bottom >= 16f, "Search section must be separated from month summary")
 
-        val firstEntryBounds = compose.onNodeWithText("Panadería").performScrollTo().fetchSemanticsNode().boundsInRoot
-        val secondEntryBounds = compose.onNodeWithText("Nómina").performScrollTo().fetchSemanticsNode().boundsInRoot
+        // Both positions must be measured in the same viewport after scrolling.
+        compose.onNodeWithText("Nómina").performScrollTo().assertIsDisplayed()
+        val firstEntryBounds = compose.onNodeWithText("Panadería").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val secondEntryBounds = compose.onNodeWithText("Nómina").fetchSemanticsNode().boundsInRoot
         assertTrue(secondEntryBounds.top - firstEntryBounds.bottom >= 20f, "Day groups must have generous separation")
     }
 }

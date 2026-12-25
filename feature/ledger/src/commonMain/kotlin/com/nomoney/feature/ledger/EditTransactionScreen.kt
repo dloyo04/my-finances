@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.adamglin.PhosphorIcons
@@ -125,7 +124,7 @@ fun EditTransactionScreen(
                 onSave = onSave,
                 modifier = Modifier.weight(1f),
             )
-            EditTransactionUiState.Failed -> EditTransactionFailedState(onRetry = onRetry, modifier = Modifier.weight(1f))
+            EditTransactionUiState.Failed -> TransactionLoadFailure(onRetry = onRetry, modifier = Modifier.weight(1f))
         }
     }
 
@@ -178,29 +177,6 @@ private fun EditTransactionTopBar(onClose: () -> Unit, onSave: () -> Unit, showS
                 modifier = Modifier.clickable(onClick = onSave),
             )
         }
-    }
-}
-
-@Composable
-private fun EditTransactionFailedState(onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    val typography = NoMoneyTheme.typography
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-
-    Column(
-        modifier = modifier.fillMaxSize().padding(spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(spacing.md, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        BasicText(
-            text = TransactionDetailLabels.FAILED_TITLE,
-            style = typography.title.copy(color = colors.onSurface, textAlign = TextAlign.Center),
-        )
-        BasicText(
-            text = TransactionDetailLabels.FAILED_MESSAGE,
-            style = typography.body.copy(color = colors.onSurfaceVariant, textAlign = TextAlign.Center),
-        )
-        FilledButton(label = DashboardLabels.RETRY, onClick = onRetry)
     }
 }
 

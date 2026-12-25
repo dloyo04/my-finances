@@ -58,7 +58,6 @@ import com.nomoney.ledger.domain.DebtMovementKind
 import com.nomoney.ledger.domain.DebtPosition
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
-import com.nomoney.money.MoneySign
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TextButton
 import com.nomoney.ui.chip.Chip
@@ -92,13 +91,6 @@ private enum class DebtDirectionFilter(val label: String) {
     ALL("TODOS"),
     OWE("POR PAGAR"),
     OWED_TO_ME("POR COBRAR"),
-}
-
-internal fun formatDebtMoney(money: Money, privacyHidden: Boolean): String {
-    val formatted = MoneyDisplayFormatter.format(money)
-    if (privacyHidden) return "${formatted.symbol} •••"
-    val sign = if (formatted.sign == MoneySign.NEGATIVE) "−" else ""
-    return "$sign${formatted.symbol} ${formatted.amount}"
 }
 
 internal fun formatDebtShortDate(date: LocalDate): String {
@@ -393,7 +385,7 @@ fun DebtPositionListScreen(
                                         horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                                     ) {
                                         BasicText(
-                                            text = formatDebtMoney(item.position.outstanding, privacyHidden),
+                                            text = MoneyDisplayFormatter.compact(item.position.outstanding, privacyHidden),
                                             style = typography.display.copy(fontSize = 18.sp, color = colors.onSurface),
                                             maxLines = 1,
                                         )
@@ -406,12 +398,12 @@ fun DebtPositionListScreen(
                                     }
                                 }
                                 val metaText = buildString {
-                                    append("ACORDADO ${formatDebtMoney(item.position.promised, privacyHidden)}")
+                                    append("ACORDADO ${MoneyDisplayFormatter.compact(item.position.promised, privacyHidden)}")
                                     if (item.position.undelivered.amount > BigDecimal.ZERO) {
-                                        append(" · POR ENTREGAR ${formatDebtMoney(item.position.undelivered, privacyHidden)}")
+                                        append(" · POR ENTREGAR ${MoneyDisplayFormatter.compact(item.position.undelivered, privacyHidden)}")
                                     }
                                     if (item.position.credit.amount > BigDecimal.ZERO) {
-                                        append(" · A FAVOR ${formatDebtMoney(item.position.credit, privacyHidden)}")
+                                        append(" · A FAVOR ${MoneyDisplayFormatter.compact(item.position.credit, privacyHidden)}")
                                     }
                                 }
                                 BasicText(
@@ -467,7 +459,7 @@ private fun DebtPositionColumn(
         } else {
             totals.forEach { money ->
                 BasicText(
-                    text = formatDebtMoney(money, privacyHidden),
+                    text = MoneyDisplayFormatter.compact(money, privacyHidden),
                     style = typography.display.copy(fontSize = 16.sp, color = accentColor),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -616,7 +608,7 @@ fun DebtPositionDetailScreen(
                 style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
             )
             BasicText(
-                text = formatDebtMoney(position.outstanding, privacyHidden),
+                text = MoneyDisplayFormatter.compact(position.outstanding, privacyHidden),
                 style = typography.display.copy(fontSize = 34.sp, color = colors.onSurface),
             )
             BasicText(
@@ -628,17 +620,17 @@ fun DebtPositionDetailScreen(
         // Flat Breakdown directly on dot-matrix canvas with dotted hairlines (zero card box)
         Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
             NothingDottedHorizontalDivider()
-            DebtBreakdownRow("ACORDADO", formatDebtMoney(position.promised, privacyHidden))
+            DebtBreakdownRow("ACORDADO", MoneyDisplayFormatter.compact(position.promised, privacyHidden))
             NothingDottedHorizontalDivider()
-            DebtBreakdownRow(if (isOwe) "RECIBIDO" else "ENTREGADO", formatDebtMoney(position.delivered, privacyHidden))
+            DebtBreakdownRow(if (isOwe) "RECIBIDO" else "ENTREGADO", MoneyDisplayFormatter.compact(position.delivered, privacyHidden))
             NothingDottedHorizontalDivider()
-            DebtBreakdownRow("AÚN NO ENTREGADO", formatDebtMoney(position.undelivered, privacyHidden))
+            DebtBreakdownRow("AÚN NO ENTREGADO", MoneyDisplayFormatter.compact(position.undelivered, privacyHidden))
             NothingDottedHorizontalDivider()
-            DebtBreakdownRow(if (isOwe) "PAGADO" else "COBRADO", formatDebtMoney(position.repaid, privacyHidden))
+            DebtBreakdownRow(if (isOwe) "PAGADO" else "COBRADO", MoneyDisplayFormatter.compact(position.repaid, privacyHidden))
             NothingDottedHorizontalDivider()
             DebtBreakdownRow(
                 label = if (isOwe) "SALDO A TU FAVOR" else "SALDO A FAVOR CONTRAPARTE",
-                value = formatDebtMoney(position.credit, privacyHidden),
+                value = MoneyDisplayFormatter.compact(position.credit, privacyHidden),
                 highlight = position.credit.amount > BigDecimal.ZERO,
             )
             NothingDottedHorizontalDivider()
@@ -690,12 +682,12 @@ fun DebtPositionDetailScreen(
                         }
                         val signPrefix = if (cashIn) "↑ +" else "↓ −"
                         val amountColor = if (cashIn) semantic.income.fg else colors.onSurface
-                        val actual = "$signPrefix${formatDebtMoney(movement.actualAmount, privacyHidden)}"
+                        val actual = "$signPrefix${MoneyDisplayFormatter.compact(movement.actualAmount, privacyHidden)}"
                         val datePrefix = movementDates[movement.id]?.let { "${formatDebtShortDate(it)} · " }.orEmpty()
                         val eqNote = buildString {
                             append(datePrefix)
                             if (movement.actualAmount.currency != movement.commitmentAmount.currency) {
-                                append("EQUIV. ${formatDebtMoney(movement.commitmentAmount, privacyHidden)} · ")
+                                append("EQUIV. ${MoneyDisplayFormatter.compact(movement.commitmentAmount, privacyHidden)} · ")
                             }
                             append("EDITAR")
                         }

@@ -1,5 +1,6 @@
 package com.nomoney.feature.ledger.debtposition
 
+import com.nomoney.money.MoneyDisplayFormatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -228,7 +229,7 @@ internal fun DebtEditFormScreen(
             onValueChange = { if (!busy) onDraftChange(draft.copy(amount = it)) },
             label = "MONTO ACORDADO (${draft.currency.value})",
             supportingText = if (delivered.amount > BigDecimal.ZERO) {
-                "Mínimo permitido según entregas registradas: ${formatDebtMoney(delivered, privacyHidden = false)}."
+                "Mínimo permitido según entregas registradas: ${MoneyDisplayFormatter.compact(delivered, privacyHidden = false)}."
             } else {
                 null
             },
@@ -450,7 +451,7 @@ fun DebtMovementFormScreen(
                         )
                     }
                     BasicText(
-                        text = expected?.let { "EQUIVALENTE EN DEUDA · ${formatDebtMoney(it, privacyHidden = false)}" }
+                        text = expected?.let { "EQUIVALENTE EN DEUDA · ${MoneyDisplayFormatter.compact(it, privacyHidden = false)}" }
                             ?: "INGRESA MONTO Y TASA PARA CALCULAR EL EQUIVALENTE EN ${commitment.promised.currency.value}",
                         style = typography.monoLabel.copy(
                             color = if (draft.commitmentAmount.isNotEmpty()) colors.onSurface else colors.onSurfaceVariant,

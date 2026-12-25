@@ -1,5 +1,6 @@
 package com.nomoney.feature.recurring
 
+import com.nomoney.money.parsePositiveAmount
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
@@ -182,7 +183,7 @@ class RecurringViewModel(
         frequency: RecurringFrequency,
         onSuccess: () -> Unit,
     ) {
-        val parsed = parsePositive(rawAmount)
+        val parsed = parsePositiveAmount(rawAmount)
         if (parsed == null) {
             _state.update { it.copy(errorMessage = "Ingresa un monto mayor a cero") }
             return
@@ -249,7 +250,7 @@ class RecurringViewModel(
             _state.update { it.copy(errorMessage = "Escribe el concepto de la compra") }
             return
         }
-        val total = parsePositive(rawTotal)
+        val total = parsePositiveAmount(rawTotal)
         if (total == null) {
             _state.update { it.copy(errorMessage = "Ingresa un monto total mayor a cero") }
             return
@@ -365,7 +366,7 @@ class RecurringViewModel(
         frequency: RecurringFrequency,
         onSuccess: () -> Unit,
     ) {
-        val parsed = parsePositive(rawAmount)
+        val parsed = parsePositiveAmount(rawAmount)
         if (parsed == null) {
             _state.update { it.copy(errorMessage = "Ingresa un monto mayor a cero") }
             return
@@ -442,11 +443,4 @@ class RecurringViewModel(
 
     private fun todayLocalDate(): LocalDate =
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-
-    private fun parsePositive(raw: String): BigDecimal? {
-        val clean = raw.trim().replace(',', '.')
-        if (clean.isEmpty()) return null
-        val parsed = runCatching { BigDecimal.parseString(clean) }.getOrNull() ?: return null
-        return if (parsed <= BigDecimal.ZERO) null else parsed
-    }
 }

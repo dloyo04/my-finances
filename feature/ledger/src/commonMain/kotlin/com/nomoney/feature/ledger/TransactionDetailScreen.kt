@@ -139,7 +139,7 @@ fun TransactionDetailScreen(
                 onToggleDebtSettled = onToggleDebtSettled,
                 modifier = Modifier.weight(1f),
             )
-            TransactionDetailUiState.Failed -> TransactionDetailFailedState(
+            TransactionDetailUiState.Failed -> TransactionLoadFailure(
                 onRetry = onRetry,
                 modifier = Modifier.weight(1f),
             )
@@ -235,7 +235,7 @@ private fun TransactionDetailTopBar(
 }
 
 @Composable
-private fun TransactionDetailFailedState(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TransactionLoadFailure(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val typography = NoMoneyTheme.typography
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing

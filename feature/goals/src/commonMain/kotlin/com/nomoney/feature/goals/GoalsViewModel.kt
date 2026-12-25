@@ -1,5 +1,6 @@
 package com.nomoney.feature.goals
 
+import com.nomoney.money.parsePositiveAmount
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ionspin.kotlin.bignum.decimal.BigDecimal
@@ -149,7 +150,7 @@ class GoalsViewModel(
         targetDate: LocalDate?,
         onSuccess: () -> Unit,
     ) {
-        val parsed = parsePositive(rawTarget)
+        val parsed = parsePositiveAmount(rawTarget)
         if (parsed == null) {
             _state.update { it.copy(errorMessage = "Ingresa una meta mayor a cero") }
             return
@@ -200,7 +201,7 @@ class GoalsViewModel(
         targetDate: LocalDate?,
         onSuccess: () -> Unit,
     ) {
-        val parsed = parsePositive(rawTarget)
+        val parsed = parsePositiveAmount(rawTarget)
         if (parsed == null) {
             _state.update { it.copy(errorMessage = "Ingresa un monto objetivo mayor a cero") }
             return
@@ -246,7 +247,7 @@ class GoalsViewModel(
         note: String,
         onSuccess: () -> Unit,
     ) {
-        val parsed = parsePositive(rawAmount)
+        val parsed = parsePositiveAmount(rawAmount)
         if (parsed == null) {
             _state.update { it.copy(errorMessage = "Ingresa un monto mayor a cero") }
             return
@@ -311,11 +312,4 @@ class GoalsViewModel(
 
     private fun todayLocalDate(): LocalDate =
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-
-    private fun parsePositive(raw: String): BigDecimal? {
-        val clean = raw.trim().replace(',', '.')
-        if (clean.isEmpty()) return null
-        val parsed = runCatching { BigDecimal.parseString(clean) }.getOrNull() ?: return null
-        return if (parsed <= BigDecimal.ZERO) null else parsed
-    }
 }
