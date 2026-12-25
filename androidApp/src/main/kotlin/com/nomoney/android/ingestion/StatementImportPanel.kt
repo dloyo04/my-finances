@@ -150,8 +150,12 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                                     val candidates = withContext(Dispatchers.IO) {
                                         StatementImport.drafts(statement, account).filter { ledger.getById("ingestion-${it.id}") == null }
                                     }
-                                    require(profileConfig.activeProfileId == profileId) { "Cambió el perfil activo" }
-                                    require(store.addStatementDrafts(candidates)) { "Ya hay demasiados borradores. Revisa los pendientes." }
+                                    withContext(Dispatchers.IO) {
+                                        require(profileConfig.activeProfileId == profileId) { "Cambió el perfil activo" }
+                                        require(store.addStatementDrafts(candidates)) {
+                                            "No se pudieron proteger o guardar los borradores. Revisa el espacio y los pendientes."
+                                        }
+                                    }
                                     result = "Borradores preparados. No se guardó ningún movimiento."
                                     loaded = null
                                 } catch (cancelled: CancellationException) {

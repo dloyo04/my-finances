@@ -127,6 +127,7 @@ import com.nomoney.feature.settings.SettingsSecurityUiState
 import com.nomoney.security.port.BackupCryptoPort
 import com.nomoney.security.port.SecurityStoragePort
 import com.nomoney.ui.button.FilledButton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -227,6 +228,12 @@ class MainActivity : FragmentActivity() {
             val systemToneUri by appPreferences.systemToneUri.collectAsStateWithLifecycle()
             val systemToneName by appPreferences.systemToneName.collectAsStateWithLifecycle()
             val bankDraftStore = remember { BankNotificationDraftStore(applicationContext) }
+            val draftScope = rememberCoroutineScope()
+            val discardDraft: (String) -> Unit = { id ->
+                draftScope.launch(Dispatchers.IO) {
+                    if (bankDraftStore.removeDraft(id)) BankDraftNotifier.cancel(applicationContext, id)
+                }
+            }
             val pendingBankDrafts by bankDraftStore.drafts.collectAsStateWithLifecycle()
             // Statement imports stage drafts without posting a notification for every row.
             androidx.compose.runtime.LaunchedEffect(pendingBankDrafts) {
@@ -578,10 +585,7 @@ class MainActivity : FragmentActivity() {
                                                     draft.note,
                                                 )
                                             },
-                                            onDismissBankDraft = { draftId ->
-                                                bankDraftStore.removeDraft(draftId)
-                                                BankDraftNotifier.cancel(applicationContext, draftId)
-                                            },
+                                            onDismissBankDraft = discardDraft,
                                             ratesStrip = ratesStrip,
                                             profiles = profileOptions,
                                             activeProfileId = activeProfileId,
@@ -956,10 +960,7 @@ class MainActivity : FragmentActivity() {
                                                     note = draft.note, draftId = draft.id,
                                                 ))
                                             },
-                                            onDiscard = { id ->
-                                                bankDraftStore.removeDraft(id)
-                                                BankDraftNotifier.cancel(applicationContext, id)
-                                            },
+                                            onDiscard = discardDraft,
                                         )
                                     },
                                     quickEntry = { route, onClose, onSaved ->

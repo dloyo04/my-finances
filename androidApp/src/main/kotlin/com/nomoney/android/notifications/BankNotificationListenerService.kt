@@ -7,6 +7,11 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Passive offline listener for bank and crypto notifications from:
@@ -23,6 +28,13 @@ import java.util.UUID
  * creates a suggested [PendingBankDraft] for 1-tap confirmation in NoMoney.
  */
 class BankNotificationListenerService : NotificationListenerService() {
+
+    private val draftScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
+    override fun onDestroy() {
+        draftScope.cancel()
+        super.onDestroy()
+    }
 
     private val draftStore: BankNotificationDraftStore by lazy {
         BankNotificationDraftStore(applicationContext)
@@ -55,8 +67,8 @@ class BankNotificationListenerService : NotificationListenerService() {
             note = parsed.note ?: matchedBank,
             receivedAtEpochMs = sbn.postTime.takeIf { it > 0L } ?: System.currentTimeMillis(),
         )
-        if (draftStore.addDraft(draft)) {
-            BankDraftNotifier.notifyDraft(applicationContext, draft)
+        draftScope.launch {
+            if (draftStore.addDraft(draft)) BankDraftNotifier.notifyDraft(applicationContext, draft)
         }
     }
 

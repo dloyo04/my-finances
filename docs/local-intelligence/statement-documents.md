@@ -14,6 +14,8 @@ This is a conservative generic extractor, not a bank-specific layout guarantee o
 
 ## Local execution and privacy
 
+Pending rows and the IDs of removed statement rows are stored together in an Android Keystore-protected envelope. Reimporting the same file does not restore dismissed rows. Clearing the entire draft store also clears this local dismissal history. Existing readable drafts are protected on first access. A missing key or unreadable payload prevents writes rather than replacing the queue with an empty list.
+
 The PDF reader renders one page at a time with Android `PdfRenderer`; it supports scanned, digitally generated and mixed-content PDF pages without relying on an incomplete text layer. The same bundled **ML Kit Text Recognition v2 Latin model** extracts text coordinates from each page or image. No Gemma/Qwen runtime or model download is needed for OCR. The SDK's documentation estimates about 4 MB per script per CPU architecture; actual APK size remains to be measured.
 
 Inputs, recognized text and transaction amounts are processed on-device. ML Kit may report SDK usage/performance metrics; consult its [Terms & Privacy](https://developers.google.com/ml-kit/terms) when describing privacy/data safety. No remote financial inference is used. The selected source file is not altered or retained as an attachment. For seekable rendering, Android opens a private temporary descriptor and unlinks it before writing financial bytes; the descriptor is closed upon completion. OCR bitmaps and recognizers are released after the recognition task ends, including when the caller stops waiting.

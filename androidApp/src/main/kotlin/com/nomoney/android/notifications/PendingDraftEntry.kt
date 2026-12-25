@@ -23,8 +23,7 @@ fun savedDraftCallback(
     onSaved: () -> Unit,
 ): () -> Unit = {
     route.draftId?.let { id ->
-        store.removeDraft(id)
-        cancelNotification(id)
+        if (store.removeDraft(id)) cancelNotification(id)
     }
     onSaved()
 }
