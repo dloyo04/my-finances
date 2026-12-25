@@ -10,7 +10,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.ledger"
+        namespace = "com.nomoney.ledger"
         compileSdk = 37
         minSdk = 26
 
@@ -26,12 +26,6 @@ kotlin {
             freeCompilerArgs.addAll("-Xexpect-actual-classes")
         }
     }
-
-    // See `:shared:money` for the reasoning: the UI layer's feature modules are
-    // declared multiplatform per the PRD's D1, and they cannot be if the
-    // capability they consume is Android-only.
-    iosArm64()
-    iosSimulatorArm64()
 
     jvmToolchain(21)
 

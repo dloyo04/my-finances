@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.shared"
+        namespace = "com.nomoney.shared"
         compileSdk = 37
         minSdk = 26
 
@@ -38,6 +38,7 @@ kotlin {
             api(project(":shared:goals"))
             api(project(":shared:backup"))
             api(project(":shared:onboarding"))
+            api(project(":shared:security"))
         }
 
         commonTest.dependencies {

@@ -26,7 +26,7 @@ plugins {
  * `androidMainResourceCollectors` code generator.
  *
  * The consequence was silent and total: `Res.font.*` accessors ARE generated for
- * Android, so `biyuyoFontFamilies()` compiled and ran without error, but the
+ * Android, so `nomoneyFontFamilies()` compiled and ran without error, but the
  * font bytes never reached the APK (confirmed: zero `.ttf` entries, the only
  * asset present coming from OkHttp). `Font(FontResource)` resolves
  * asynchronously and keeps the platform fallback when a resource is missing —
@@ -47,12 +47,17 @@ plugins {
  * piece involved.
  */
 val designSystemAssetsDir = layout.buildDirectory.dir("generated/designSystemComposeResources")
+val designSystemLocalFontsDir = project(":core:designsystem").layout.projectDirectory.dir("local-fonts")
 
 val packageDesignSystemComposeResources = tasks.register<Copy>("packageDesignSystemComposeResources") {
+    // Allow gitignored personal font overrides under `local-fonts/font/` to replace
+    // the tracked SIL OFL fallback files without modifying tracked sources.
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     from(project(":core:designsystem").layout.projectDirectory.dir("src/commonMain/composeResources"))
+    from(designSystemLocalFontsDir)
     into(
         designSystemAssetsDir.map {
-            it.dir("composeResources/com.myfinances.designsystem.generated.resources")
+            it.dir("composeResources/com.nomoney.designsystem.generated.resources")
         },
     )
 }
@@ -82,7 +87,7 @@ tasks.matching { it.name.lowercase().contains("lint") }.configureEach {
 }
 
 android {
-    namespace = "com.myfinances.android"
+    namespace = "com.nomoney.android"
     compileSdk = 37
 
     // Same reason core/* modules set it: without Android resources on the unit
@@ -93,11 +98,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.myfinances.android"
+        applicationId = "com.nomoney.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "0.2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -137,7 +142,6 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:ui"))
-    implementation(project(":core:ui-glass"))
     // The composition root is the one place allowed to know every feature — that
     // is what a composition root IS. Features never see each other.
     implementation(project(":feature:onboarding"))
@@ -145,6 +149,14 @@ dependencies {
     implementation(project(":feature:settings"))
     implementation(project(":feature:categories"))
     implementation(project(":feature:sources"))
+    implementation(project(":feature:rates"))
+    implementation(project(":feature:accounts"))
+    implementation(project(":feature:quickentry"))
+    implementation(project(":feature:backup"))
+    implementation(project(":feature:budgets"))
+    implementation(project(":feature:reports"))
+    implementation(project(":feature:recurring"))
+    implementation(project(":feature:goals"))
 
     implementation(compose.runtime)
     implementation(compose.foundation)
@@ -161,6 +173,9 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.glance.appwidget)
+    implementation(libs.androidx.biometric)
+    implementation(files("libs/glyph-matrix-sdk-2.0.aar"))
 
     // The shell owns navigation, which is behavior, so it is unit-testable and
     // must be tested. Robolectric + compose-ui-test is the same pair every

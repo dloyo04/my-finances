@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.feature.settings"
+        namespace = "com.nomoney.feature.settings"
         compileSdk = 37
         minSdk = 26
 
@@ -20,13 +20,6 @@ kotlin {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
-
-    // iOS targets DO land here, unlike `:feature:ledger`. This feature's one
-    // capability dependency is `:shared:money`, which is the foundation kernel
-    // and declares them itself — so there is nothing to resolve against that
-    // would fail. `:core:designsystem` and `:core:ui` declare them too.
-    iosArm64()
-    iosSimulatorArm64()
 
     jvmToolchain(21)
 

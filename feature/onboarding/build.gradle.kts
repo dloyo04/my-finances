@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.feature.onboarding"
+        namespace = "com.nomoney.feature.onboarding"
         compileSdk = 37
         minSdk = 26
 
@@ -22,12 +22,6 @@ kotlin {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
-
-    // Declared from the first line, like every core module: the commonMain
-    // compiler is the only real guard against Android-only APIs leaking into a
-    // feature that is supposed to be shareable.
-    iosArm64()
-    iosSimulatorArm64()
 
     jvmToolchain(21)
 

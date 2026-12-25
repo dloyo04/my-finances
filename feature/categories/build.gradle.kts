@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.feature.categories"
+        namespace = "com.nomoney.feature.categories"
         compileSdk = 37
         minSdk = 26
 
@@ -20,13 +20,6 @@ kotlin {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
         }
     }
-
-    // iOS targets land here because everything below the feature declares them:
-    // `:shared:categorization` rests on `:shared:ledger` and `:shared:money`,
-    // which are pure KMP, and `:core:designsystem` and `:core:ui` declare them
-    // too. Nothing in this graph is Android-only.
-    iosArm64()
-    iosSimulatorArm64()
 
     jvmToolchain(21)
 

@@ -8,7 +8,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.ui"
+        namespace = "com.nomoney.ui"
         compileSdk = 37
         minSdk = 26
 
@@ -27,25 +27,24 @@ kotlin {
         }
     }
 
-    // iOS is declared from the first line of code, not retrofitted later: the
-    // commonMain compiler is the only real guardian against Android-only APIs
-    // leaking into shared UI-kit code.
-    iosArm64()
-    iosSimulatorArm64()
-
     jvmToolchain(21)
 
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
+            api(libs.kotlinx.datetime)
             implementation(compose.ui)
             implementation(compose.foundation)
             implementation(compose.components.resources)
             implementation(compose.components.uiToolingPreview)
             // The only capability core/ui is allowed to depend on: tokens,
-            // BiyuyoTheme, and the SurfaceStyle contract. Never :shared:*,
+            // NoMoneyTheme, and the SurfaceStyle contract. Never :shared:*,
             // never core/ui-glass.
             implementation(project(":core:designsystem"))
+        }
+
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
         }
 
         commonTest.dependencies {

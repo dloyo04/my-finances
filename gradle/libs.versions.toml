@@ -28,16 +28,15 @@ kotlinx-serialization = "1.11.0"
 # metadata's `<release>` field points at 2.10.0-alpha02, which is not one.
 androidx-navigation = "2.9.2"
 work = "2.11.2"
+glance = "1.1.1"
+sqlcipher = "4.21.0"
+androidx-biometric = "1.4.0"
 # Compose Multiplatform screenshot testing. Verified via a slice-1 spike:
 # com.android.kotlin.multiplatform.library support landed in 1.52.0, AGP 9.0
 # compatibility in 1.56.0/1.57.0, and Roborazzi's own build now runs on
 # Gradle 9 + the same KMP-library plugin (1.61.0/1.62.0) — matching this
 # repo's AGP 9.3.0 / Gradle 9.6.1 stack.
 roborazzi = "1.70.0"
-# Real liquid-glass rendering (blur/colorControls/vibrancy/lens) behind the
-# SurfaceStyle contract. Stable release, not the stale kashif-mehmood-km
-# rc-only artifact the frontend PRD originally named.
-backdrop = "2.0.0"
 
 # Phosphor icons as Compose `ImageVector`s. The frontend PRD (S3, Iconografia)
 # picked this over Material Symbols Rounded: the TokenSheet LABELS its icon
@@ -110,9 +109,6 @@ compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 roborazzi-core = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 
-# Backdrop (real liquid-glass blur/vibrancy effects for core/ui-glass)
-backdrop = { module = "io.github.kyant0:backdrop", version.ref = "backdrop" }
-
 # Phosphor icon set (semantic icon tokens in core/designsystem)
 phosphor-icon = { module = "com.adamglin:phosphor-icon", version.ref = "phosphor-icon" }
 
@@ -142,6 +138,14 @@ lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecyc
 # WorkManager (periodic background sync, androidMain only)
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
+
+# Jetpack Glance (Nothing OS Home Screen Widgets)
+glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+
+# Security (SQLCipher at-rest DB encryption + AndroidX BiometricPrompt)
+sqlcipher-android = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
+androidx-sqlite = { module = "androidx.sqlite:sqlite", version.ref = "sqlite-bundled" }
+androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "androidx-biometric" }
 
 # Test
 junit = { module = "junit:junit", version.ref = "junit" }

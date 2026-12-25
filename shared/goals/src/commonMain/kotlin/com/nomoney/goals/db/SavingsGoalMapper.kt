@@ -1,0 +1,30 @@
+package com.nomoney.goals.db
+
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
+import com.nomoney.goals.domain.SavingsGoal
+import com.nomoney.money.CurrencyCode
+import com.nomoney.money.Money
+import kotlinx.datetime.LocalDate
+
+/** Converts a persisted [SavingsGoalEntity] back into the domain [SavingsGoal] it represents. */
+fun SavingsGoalEntity.toDomain(): SavingsGoal = SavingsGoal(
+    id = id,
+    name = name,
+    targetAmount = Money(BigDecimal.parseString(targetAmount), CurrencyCode(targetCurrency)),
+    currentAmount = Money(BigDecimal.parseString(currentAmount), CurrencyCode(targetCurrency)),
+    targetDate = targetDate?.let { LocalDate.parse(it) },
+    accountId = accountId,
+    archivedAt = archivedAt?.let { LocalDate.parse(it) },
+)
+
+/** Converts a domain [SavingsGoal] into its Room persistence adapter. */
+fun SavingsGoal.toEntity(): SavingsGoalEntity = SavingsGoalEntity(
+    id = id,
+    name = name,
+    targetAmount = targetAmount.amount.toStringExpanded(),
+    targetCurrency = targetAmount.currency.value,
+    currentAmount = currentAmount.amount.toStringExpanded(),
+    targetDate = targetDate?.toString(),
+    accountId = accountId,
+    archivedAt = archivedAt?.toString(),
+)

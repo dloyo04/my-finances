@@ -5,7 +5,7 @@ plugins {
 
 kotlin {
     android {
-        namespace = "com.myfinances.reporting"
+        namespace = "com.nomoney.reporting"
         compileSdk = 37
         minSdk = 26
 

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="30dp"
+    android:height="30dp"
+    android:viewportWidth="30"
+    android:viewportHeight="30">
+    <!-- Signal Red hardware disc -->
+    <path
+        android:fillColor="#C8151D"
+        android:pathData="M15,1 A14,14 0 1,0 15,29 A14,14 0 1,0 15,1 Z" />
+    <!-- Top right-pointing arrow -->
+    <path
+        android:pathData="M9.5,12.2 H20.2 M17.4,9.6 L20.2,12.2 L17.4,14.8"
+        android:strokeWidth="1.6"
+        android:strokeColor="#ECECEA"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Bottom left-pointing arrow -->
+    <path
+        android:pathData="M20.5,17.8 H9.8 M12.6,15.2 L9.8,17.8 L12.6,20.4"
+        android:strokeWidth="1.6"
+        android:strokeColor="#ECECEA"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
