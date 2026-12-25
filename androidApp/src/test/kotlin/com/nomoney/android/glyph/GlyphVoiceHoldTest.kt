@@ -1,6 +1,8 @@
 package com.nomoney.android.glyph
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GlyphVoiceHoldTest {
@@ -111,5 +113,202 @@ class GlyphVoiceHoldTest {
         hold.up()
         advanceTo(5000)
         assertEquals(emptyList<String>(), events)
+    }
+
+    private class ConnectionFixture(private val registerSucceeds: Boolean = true) {
+        val posted = ArrayDeque<Runnable>()
+        val events = mutableListOf<String>()
+        var registerCalls = 0
+        val coordinator = GlyphConnectionCoordinator(
+            postToMain = { posted.addLast(it) },
+            onRegister = {
+                registerCalls++
+                events += "register"
+                registerSucceeds
+            },
+            onReady = { events += "ready" },
+            onDisconnected = { events += "disconnected" },
+            onCancelVoice = { events += "cancelVoice" },
+        )
+
+        fun drainMain() {
+            while (posted.isNotEmpty()) {
+                posted.removeFirst().run()
+            }
+        }
+    }
+
+    @Test fun `rapid disconnect and reconnect cancels pending hold instead of reviving it`() = with(ConnectionFixture()) {
+        val token = Any()
+        var now = 0L
+        val scheduled = linkedMapOf<Runnable, Long>()
+        val voiceEvents = mutableListOf<String>()
+        val hold = GlyphVoiceHold(
+            schedule = { task, delay -> scheduled[task] = now + delay },
+            unschedule = { task -> scheduled.remove(task) },
+            onStart = {
+                if (coordinator.isConnected) voiceEvents += "start"
+            },
+            onFinish = { voiceEvents += "finish" },
+            onCycle = { voiceEvents += "cycle" },
+            onCancel = { voiceEvents += "cancel" },
+        )
+        coordinator.attach(token)
+        coordinator.handleServiceConnected(token)
+        drainMain()
+        assertTrue(coordinator.isConnected)
+
+        hold.down()
+        coordinator.handleServiceDisconnected(token)
+        coordinator.handleServiceConnected(token)
+        // Before main drains, connection is still false so an early due timer cannot open the mic.
+        assertFalse(coordinator.isConnected)
+        now = 3000L
+        scheduled.filterValues { it <= now }.keys.toList().forEach { task ->
+            scheduled.remove(task)
+            task.run()
+        }
+        assertEquals(emptyList<String>(), voiceEvents)
+
+        // Draining main cancels the pre-disconnect hold and then completes reconnect.
+        drainMain()
+        assertTrue(coordinator.isConnected)
+        assertEquals(listOf("register", "ready", "cancelVoice", "register", "ready"), events)
+        assertEquals(emptyList<String>(), voiceEvents)
+    }
+
+    @Test fun `rapid connect then disconnect never registers stale connection`() = with(ConnectionFixture()) {
+        val token = Any()
+        coordinator.attach(token)
+        coordinator.handleServiceConnected(token)
+        coordinator.handleServiceDisconnected(token)
+        drainMain()
+        assertFalse(coordinator.isConnected)
+        assertEquals(0, registerCalls)
+        assertEquals(listOf("cancelVoice", "disconnected"), events)
+    }
+
+    @Test fun `callbacks after detach or for replaced token are ignored`() = with(ConnectionFixture()) {
+        val oldToken = Any()
+        val newToken = Any()
+        coordinator.attach(oldToken)
+        coordinator.handleServiceConnected(oldToken)
+        coordinator.detach()
+        drainMain()
+        assertFalse(coordinator.isConnected)
+        assertEquals(emptyList<String>(), events)
+
+        coordinator.attach(newToken)
+        coordinator.handleServiceDisconnected(oldToken)
+        coordinator.handleServiceConnected(oldToken)
+        drainMain()
+        assertFalse(coordinator.isConnected)
+        assertEquals(emptyList<String>(), events)
+    }
+
+    @Test fun `callbacks for a replaced connection cannot invalidate the new registration`() = with(ConnectionFixture()) {
+        val old = Any()
+        val current = Any()
+        coordinator.attach(old)
+        coordinator.attach(current)
+        coordinator.handleServiceConnected(current)
+        coordinator.handleServiceDisconnected(old)
+        drainMain()
+        assertTrue(coordinator.isConnected)
+        assertEquals(listOf("register", "ready"), events)
+        coordinator.handleServiceDisconnected(old)
+        assertTrue(coordinator.isConnected)
+    }
+
+    @Test fun `session guard allows commit only when bound connected session and profile all match`() {
+        assertTrue(
+            GlyphVoiceSessionGuard.canCommitDraft(
+                isBound = true,
+                isConnected = true,
+                expectedSession = 7L,
+                currentSession = 7L,
+                expectedProfileId = "profile-a",
+                currentProfileId = "profile-a",
+                draftProfileId = "profile-a",
+            ),
+        )
+        assertFalse(
+            GlyphVoiceSessionGuard.canCommitDraft(
+                isBound = true,
+                isConnected = true,
+                expectedSession = 7L,
+                currentSession = 8L,
+                expectedProfileId = "profile-a",
+                currentProfileId = "profile-a",
+                draftProfileId = "profile-a",
+            ),
+        )
+        assertFalse(
+            GlyphVoiceSessionGuard.canCommitDraft(
+                isBound = true,
+                isConnected = true,
+                expectedSession = 7L,
+                currentSession = 7L,
+                expectedProfileId = "profile-a",
+                currentProfileId = "profile-b",
+                draftProfileId = "profile-a",
+            ),
+        )
+        assertFalse(
+            GlyphVoiceSessionGuard.canCommitDraft(
+                isBound = true,
+                isConnected = true,
+                expectedSession = 7L,
+                currentSession = 7L,
+                expectedProfileId = "profile-a",
+                currentProfileId = "profile-a",
+                draftProfileId = "profile-b",
+            ),
+        )
+        assertFalse(
+            GlyphVoiceSessionGuard.canCommitDraft(
+                isBound = false,
+                isConnected = true,
+                expectedSession = 7L,
+                currentSession = 7L,
+                expectedProfileId = "profile-a",
+                currentProfileId = "profile-a",
+                draftProfileId = "profile-a",
+            ),
+        )
+        assertFalse(
+            GlyphVoiceSessionGuard.canCommitDraft(
+                isBound = true,
+                isConnected = false,
+                expectedSession = 7L,
+                currentSession = 7L,
+                expectedProfileId = "profile-a",
+                currentProfileId = "profile-a",
+                draftProfileId = "profile-a",
+            ),
+        )
+    }
+
+    @Test fun `session guard rejects null expected or current profile`() {
+        assertFalse(
+            GlyphVoiceSessionGuard.canProceed(
+                isBound = true,
+                isConnected = true,
+                expectedSession = 3L,
+                currentSession = 3L,
+                expectedProfileId = null,
+                currentProfileId = null,
+            ),
+        )
+        assertFalse(
+            GlyphVoiceSessionGuard.canProceed(
+                isBound = true,
+                isConnected = true,
+                expectedSession = 3L,
+                currentSession = 3L,
+                expectedProfileId = "profile-a",
+                currentProfileId = null,
+            ),
+        )
     }
 }

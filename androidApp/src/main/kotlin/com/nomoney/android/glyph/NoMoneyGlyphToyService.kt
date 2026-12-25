@@ -67,10 +67,24 @@ class NoMoneyGlyphToyService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var glyphManager: GlyphMatrixManager? = null
-    @Volatile
-    private var glyphConnected = false
+    private val connectionCoordinator = GlyphConnectionCoordinator(
+        postToMain = { mainHandler.post(it) },
+        onRegister = {
+            val gm = glyphManager ?: return@GlyphConnectionCoordinator false
+            runCatching { gm.register(Glyph.DEVICE_23112) }.isSuccess
+        },
+        onReady = ::startRenderLoop,
+        onDisconnected = {
+            renderJob?.cancel()
+            renderJob = null
+        },
+        onCancelVoice = ::cancelVoiceLifecycle,
+    )
+    private val glyphConnected: Boolean
+        get() = connectionCoordinator.isConnected
     private var toyBound = false
     private var renderJob: Job? = null
+    private var voiceInterpretationJob: Job? = null
     private var speechRecognizer: SpeechRecognizer? = null
     private var voiceSession = 0L
     private var voiceActive = false
@@ -117,10 +131,15 @@ class NoMoneyGlyphToyService : Service() {
                 if (!toyBound) return
                 val event = msg.data?.getString(GlyphToy.MSG_GLYPH_TOY_DATA)
                 when (event) {
-                    GlyphToy.EVENT_ACTION_DOWN -> { Log.d("NoMoneyGlyphVoice", "toy down"); voiceHold.down() }
+                    GlyphToy.EVENT_ACTION_DOWN -> { Log.d("NoMoneyGlyphVoice", "toy down"); if (glyphConnected) voiceHold.down() }
                     GlyphToy.EVENT_ACTION_UP -> { Log.d("NoMoneyGlyphVoice", "toy up"); voiceHold.up() }
                     GlyphToy.EVENT_CHANGE -> { Log.d("NoMoneyGlyphVoice", "toy change"); voiceHold.change() }
-                    GlyphToy.EVENT_AOD -> { Log.d("NoMoneyGlyphVoice", "toy aod"); voiceHold.cancel(); renderSingleAodFrame() }
+                    GlyphToy.EVENT_AOD -> {
+                        Log.d("NoMoneyGlyphVoice", "toy aod")
+                        cancelVoiceLifecycle()
+                        voiceFeedback = null
+                        renderSingleAodFrame()
+                    }
                 }
             } else {
                 super.handleMessage(msg)
@@ -151,21 +170,16 @@ class NoMoneyGlyphToyService : Service() {
     private fun initGlyphManager() {
         val gm = runCatching { GlyphMatrixManager.getInstance(applicationContext) }.getOrNull() ?: return
         glyphManager = gm
+        val binding = Any()
+        connectionCoordinator.attach(binding)
         runCatching {
             gm.init(object : GlyphMatrixManager.Callback {
                 override fun onServiceConnected(name: ComponentName?) {
-                    runCatching {
-                        gm.register(Glyph.DEVICE_23112)
-                        glyphConnected = true
-                        startRenderLoop()
-                    }
+                    connectionCoordinator.handleServiceConnected(binding)
                 }
 
                 override fun onServiceDisconnected(name: ComponentName?) {
-                    glyphConnected = false
-                    mainHandler.post {
-                        if (glyphManager === gm && !glyphConnected) voiceHold.cancel()
-                    }
+                    connectionCoordinator.handleServiceDisconnected(binding)
                 }
             })
         }
@@ -207,6 +221,7 @@ class NoMoneyGlyphToyService : Service() {
     }
 
     private fun renderSingleAodFrame() {
+        if (!toyBound || !glyphConnected) return
         ActiveGlyphAlertTracker.reconcileWithSystemShade(applicationContext)
         val frame = GlyphMatrixShaderRenderer.renderFrame(
             state = resolveAlertVisualState(),
@@ -257,7 +272,7 @@ class NoMoneyGlyphToyService : Service() {
         voiceActive = true
         voiceReleased = false
         voiceHandled = false
-        voiceProfileId = GlobalContext.get().get<ActiveProfileConfig>().activeProfileId
+        voiceProfileId = GlobalContext.getOrNull()?.get<ActiveProfileConfig>()?.activeProfileId
         if (voiceProfileId == null) { clearVoiceSession(); return }
         liveVoiceRms = 0.30f
         startRecognition(session)
@@ -324,6 +339,7 @@ class NoMoneyGlyphToyService : Service() {
             }
             if (Build.VERSION.SDK_INT >= 33) {
                 val timeout = Runnable {
+                    if (!voiceActive || voiceReleased || voiceSession != session || listeningStarted) return@Runnable
                     Log.d("NoMoneyGlyphVoice", "speech support query timeout")
                     beginFallback()
                 }
@@ -332,6 +348,7 @@ class NoMoneyGlyphToyService : Service() {
                 try {
                     recognizer.checkRecognitionSupport(intentFor(), mainExecutor, object : RecognitionSupportCallback {
                         override fun onSupportResult(recognitionSupport: RecognitionSupport) {
+                            if (!voiceActive || voiceReleased || voiceSession != session || listeningStarted) return
                             val language = selectSpanishVoiceLocale(
                                 recognitionSupport.installedOnDeviceLanguages,
                                 emptyList(),
@@ -388,11 +405,18 @@ class NoMoneyGlyphToyService : Service() {
         mainHandler.postDelayed(timeout, 5000L)
     }
 
+    private fun cancelVoiceLifecycle() {
+        voiceHold.cancel()
+        clearVoiceSession()
+    }
+
     private fun clearVoiceSession() {
         voiceActive = false
         voiceSession++
         isRecordingVoice = false
         isProcessingVoice = false
+        voiceInterpretationJob?.cancel()
+        voiceInterpretationJob = null
         voiceTimeout?.let(mainHandler::removeCallbacks)
         voiceTimeout = null
         supportTimeout?.let(mainHandler::removeCallbacks)
@@ -427,11 +451,26 @@ class NoMoneyGlyphToyService : Service() {
             showVoiceFeedback(GlyphVisualState.VOICE_ERROR)
             return
         }
+        if (!toyBound || !glyphConnected) return
+        val koin = GlobalContext.getOrNull()
+        if (koin == null) {
+            showVoiceFeedback(GlyphVisualState.VOICE_ERROR)
+            return
+        }
         val interpretingSession = voiceSession
         isProcessingVoice = true
-        serviceScope.launch {
+        voiceInterpretationJob = serviceScope.launch {
             try {
-                val koin = GlobalContext.get()
+                if (koin.get<ActiveProfileConfig>().activeProfileId != profileId) {
+                    withContext(Dispatchers.Main.immediate) {
+                        if (voiceSession == interpretingSession && toyBound && glyphConnected) {
+                            voiceInterpretationJob = null
+                            isProcessingVoice = false
+                            showVoiceFeedback(GlyphVisualState.VOICE_ERROR)
+                        }
+                    }
+                    return@launch
+                }
                 val accounts = koin.get<AccountRepository>().getActive().first().filter { it.profileId == profileId }
                 val categories = koin.get<CategoryRepository>().getActive().first()
                 val context = DraftContext(profileId, accounts.map { AccountOption(it.id, it.name, it.currency.value) },
@@ -444,21 +483,47 @@ class NoMoneyGlyphToyService : Service() {
                     })
                 val draft = VoiceExpenseParser.parseToDraft(transcript, context, koin.getOrNull<LocalFinancialModel>())
                 withContext(Dispatchers.Main.immediate) {
-                    val accepted = draft != null && BankNotificationDraftStore(applicationContext).addDraft(draft)
+                    val currentProfileId = koin.get<ActiveProfileConfig>().activeProfileId
+                    val canProceed = GlyphVoiceSessionGuard.canProceed(
+                        isBound = toyBound,
+                        isConnected = glyphConnected,
+                        expectedSession = interpretingSession,
+                        currentSession = voiceSession,
+                        expectedProfileId = profileId,
+                        currentProfileId = currentProfileId,
+                    )
+                    if (!canProceed) {
+                        if (voiceSession == interpretingSession && toyBound && glyphConnected) {
+                            voiceInterpretationJob = null
+                            isProcessingVoice = false
+                            showVoiceFeedback(GlyphVisualState.VOICE_ERROR)
+                        }
+                        return@withContext
+                    }
+                    val draftCanCommit = draft != null && GlyphVoiceSessionGuard.canCommitDraft(
+                        isBound = toyBound,
+                        isConnected = glyphConnected,
+                        expectedSession = interpretingSession,
+                        currentSession = voiceSession,
+                        expectedProfileId = profileId,
+                        currentProfileId = currentProfileId,
+                        draftProfileId = draft.profileId,
+                    )
+                    val accepted = draftCanCommit && draft != null && BankNotificationDraftStore(applicationContext).addDraft(draft)
                     if (accepted && draft != null) {
                         BankDraftNotifier.notifyDraft(applicationContext, draft, showBankDetection = false)
                     }
-                    if (voiceSession == interpretingSession) {
-                        isProcessingVoice = false
-                        showVoiceFeedback(if (accepted) GlyphVisualState.VOICE_DRAFT_READY else GlyphVisualState.VOICE_ERROR)
-                    }
+                    voiceInterpretationJob = null
+                    isProcessingVoice = false
+                    showVoiceFeedback(if (accepted) GlyphVisualState.VOICE_DRAFT_READY else GlyphVisualState.VOICE_ERROR)
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 Log.w("NoMoneyGlyphVoice", "local interpretation failed: ${error.javaClass.simpleName}")
                 withContext(Dispatchers.Main.immediate) {
-                    if (voiceSession == interpretingSession) {
+                    if (voiceSession == interpretingSession && toyBound && glyphConnected) {
+                        voiceInterpretationJob = null
                         isProcessingVoice = false
                         showVoiceFeedback(GlyphVisualState.VOICE_ERROR)
                     }
@@ -469,8 +534,10 @@ class NoMoneyGlyphToyService : Service() {
 
     private fun teardown() {
         toyBound = false
-        voiceHold.cancel()
-        clearVoiceSession()
+        connectionCoordinator.detach()
+        cancelVoiceLifecycle()
+        voiceFeedback = null
+        mainHandler.removeCallbacksAndMessages(null)
         renderJob?.cancel()
         renderJob = null
         val gm = glyphManager
@@ -479,6 +546,5 @@ class NoMoneyGlyphToyService : Service() {
             runCatching { gm.unInit() }
         }
         glyphManager = null
-        glyphConnected = false
     }
 }
