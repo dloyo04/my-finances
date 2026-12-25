@@ -121,23 +121,38 @@ class FinancialInterpreter(private val model: LocalFinancialModel? = null) {
     }
 }
 
+private val whitespace = Regex("""\s+""")
 private fun normalized(text: String): String = text.lowercase().trim()
     .replace('á', 'a').replace('é', 'e').replace('í', 'i').replace('ó', 'o').replace('ú', 'u')
-    .replace(Regex("""\s+"""), " ")
+    .replace(whitespace, " ")
 
 data class ConfirmedCategory(val profileId: String, val kind: MovementKind, val merchant: String, val categoryId: String)
 
+class CategoryHistoryIndex internal constructor(
+    private val ranked: Map<Pair<MovementKind, String>, List<String>>,
+) {
+    fun suggest(query: String, kind: MovementKind): List<String> =
+        if (kind == MovementKind.TRANSFER || query.isBlank()) emptyList()
+        else ranked[kind to normalized(query)].orEmpty()
+}
+
 object HistoryCategorySuggester {
-    fun suggest(query: String, kind: MovementKind, context: DraftContext, history: List<ConfirmedCategory>): List<String> {
-        if (kind == MovementKind.TRANSFER || query.isBlank()) return emptyList()
-        val key = normalized(query)
-        val allowed = context.categories.filter { kind in it.kinds }.map { it.id }.toSet()
-        return history.asSequence()
-            .filter { it.profileId == context.profileId && it.kind == kind && it.categoryId in allowed && normalized(it.merchant) == key }
-            .groupingBy { it.categoryId }.eachCount()
-            .entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-            .take(3).map { it.key }
+    fun index(context: DraftContext, history: List<ConfirmedCategory>): CategoryHistoryIndex {
+        val allowed = context.categories.associate { it.id to it.kinds }
+        val counts = mutableMapOf<Pair<MovementKind, String>, MutableMap<String, Int>>()
+        for (item in history) {
+            if (item.profileId != context.profileId || item.kind !in allowed[item.categoryId].orEmpty()) continue
+            val group = counts.getOrPut(item.kind to normalized(item.merchant)) { mutableMapOf() }
+            group[item.categoryId] = (group[item.categoryId] ?: 0) + 1
+        }
+        return CategoryHistoryIndex(counts.mapValues { (_, group) ->
+            group.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                .take(3).map { it.key }
+        })
     }
+
+    fun suggest(query: String, kind: MovementKind, context: DraftContext, history: List<ConfirmedCategory>): List<String> =
+        index(context, history).suggest(query, kind)
 }
 
 object OfflineSpeechInterpreter {

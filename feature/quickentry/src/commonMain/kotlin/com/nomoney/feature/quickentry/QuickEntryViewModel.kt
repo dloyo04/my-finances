@@ -16,10 +16,7 @@ import com.nomoney.ledger.domain.DebtInfo
 import com.nomoney.ledger.domain.DebtStatus
 import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
-import com.nomoney.ingestion.domain.AccountOption
-import com.nomoney.ingestion.domain.CategoryOption
 import com.nomoney.ingestion.domain.ConfirmedCategory
-import com.nomoney.ingestion.domain.DraftContext
 import com.nomoney.ingestion.domain.HistoryCategorySuggester
 import com.nomoney.ingestion.domain.MovementKind
 import com.nomoney.ingestion.domain.LocalFinancialModel
@@ -43,6 +40,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,6 +70,7 @@ class QuickEntryViewModel(
     private val createCategoryUseCase: CreateCategoryUseCase,
     private val clock: Clock = Clock.System,
     private val localModel: LocalFinancialModel? = null,
+    private val historyDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuickEntryUiState())
@@ -77,7 +78,7 @@ class QuickEntryViewModel(
 
     private var pendingPrefill: QuickEntryPrefill? = null
     private data class SuggestionInput(
-        val note: String, val mode: QuickEntryMode, val accounts: List<Account>, val categories: List<Category>,
+        val note: String, val mode: QuickEntryMode,
         val categoryHint: String?,
     )
 
@@ -100,42 +101,47 @@ class QuickEntryViewModel(
         }
 
         viewModelScope.launch {
-            val input = state.map { SuggestionInput(it.note, it.mode, it.accounts, it.categories, it.review?.categoryId) }.distinctUntilChanged()
-            combine(input, ledgerEntryRepository.getAll(), activeProfileConfig.activeProfileIdFlow) { current, entries, profile ->
-                Triple(current, entries, profile)
-            }.collectLatest { (current, entries, profile) ->
-                _state.update { it.copy(suggestedCategoryIds = emptyList()) }
-                if (profile == null || current.mode == QuickEntryMode.TRANSFER || current.note.isBlank()) return@collectLatest
-                val kind = if (current.mode == QuickEntryMode.INCOME) MovementKind.INCOME else MovementKind.EXPENSE
-                val scopedAccounts = current.accounts.filter { it.profileId == profile && it.archivedAt == null }
-                val scopedIds = scopedAccounts.map { it.id }.toSet()
-                val context = DraftContext(profile,
-                    scopedAccounts.map { AccountOption(it.id, it.name, it.currency.value) },
-                    current.categories.filter { it.archivedAt == null }.map {
-                        CategoryOption(it.id, it.name, when (it.kind) {
-                            CategoryKind.INCOME -> setOf(MovementKind.INCOME)
-                            CategoryKind.EXPENSE -> setOf(MovementKind.EXPENSE)
-                            CategoryKind.BOTH -> setOf(MovementKind.INCOME, MovementKind.EXPENSE)
-                        })
-                    })
+            val choices = state.map { it.accounts to it.categories }.distinctUntilChanged()
+            val indexed = combine(choices, ledgerEntryRepository.getAll(), activeProfileConfig.activeProfileIdFlow) {
+                (accounts, categories), entries, profile ->
+                if (profile == null) return@combine null
+                val context = quickEntryDraftContext(profile, accounts, categories)
+                val scopedIds = context.accounts.map { it.id }.toSet()
                 val history = entries.mapNotNull { entry ->
+                    if (entry.archivedAt != null || entry.postings.singleOrNull()?.accountId !in scopedIds) return@mapNotNull null
                     val category = entry.categoryId ?: return@mapNotNull null
                     val note = entry.note?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                    if (entry.archivedAt != null || entry.postings.singleOrNull()?.accountId !in scopedIds ||
-                        entry.entryType.name != kind.name) return@mapNotNull null
+                    val kind = when (entry.entryType) {
+                        EntryType.INCOME -> MovementKind.INCOME
+                        EntryType.EXPENSE -> MovementKind.EXPENSE
+                        else -> return@mapNotNull null
+                    }
                     ConfirmedCategory(profile, kind, note, category)
                 }
+                context to HistoryCategorySuggester.index(context, history)
+            }.flowOn(historyDispatcher)
+            val input = state.map { SuggestionInput(it.note, it.mode, it.review?.categoryId) }.distinctUntilChanged()
+            combine(input, indexed, activeProfileConfig.activeProfileIdFlow) { current, index, profile ->
+                current to index?.takeIf { it.first.profileId == profile }
+            }.collectLatest { (current, index) ->
+                _state.update { it.copy(suggestedCategoryIds = emptyList()) }
+                if (index == null || current.mode == QuickEntryMode.TRANSFER || current.note.isBlank()) return@collectLatest
+                val (context, history) = index
+                val profile = context.profileId
+                if (activeProfileConfig.activeProfileId != profile) return@collectLatest
+                val kind = if (current.mode == QuickEntryMode.INCOME) MovementKind.INCOME else MovementKind.EXPENSE
                 val allowed = context.categories.filter { kind in it.kinds }.map { it.id }.toSet()
-                val confirmed = HistoryCategorySuggester.suggest(current.note, kind, context, history)
+                val confirmed = history.suggest(current.note, kind)
                 val suggested = (listOfNotNull(current.categoryHint) + confirmed).filter { it in allowed }.distinct().take(3)
                 _state.update { it.copy(suggestedCategoryIds = suggested) }
-                if (suggested.isEmpty() && localModel != null && current.note.length >= 3) {
+                if (suggested.isEmpty() && allowed.isNotEmpty() && localModel != null && current.note.trim().length >= 3) {
                     // A local model is expensive; do not invoke it on every keystroke.
                     delay(400)
                     val ids = try { localModel.suggestCategories(current.note, kind, context) }
                         catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { emptyList() }
-                    if (activeProfileConfig.activeProfileId == profile && _state.value.note == current.note) {
+                    if (activeProfileConfig.activeProfileId == profile && _state.value.note == current.note &&
+                        _state.value.mode == current.mode) {
                         _state.update { it.copy(suggestedCategoryIds = ids.filter { id -> id in allowed }.distinct().take(3)) }
                     }
                 }
