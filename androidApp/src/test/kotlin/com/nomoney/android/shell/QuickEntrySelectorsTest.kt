@@ -73,9 +73,9 @@ class QuickEntrySelectorsTest {
         }
         compose.onNodeWithText("CUENTA").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Buscar cuenta").assertIsDisplayed()
-        compose.onNodeWithText("CUENTA").performClick()
+        compose.onNodeWithText("CUENTA").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Buscar cuenta").assertDoesNotExist()
-        compose.onNodeWithText("CUENTA").performClick()
+        compose.onNodeWithText("CUENTA").performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Buscar cuenta").assertIsDisplayed().performTextInput("efec")
         compose.onNodeWithText("Banco").assertDoesNotExist()
         compose.onNodeWithText("Efectivo").performScrollTo().performClick()
