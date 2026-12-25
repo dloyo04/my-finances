@@ -1,6 +1,7 @@
 package com.nomoney.feature.quickentry
 
 import com.nomoney.categorization.domain.Category
+import com.nomoney.categorization.domain.CategoryKind
 import com.nomoney.categorization.domain.CategoryTreeService
 import com.nomoney.categorization.repository.CategoryRepository
 import com.nomoney.categorization.usecase.CreateCategoryUseCase
@@ -11,6 +12,10 @@ import com.nomoney.ledger.domain.AccountType
 import com.nomoney.ledger.domain.ActiveProfileConfig
 import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
+import com.nomoney.ledger.domain.Profile
+import com.nomoney.ledger.domain.Posting
+import com.nomoney.ledger.domain.SourceOfEntry
+import com.ionspin.kotlin.bignum.decimal.BigDecimal
 import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ledger.usecase.CreateTransactionUseCase
@@ -64,16 +69,17 @@ class QuickEntryDateTest {
         override suspend fun softDelete(id: String) = error("unexpected")
         override suspend fun getById(id: String) = entries.firstOrNull { it.id == id }
         override fun getByAccount(accountId: String) = flowOf(entries.toList())
-        override fun getAll() = flowOf(emptyList<LedgerEntry>())
+        override fun getAll() = flowOf(entries.toList())
         override suspend fun hasActiveEntriesForIncomeSource(incomeSourceId: String) = false
     }
+    private val food = Category("food", "Comida", kind = CategoryKind.EXPENSE)
     private val categories = object : CategoryRepository {
         override suspend fun create(category: Category) = error("unexpected")
         override suspend fun createAll(categories: List<Category>) = error("unexpected")
         override suspend fun update(category: Category) = error("unexpected")
         override suspend fun archive(id: String) = error("unexpected")
-        override suspend fun getById(id: String): Category? = null
-        override fun getActive() = flowOf(emptyList<Category>())
+        override suspend fun getById(id: String): Category? = food.takeIf { it.id == id }
+        override fun getActive() = flowOf(listOf(food))
         override fun getAll() = getActive()
     }
     private val quotes = object : ExchangeRateQuoteRepository {
@@ -85,8 +91,8 @@ class QuickEntryDateTest {
     @BeforeTest fun setup() = Dispatchers.setMain(dispatcher)
     @AfterTest fun teardown() = Dispatchers.resetMain()
 
-    private fun viewModel() = QuickEntryViewModel(
-        accountRepository, ledger, categories, quotes, ActiveProfileConfig(null),
+    private fun viewModel(profile: String? = null) = QuickEntryViewModel(
+        accountRepository, ledger, categories, quotes, ActiveProfileConfig(profile),
         CreateTransactionUseCase(ledger), CreateTransferUseCase(ledger),
         CreateCategoryUseCase(categories, CategoryTreeService()), clock,
     )
@@ -94,6 +100,74 @@ class QuickEntryDateTest {
     @Test fun expenseKeepsSelectedDateAcrossMidnightAndResets() = verifySave(QuickEntryMode.EXPENSE, EntryType.EXPENSE)
     @Test fun incomeKeepsSelectedDateAcrossMidnightAndResets() = verifySave(QuickEntryMode.INCOME, EntryType.INCOME)
     @Test fun transferKeepsSelectedDateAcrossMidnightAndResets() = verifySave(QuickEntryMode.TRANSFER, EntryType.TRANSFER)
+
+    @Test fun `review never defaults to another account or category`() = runTest(dispatcher) {
+        val vm = viewModel(Profile.DEFAULT_PROFILE_ID)
+        advanceUntilIdle()
+        vm.applyPrefill(QuickEntryPrefill(amount = "12.50", note = "café",
+            review = QuickEntryReview("voice-1", Profile.DEFAULT_PROFILE_ID, null, LocalDate(2024, 1, 10), "USD", false)))
+        advanceUntilIdle()
+        assertNull(vm.state.value.selectedAccountId)
+        assertNull(vm.state.value.selectedCategoryId)
+        vm.save { error("no account") }
+        advanceUntilIdle()
+        assertTrue(entries.isEmpty())
+        vm.selectAccount("one")
+        vm.save { error("no category") }
+        advanceUntilIdle()
+        assertTrue(entries.isEmpty())
+    }
+
+    @Test fun `statement review saves exactly once using the original source account and date`() = runTest(dispatcher) {
+        val vm = viewModel(Profile.DEFAULT_PROFILE_ID)
+        advanceUntilIdle()
+        val prefill = QuickEntryPrefill(amount = "12.50", note = "café", review = QuickEntryReview(
+            "statement-1", Profile.DEFAULT_PROFILE_ID, "one", LocalDate(2024, 1, 1), "USD", true))
+        vm.applyPrefill(prefill)
+        advanceUntilIdle()
+        vm.selectAccount("two")
+        vm.selectCategory("food")
+        var saved = false
+        vm.save { saved = true }
+        advanceUntilIdle()
+        assertTrue(saved)
+        val row = entries.single()
+        assertEquals("one", row.postings.single().accountId)
+        assertEquals(SourceOfEntry.IMPORT, row.sourceOfEntry)
+        assertEquals("ingestion-statement-1", row.id)
+        assertEquals(LocalDate(2024, 1, 1), row.occurredAt.toLocalDateTime(zone).date)
+        vm.applyPrefill(prefill)
+        vm.selectCategory("food")
+        vm.save {}
+        advanceUntilIdle()
+        assertEquals(1, entries.size)
+    }
+
+    @Test fun `history suggests but never selects a category for a new review`() = runTest(dispatcher) {
+        entries += LedgerEntry("historic", EntryType.EXPENSE,
+            listOf(Posting("posting", "historic", "one", BigDecimal.parseString("-5"), currency)),
+            now, now, note = "Café", categoryId = "food")
+        val vm = viewModel(Profile.DEFAULT_PROFILE_ID)
+        advanceUntilIdle()
+        vm.applyPrefill(QuickEntryPrefill(amount = "12", note = "Cafe", review = QuickEntryReview(
+            "voice-2", Profile.DEFAULT_PROFILE_ID, "one", LocalDate(2024, 1, 1), "USD", false)))
+        advanceUntilIdle()
+        assertEquals(listOf("food"), vm.state.value.suggestedCategoryIds)
+        assertNull(vm.state.value.selectedCategoryId)
+    }
+
+    @Test fun `a review belonging to another profile cannot be saved`() = runTest(dispatcher) {
+        val vm = viewModel(Profile.DEFAULT_PROFILE_ID)
+        advanceUntilIdle()
+        vm.applyPrefill(QuickEntryPrefill(amount = "9", review = QuickEntryReview(
+            "other-draft", "other", "one", LocalDate(2024, 1, 1), "USD", true)))
+        advanceUntilIdle()
+        assertTrue(vm.state.value.accounts.isEmpty())
+        vm.selectCategory("food")
+        vm.save { error("wrong profile") }
+        advanceUntilIdle()
+        assertTrue(entries.isEmpty())
+    }
 
     private fun verifySave(mode: QuickEntryMode, type: EntryType) = runTest(dispatcher) {
         val vm = viewModel()

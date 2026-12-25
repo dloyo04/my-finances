@@ -41,6 +41,18 @@ data class QuickEntryPrefill(
     val accountName: String? = null,
     val note: String? = null,
     val favoriteAccountId: String? = null,
+    val review: QuickEntryReview? = null,
+)
+
+@Immutable
+data class QuickEntryReview(
+    val draftId: String,
+    val profileId: String?,
+    val accountId: String?,
+    val date: LocalDate?,
+    val currency: String,
+    val fromStatement: Boolean,
+    val categoryId: String? = null,
 )
 
 @Immutable
@@ -55,6 +67,8 @@ data class QuickEntryUiState(
     val transferFeeRaw: String = "",
     val categories: List<Category> = emptyList(),
     val selectedCategoryId: String? = null,
+    val suggestedCategoryIds: List<String> = emptyList(),
+    val review: QuickEntryReview? = null,
     val splitAllocations: List<QuickEntrySplitDraft> = emptyList(),
     val tags: List<String> = emptyList(),
     val existingTags: List<String> = emptyList(),
