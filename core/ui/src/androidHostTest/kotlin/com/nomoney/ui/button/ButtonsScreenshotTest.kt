@@ -29,14 +29,18 @@ class ButtonsScreenshotTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun `filled tonal outlined and text buttons render distinctly in light theme`() {
+    fun `primary secondary destructive text and disabled buttons render distinctly in light theme`() {
         composeTestRule.setContent {
             ScreenshotFrame {
                 Column {
                     FilledButton(label = "Continue", onClick = {})
                     TonalButton(label = "Continue", onClick = {})
-                    OutlinedButton(label = "Continue", onClick = {})
-                    TextButton(label = "Continue", onClick = {})
+                    DestructiveButton(label = "Eliminar", onClick = {})
+                    TextButton(label = "Ver detalles", onClick = {})
+                    FilledButton(label = "Guardar", onClick = {}, enabled = false)
+                    HeaderCreatePill(label = "Crear", onClick = {})
+                    CompactActionButton(label = "Transferir", onClick = {})
+                    CompactActionButton(label = "Aportar", role = CompactActionRole.Primary, onClick = {})
                 }
             }
         }
@@ -45,14 +49,18 @@ class ButtonsScreenshotTest {
     }
 
     @Test
-    fun `filled tonal outlined and text buttons render distinctly in dark theme`() {
+    fun `primary secondary destructive text and disabled buttons render distinctly in dark theme`() {
         composeTestRule.setContent {
             ScreenshotFrame(darkTheme = true) {
                 Column {
                     FilledButton(label = "Continue", onClick = {})
                     TonalButton(label = "Continue", onClick = {})
-                    OutlinedButton(label = "Continue", onClick = {})
-                    TextButton(label = "Continue", onClick = {})
+                    DestructiveButton(label = "Eliminar", onClick = {})
+                    TextButton(label = "Ver detalles", onClick = {})
+                    FilledButton(label = "Guardar", onClick = {}, enabled = false)
+                    HeaderCreatePill(label = "Crear", onClick = {})
+                    CompactActionButton(label = "Transferir", onClick = {})
+                    CompactActionButton(label = "Aportar", role = CompactActionRole.Primary, onClick = {})
                 }
             }
         }
@@ -68,7 +76,7 @@ class ButtonsScreenshotTest {
      * visible.
      */
     @Test
-    fun `filled button fill switches between the solid and ambient surface style`() {
+    fun `filled button is stable across solid and ambient surface styles`() {
         composeTestRule.setContent {
             ScreenshotFrame {
                 Column {
