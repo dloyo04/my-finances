@@ -14,9 +14,10 @@ import java.util.UUID
 
 object VoiceExpenseParser {
     suspend fun parseToDraft(spokenText: String, context: DraftContext, model: LocalFinancialModel? = null): PendingBankDraft? {
+        val transcript = normalizeVoiceAmount(spokenText) ?: return null
         val now = Clock.System.now()
         val date = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
-        val candidate = FinancialInterpreter(model).interpret(ExtractionInput(InputSource.VOICE, spokenText, date), context) ?: return null
+        val candidate = FinancialInterpreter(model).interpret(ExtractionInput(InputSource.VOICE, transcript, date), context) ?: return null
         if (candidate.kind == MovementKind.TRANSFER) return null
         val money = candidate.money ?: return null
         val reviewDate = candidate.date ?: return null
@@ -26,7 +27,7 @@ object VoiceExpenseParser {
             mode = candidate.kind.name,
             amount = money.amount.toStringExpanded(),
             currency = money.currency.value,
-            note = candidate.description,
+            note = if (candidate.description == transcript) spokenText.trim() else candidate.description,
             receivedAtEpochMs = now.toEpochMilliseconds(),
             profileId = context.profileId,
             reviewDate = reviewDate.toString(),
