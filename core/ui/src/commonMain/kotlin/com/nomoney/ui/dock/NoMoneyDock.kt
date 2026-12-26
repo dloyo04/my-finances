@@ -46,7 +46,6 @@ import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.dimension.minimumTouchTargetSize
 import com.nomoney.designsystem.icon.NoMoneySemanticIcons
 import com.nomoney.designsystem.surface.NothingSurfaceStyle
-import com.nomoney.designsystem.surface.SolidSurfaceStyle
 import com.nomoney.designsystem.surface.SurfaceRole
 import com.nomoney.designsystem.surface.SurfaceStyle
 import com.nomoney.ui.color.onColorFor
@@ -58,12 +57,13 @@ import org.jetbrains.compose.ui.tooling.preview.Preview
 data class DockItem(val label: String, val icon: ImageVector)
 
 /** Central disk and discrete dot calibrations from the approved instrument-panel preview. */
-private val matrixDiskSize = 60.dp
+private val matrixDiskSize = 52.dp
 private val railDotRadius = 0.7.dp
 private val activeDotRadius = 1.8.dp
 private val diskDotRadius = 0.75.dp
 private val plusDotRadius = 1.55.dp
-private const val dockSurfaceOpacity = 0.78f
+/** Keep the underlying dot matrix visible without fading the navigation icons. */
+private const val dockSurfaceOpacity = 0.48f
 
 /** Bottom navigation exposes only destinations as tabs. The center action is its own control. */
 @Composable
@@ -112,7 +112,7 @@ fun NoMoneyDock(
             }
         }
     }
-    val surface = if (style === SolidSurfaceStyle) colors.surface else colors.surface.copy(alpha = dockSurfaceOpacity)
+    val surface = colors.surface.copy(alpha = dockSurfaceOpacity)
     BoxWithConstraints(modifier) {
         val slots = items.size + if (center != null) 1 else 0
         val wide = maxWidth >= minimumTouchTargetSize * items.size +
@@ -127,23 +127,28 @@ fun NoMoneyDock(
                 .drawWithContent {
                     val pitch = spacing.xs.toPx()
                     val inset = spacing.lg.toPx()
-                    val railY = spacing.xs.toPx() + railDotRadius.toPx()
-                    if (size.height > railY * 2f && size.width > inset * 2f) {
+                    val railY = pitch - railDotRadius.toPx()
+                    val innerY = railY + pitch
+                    if (size.height > innerY * 2f && size.width > inset * 2f) {
                         val count = ((size.width - inset * 2f) / pitch).toInt()
                         val start = (size.width - count * pitch) / 2f
                         for (i in 0..count) {
                             val x = start + i * pitch
                             drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, railY))
                             drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, size.height - railY))
+                            drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, innerY))
+                            drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, size.height - innerY))
                         }
                     }
                     drawContent()
                     val x = scrubX ?: settleFrom ?: selectedCenter?.let {
                         if (initialized) animation.value else it
                     }
-                    if (x != null && x.isFinite() && size.height > railY * 2f) {
+                    if (x != null && x.isFinite() && size.height > innerY * 2f) {
                         drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, railY))
                         drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, size.height - railY))
+                        drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, innerY))
+                        drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, size.height - innerY))
                     }
                 }
                 .pointerInput(items.size, center != null, selectedIndex) {
@@ -194,7 +199,7 @@ fun NoMoneyDock(
                 },
         ) {
             Row(
-                Modifier.padding(horizontal = horizontalInset, vertical = spacing.sm).selectableGroup(),
+                Modifier.padding(horizontal = horizontalInset, vertical = spacing.xs).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

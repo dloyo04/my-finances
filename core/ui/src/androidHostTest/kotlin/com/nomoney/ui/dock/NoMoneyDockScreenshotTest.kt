@@ -1,15 +1,8 @@
 package com.nomoney.ui.dock
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.icon.NoMoneySemanticIcons
 import com.nomoney.ui.ScreenshotFrame
 import org.junit.Rule
@@ -19,12 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * There were no dock goldens before this file: `SpaceEvenly` -> `SpaceAround`
- * and the new center slot are both purely visual changes a behavior test
- * cannot see, so this is the dock's FIRST screenshot coverage, not a
- * re-record of an existing one.
- */
+/** Check the real center action and both horizontal rails against the painted theme. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34])
@@ -48,13 +36,7 @@ class NoMoneyDockScreenshotTest {
                     items = items,
                     selectedIndex = 0,
                     onSelect = {},
-                    center = {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(NoMoneyTheme.colors.primary, CircleShape),
-                        )
-                    },
+                    center = { DockMatrixAction("Crear", onClick = {}) },
                 )
             }
         }
@@ -70,13 +52,7 @@ class NoMoneyDockScreenshotTest {
                     items = items,
                     selectedIndex = 0,
                     onSelect = {},
-                    center = {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(NoMoneyTheme.colors.primary, CircleShape),
-                        )
-                    },
+                    center = { DockMatrixAction("Crear", onClick = {}) },
                 )
             }
         }
