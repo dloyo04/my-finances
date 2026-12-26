@@ -1,5 +1,10 @@
 package com.nomoney.feature.quickentry
 
+import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.OutlinedButton
+import com.nomoney.ui.button.PrimaryCtaButton
+import com.nomoney.ui.button.TonalButton
+import com.nomoney.ui.button.primaryActionFill
 import com.nomoney.ui.chip.PixelChoiceChip
 import com.nomoney.ui.chip.PixelActionChip
 import androidx.compose.animation.AnimatedVisibility
@@ -86,7 +91,6 @@ import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
-import com.nomoney.ui.button.OutlinedButton
 import com.nomoney.ui.form.rememberDatePickerLauncher
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -841,8 +845,8 @@ fun QuickEntryScreen(
                 exit = shrinkVertically(tween(motion.quick, easing = motion.exit)),
             ) {
                 // Unified 1-2-3 Top Keypad with right-side thumb action column (C, ⌫, ✓ Confirmar)
-                val confirmBg = if (state.mode == QuickEntryMode.EXPENSE) colors.primary else colors.surface3
-                val confirmFg = if (state.mode == QuickEntryMode.EXPENSE) onColorFor(colors.primary) else colors.onSurface
+                val confirmBg = if (state.isSaving) colors.surfaceVariant else primaryActionFill(colors)
+                val confirmFg = if (state.isSaving) colors.onSurface3 else onColorFor(confirmBg)
 
                 Row(
                     modifier = Modifier
@@ -1225,29 +1229,20 @@ private fun CategorySearchAndCreateSheet(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.primary, NoMoneyTheme.shapes.pill)
-                    .clickable {
-                        onCreate(newName, newParentId) { err ->
-                            createError = err
-                            if (err == null) {
-                                newName = ""
-                                newParentId = null
-                                creatingInline = false
-                            }
+            PrimaryCtaButton(
+                label = "CREAR Y SELECCIONAR",
+                onClick = {
+                    onCreate(newName, newParentId) { err ->
+                        createError = err
+                        if (err == null) {
+                            newName = ""
+                            newParentId = null
+                            creatingInline = false
                         }
                     }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "CREAR Y SELECCIONAR",
-                    style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-                )
-            }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             // Search box
             Row(
@@ -1357,20 +1352,11 @@ private fun ChainedDateTimeSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.primary, NoMoneyTheme.shapes.pill)
-                    .clickable { step = 1 }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "SIGUIENTE · ELEGIR HORA",
-                    style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-                )
-            }
+            PrimaryCtaButton(
+                label = "SIGUIENTE · ELEGIR HORA",
+                onClick = { step = 1 },
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             // Step 2: Time picker (clean hour/minute steppers)
             Row(
@@ -1397,31 +1383,12 @@ private fun ChainedDateTimeSheet(
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(NoMoneyTheme.shapes.pill)
-                        .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                        .clickable { step = 0 }
-                        .padding(vertical = spacing.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(text = "VOLVER", style = typography.monoLabel.copy(color = colors.onSurface))
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(NoMoneyTheme.shapes.pill)
-                        .background(colors.primary, NoMoneyTheme.shapes.pill)
-                        .clickable { onConfirm(date, hour, minute) }
-                        .padding(vertical = spacing.md),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = "CONFIRMAR",
-                        style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-                    )
-                }
+                TonalButton(
+                    label = "VOLVER", onClick = { step = 0 }, modifier = Modifier.weight(1f),
+                )
+                FilledButton(
+                    label = "CONFIRMAR", onClick = { onConfirm(date, hour, minute) }, modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -1737,20 +1704,11 @@ private fun DebtPickerSheet(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.pill)
-                .background(colors.primary, NoMoneyTheme.shapes.pill)
-                .clickable { onConfirm(enabled, direction, counterparty) }
-                .padding(vertical = spacing.md),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = if (enabled) "APLICAR DEUDA" else "QUITAR DEUDA",
-                style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-            )
-        }
+        PrimaryCtaButton(
+            label = if (enabled) "APLICAR DEUDA" else "QUITAR DEUDA",
+            onClick = { onConfirm(enabled, direction, counterparty) },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(spacing.lg))
     }
 }
@@ -1951,24 +1909,12 @@ private fun SplitCategoriesSheet(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.pill)
-                .background(if (isExact) colors.primary else colors.surface3, NoMoneyTheme.shapes.pill)
-                .clickable(enabled = isExact && drafts.all { it.categoryId.isNotBlank() }) {
-                    onConfirm(drafts)
-                }
-                .padding(vertical = spacing.md),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = if (isExact) "CONFIRMAR DIVISIÓN" else "AJUSTA LOS MONTOS AL TOTAL",
-                style = typography.monoLabel.copy(
-                    color = if (isExact) onColorFor(colors.primary) else colors.onSurfaceVariant,
-                ),
-            )
-        }
+        PrimaryCtaButton(
+            label = if (isExact) "CONFIRMAR DIVISIÓN" else "AJUSTA LOS MONTOS AL TOTAL",
+            onClick = { onConfirm(drafts) },
+            enabled = isExact && drafts.all { it.categoryId.isNotBlank() },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(spacing.lg))
     }
 }

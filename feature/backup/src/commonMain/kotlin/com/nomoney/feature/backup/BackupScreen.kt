@@ -35,6 +35,9 @@ import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
 import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.surface.SurfaceRole
+import com.nomoney.ui.button.DestructiveButton
+import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.icon.NoMoneyIcon
 import org.koin.compose.viewmodel.koinViewModel
@@ -138,49 +141,21 @@ fun BackupScreen(
                 style = typography.body.copy(color = colors.onSurface),
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.primary, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = !state.isBusy, onClick = onExportClick)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.CloudArrowUp,
-                    contentDescription = null,
-                    tint = onColorFor(colors.primary),
-                    size = 16.dp,
-                )
-                BasicText(
-                    text = if (state.isBusy) "PROCESANDO..." else "EXPORTAR RESPALDO JSON",
-                    style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-                )
-            }
+            PrimaryCtaButton(
+                label = if (state.isBusy) "PROCESANDO..." else "EXPORTAR RESPALDO JSON",
+                onClick = onExportClick,
+                leadingIcon = PhosphorIcons.Regular.CloudArrowUp,
+                enabled = !state.isBusy,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = !state.isBusy, onClick = onImportClick)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.CloudArrowDown,
-                    contentDescription = null,
-                    tint = colors.onSurface,
-                    size = 16.dp,
-                )
-                BasicText(
-                    text = "RESTAURAR DESDE ARCHIVO",
-                    style = typography.monoLabel.copy(color = colors.onSurface),
-                )
-            }
+            DestructiveButton(
+                label = "RESTAURAR DESDE ARCHIVO",
+                onClick = onImportClick,
+                leadingIcon = PhosphorIcons.Regular.CloudArrowDown,
+                enabled = !state.isBusy,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         Column(
@@ -199,27 +174,13 @@ fun BackupScreen(
                 style = typography.body.copy(color = colors.onSurface),
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = !state.isBusy, onClick = onExportCsvClick)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.CloudArrowUp,
-                    contentDescription = null,
-                    tint = colors.onSurface,
-                    size = 16.dp,
-                )
-                BasicText(
-                    text = "EXPORTAR MOVIMIENTOS CSV",
-                    style = typography.monoLabel.copy(color = colors.onSurface),
-                )
-            }
+            FilledButton(
+                label = "EXPORTAR MOVIMIENTOS CSV",
+                onClick = onExportCsvClick,
+                leadingIcon = PhosphorIcons.Regular.CloudArrowUp,
+                enabled = !state.isBusy,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         val banner = state.errorMessage ?: state.statusMessage

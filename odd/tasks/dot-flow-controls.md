@@ -1,5 +1,7 @@
 # Dot Flow and pixel controls
 
+> The perimeter button design was rejected after device review. See [Monochrome button hierarchy](monochrome-button-hierarchy.md) for the replacement; the chip and selector decisions remain valid.
+
 ## Scope
 
 Preserve the existing rounded control shape. Large primary and secondary buttons use spaced red and neutral dots along the perimeter, with a taller tap target. On a real press, the existing dots travel along the capsule and interleaved dots appear between them; release or cancellation reverses the same interpolation. A disabled button cannot click or animate. Color and sizing follow the theme and motion tokens.

@@ -80,7 +80,7 @@ class NoMoneyButtonBehaviorTest {
     }
 
     @Test
-    fun `primary CTA requests the button role and neutral surface`() {
+    fun `primary CTA keeps shared opaque paint and minimum touch area`() {
         val style = RecordingSurfaceStyle()
         var minimumTouchTargetPx = 0f
         composeTestRule.setContent {
@@ -92,15 +92,15 @@ class NoMoneyButtonBehaviorTest {
         composeTestRule.waitForIdle()
 
         val buttonNode = composeTestRule.onNodeWithText("Continue").fetchSemanticsNode()
-        assertEquals(SurfaceRole.Button, style.role)
-        assertEquals(lightNoMoneyColors.background, style.tint)
+        assertEquals(null, style.role)
+        assertEquals(null, style.tint)
         assertEquals(Role.Button, buttonNode.config[SemanticsProperties.Role])
         assertTrue(buttonNode.touchBoundsInRoot.width >= minimumTouchTargetPx)
         assertTrue(buttonNode.touchBoundsInRoot.height >= minimumTouchTargetPx)
     }
 
     @Test
-    fun `ordinary filled button keeps the card role and neutral surface`() {
+    fun `ordinary filled button uses the same paint independent of surface style`() {
         val style = RecordingSurfaceStyle()
         composeTestRule.setContent {
             NoMoneyTheme(darkTheme = false, surfaceStyle = style) {
@@ -109,8 +109,24 @@ class NoMoneyButtonBehaviorTest {
         }
         composeTestRule.waitForIdle()
 
-        assertEquals(SurfaceRole.Card, style.role)
-        assertEquals(lightNoMoneyColors.background, style.tint)
+        assertEquals(null, style.role)
+        assertEquals(null, style.tint)
+    }
+
+    @Test
+    fun `compact visual buttons retain a full target and click semantics`() {
+        var tapped = false
+        var minimumTouchTargetPx = 0f
+        composeTestRule.setContent {
+            minimumTouchTargetPx = with(LocalDensity.current) { minimumTouchTargetSize.toPx() }
+            NoMoneyTheme {
+                HeaderCreatePill(label = "Crear", onClick = { tapped = true })
+            }
+        }
+        val button = composeTestRule.onNodeWithText("CREAR")
+        assertTrue(button.fetchSemanticsNode().touchBoundsInRoot.height >= minimumTouchTargetPx)
+        button.performClick()
+        assertTrue(tapped)
     }
 
     @Test

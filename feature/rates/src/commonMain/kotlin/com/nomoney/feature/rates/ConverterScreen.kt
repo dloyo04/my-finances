@@ -52,6 +52,10 @@ import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
 import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.surface.SurfaceRole
+import com.nomoney.ui.button.ButtonSize
+import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.PrimaryCtaButton
+import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.icon.NoMoneyIcon
@@ -469,27 +473,10 @@ fun ConverterScreen(
             }
 
             // Primary CTA: Log this amount
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                    .clickable(onClick = onLogAmount)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText(
-                    text = "ANOTAR ESTE MONTO",
-                    style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-                )
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.ArrowRight,
-                    contentDescription = null,
-                    tint = onColorFor(colors.primary),
-                    size = 15.dp,
-                )
-            }
+            FilledButton(
+                label = "ANOTAR ESTE MONTO", onClick = onLogAmount,
+                modifier = Modifier.fillMaxWidth(), leadingIcon = PhosphorIcons.Regular.ArrowRight,
+            )
                 }
             }
         }
@@ -694,37 +681,27 @@ private fun PagoMovilSheetContent(
             PagoMovilInput("CÉDULA / RIF", docId, "Ej. V-12345678") { docId = it }
 
             val valid = bank.isNotBlank() && phone.isNotBlank() && docId.isNotBlank()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(if (valid) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = valid) {
-                        onSaveProfile(
-                            PagoMovilProfile(
-                                id = "pm-${kotlin.time.Clock.System.now().toEpochMilliseconds()}",
-                                alias = alias.trim().ifEmpty { bank.trim() },
-                                bank = bank.trim(),
-                                phone = phone.trim(),
-                                documentId = docId.trim(),
-                            ),
-                        )
-                        alias = ""
-                        bank = ""
-                        phone = ""
-                        docId = ""
-                        creating = false
-                    }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "GUARDAR PERFIL",
-                    style = typography.monoLabel.copy(
-                        color = if (valid) onColorFor(colors.primary) else colors.onSurface3,
-                    ),
-                )
-            }
+            PrimaryCtaButton(
+                label = "GUARDAR PERFIL",
+                onClick = {
+                    onSaveProfile(
+                        PagoMovilProfile(
+                            id = "pm-${kotlin.time.Clock.System.now().toEpochMilliseconds()}",
+                            alias = alias.trim().ifEmpty { bank.trim() },
+                            bank = bank.trim(),
+                            phone = phone.trim(),
+                            documentId = docId.trim(),
+                        ),
+                    )
+                    alias = ""
+                    bank = ""
+                    phone = ""
+                    docId = ""
+                    creating = false
+                },
+                enabled = valid,
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else if (profiles.isEmpty()) {
             BasicText(
                 text = "Aún no tienes perfiles guardados. Toca + para agregar tus datos de Pago Móvil y compartirlos junto al monto calculado.",
@@ -761,31 +738,14 @@ private fun PagoMovilSheetContent(
                         style = typography.caption.copy(color = colors.onSurfaceVariant),
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(NoMoneyTheme.shapes.pill)
-                                .background(colors.surface3.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                                .clickable { onCopy(profile) }
-                                .padding(vertical = spacing.sm),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BasicText(text = "COPIAR", style = typography.monoLabel.copy(color = colors.onSurface))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(NoMoneyTheme.shapes.pill)
-                                .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                                .clickable { onShare(profile) }
-                                .padding(vertical = spacing.sm),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BasicText(
-                                text = "COMPARTIR",
-                                style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-                            )
-                        }
+                        TonalButton(
+                            label = "COPIAR", onClick = { onCopy(profile) },
+                            modifier = Modifier.weight(1f), size = ButtonSize.Compact,
+                        )
+                        TonalButton(
+                            label = "COMPARTIR", onClick = { onShare(profile) },
+                            modifier = Modifier.weight(1f), size = ButtonSize.Compact,
+                        )
                     }
                 }
             }

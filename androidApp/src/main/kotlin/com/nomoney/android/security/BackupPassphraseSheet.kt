@@ -26,6 +26,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.sp
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.dimension.dockClearance
+import com.nomoney.ui.button.DestructiveButton
+import com.nomoney.ui.button.PrimaryCtaButton
+import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 
@@ -84,45 +87,22 @@ fun ExportBackupEncryptionSheet(
                 )
             }
             val canEncrypt = passphrase.length >= 6 && confirm.length >= 6
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(
-                        if (canEncrypt) colors.primary.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.40f),
-                        NoMoneyTheme.shapes.pill,
-                    )
-                    .clickable(enabled = canEncrypt) {
-                        if (passphrase != confirm) {
-                            error = "Las contraseñas no coinciden."
-                        } else {
-                            onConfirmEncrypted(passphrase)
-                        }
+            PrimaryCtaButton(
+                label = "EXPORTAR CIFRADO",
+                onClick = {
+                    if (passphrase != confirm) {
+                        error = "Las contraseñas no coinciden."
+                    } else {
+                        onConfirmEncrypted(passphrase)
                     }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "EXPORTAR CIFRADO",
-                    style = typography.monoLabel.copy(
-                        color = if (canEncrypt) onColorFor(colors.primary) else colors.onSurface3,
-                    ),
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                    .clickable(onClick = onConfirmPlaintext)
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "EXPORTAR SIN CIFRAR",
-                    style = typography.monoLabel.copy(color = colors.onSurface),
-                )
-            }
+                },
+                enabled = canEncrypt,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TonalButton(
+                label = "EXPORTAR SIN CIFRAR", onClick = onConfirmPlaintext,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(modifier = Modifier.height(dockClearance))
         }
     }
@@ -170,25 +150,12 @@ fun ImportBackupPassphraseSheet(
                 )
             }
             val canSubmit = passphrase.isNotEmpty()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(
-                        if (canSubmit) colors.primary.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.40f),
-                        NoMoneyTheme.shapes.pill,
-                    )
-                    .clickable(enabled = canSubmit) { onConfirmPassphrase(passphrase) }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "DESCIFRAR Y RESTAURAR",
-                    style = typography.monoLabel.copy(
-                        color = if (canSubmit) onColorFor(colors.primary) else colors.onSurface3,
-                    ),
-                )
-            }
+            DestructiveButton(
+                label = "DESCIFRAR Y RESTAURAR",
+                onClick = { onConfirmPassphrase(passphrase) },
+                enabled = canSubmit,
+                modifier = Modifier.fillMaxWidth(),
+            )
             Spacer(modifier = Modifier.height(dockClearance))
         }
     }

@@ -727,7 +727,6 @@ fun DebtPositionDetailScreen(
 
         TextButton(
             label = "Archivar compromiso",
-            tint = semantic.destructive.fg,
             leadingIcon = PhosphorIcons.Regular.Archive,
             onClick = { confirmingArchive = true },
         )
@@ -742,7 +741,7 @@ fun DebtPositionDetailScreen(
         message = "Se retirará el compromiso de la lista activa sin borrar movimientos ni cambiar el saldo de las cuentas.",
         confirmLabel = "Archivar",
         cancelLabel = "Cancelar",
-        tone = AlertTone.Destructive,
+        tone = AlertTone.Caution,
         onConfirm = {
             confirmingArchive = false
             onArchiveCommitment()

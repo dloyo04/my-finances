@@ -65,6 +65,7 @@ import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
 import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.color.onColorFor
@@ -764,10 +765,10 @@ private fun CreateBudgetSheetContent(
                 )
             }
 
-            FilledButton(
+            PrimaryCtaButton(
                 label = "Guardar presupuesto",
                 onClick = {
-                    val catId = selectedId ?: return@FilledButton
+                    val catId = selectedId ?: return@PrimaryCtaButton
                     onSave(catId, limitInput)
                 },
                 enabled = selectedId != null && limitInput.isNotBlank(),
@@ -847,7 +848,7 @@ private fun EditBudgetSheetContent(
             )
         }
 
-        FilledButton(
+        PrimaryCtaButton(
             label = "Actualizar límite",
             onClick = { onSave(limitInput) },
             enabled = limitInput.isNotBlank(),
