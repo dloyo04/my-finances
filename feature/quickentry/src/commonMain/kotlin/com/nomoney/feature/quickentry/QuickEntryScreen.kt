@@ -91,7 +91,10 @@ import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
+import com.nomoney.ui.button.CompactActionButton
+import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.OutlinedButton
+import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.form.rememberDatePickerLauncher
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -724,7 +727,7 @@ fun QuickEntryScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
                         BasicText("SUGERIDAS · HISTORIAL", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
                         state.suggestedCategoryIds.mapNotNull { id -> kindCategories.firstOrNull { it.id == id } }.forEach { cat ->
-                            GrayDotChip(label = cat.name, selected = cat.id == state.selectedCategoryId,
+                            PixelChoiceChip(label = cat.name, selected = cat.id == state.selectedCategoryId,
                                 onClick = { onCategorySelected(cat.id) })
                         }
                     }
@@ -776,20 +779,20 @@ fun QuickEntryScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
-                ActionToolbarChip(
+                PixelActionChip(
                     icon = PhosphorIcons.Regular.Calendar,
                     label = dateChipLabel,
                     highlighted = state.selectedDate != null || state.selectedHour != null,
                     onClick = { activeSheet = QuickEntrySheet.DateTimePicker },
                 )
                 if (state.mode != QuickEntryMode.TRANSFER) {
-                    ActionToolbarChip(
+                    PixelActionChip(
                         icon = PhosphorIcons.Regular.TreeStructure,
                         label = if (state.splitAllocations.size >= 2) "Dividir (${state.splitAllocations.size})" else "Dividir",
                         highlighted = state.splitAllocations.size >= 2,
                         onClick = { activeSheet = QuickEntrySheet.SplitPicker },
                     )
-                    ActionToolbarChip(
+                    PixelActionChip(
                         icon = PhosphorIcons.Regular.Wallet,
                         label = if (state.debtEnabled) {
                             if (state.debtDirection == DebtDirection.OWED_TO_ME) "Me deben" else "Debo"
@@ -799,7 +802,7 @@ fun QuickEntryScreen(
                         highlighted = state.debtEnabled,
                         onClick = { activeSheet = QuickEntrySheet.DebtPicker },
                     )
-                    ActionToolbarChip(
+                    PixelActionChip(
                         icon = PhosphorIcons.Regular.Tag,
                         label = if (state.tags.isNotEmpty()) "Etiquetas (${state.tags.size})" else "Etiquetas",
                         highlighted = state.tags.isNotEmpty(),
@@ -807,21 +810,21 @@ fun QuickEntryScreen(
                     )
                 }
                 if (state.currencyCode == "VES") {
-                    ActionToolbarChip(
+                    PixelActionChip(
                         icon = PhosphorIcons.Regular.Lightning,
                         label = "Tasa ${state.rateSource.label}",
                         highlighted = state.rateSource == QuickEntryRateSource.USDT,
                         onClick = onToggleRateSource,
                     )
                 }
-                ActionToolbarChip(
+                PixelActionChip(
                     icon = PhosphorIcons.Regular.NotePencil,
                     label = if (state.note.isNotBlank()) "Nota ✓" else "Nota",
                     highlighted = state.showNoteInput || state.note.isNotBlank(),
                     onClick = onToggleNote,
                 )
                 if (templates.isNotEmpty() && state.mode == QuickEntryMode.EXPENSE) {
-                    ActionToolbarChip(
+                    PixelActionChip(
                         icon = PhosphorIcons.Regular.Lightning,
                         label = "Plantillas",
                         highlighted = false,
@@ -1120,14 +1123,6 @@ fun QuickEntryScreen(
 }
 
 @Composable
-private fun ActionToolbarChip(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    highlighted: Boolean,
-    onClick: () -> Unit,
-) = PixelActionChip(label = label, highlighted = highlighted, onClick = onClick, icon = icon)
-
-@Composable
 private fun CategorySearchAndCreateSheet(
     categories: List<Category>,
     selectedId: String?,
@@ -1215,9 +1210,9 @@ private fun CategorySearchAndCreateSheet(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
-                GrayDotChip(label = "Raíz", selected = newParentId == null, onClick = { newParentId = null })
+                PixelChoiceChip(label = "Raíz", selected = newParentId == null, onClick = { newParentId = null })
                 roots.forEach { root ->
-                    GrayDotChip(label = root.name, selected = newParentId == root.id, onClick = { newParentId = root.id })
+                    PixelChoiceChip(label = root.name, selected = newParentId == root.id, onClick = { newParentId = root.id })
                 }
             }
 
@@ -1228,29 +1223,20 @@ private fun CategorySearchAndCreateSheet(
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.primary, NoMoneyTheme.shapes.pill)
-                    .clickable {
-                        onCreate(newName, newParentId) { err ->
-                            createError = err
-                            if (err == null) {
-                                newName = ""
-                                newParentId = null
-                                creatingInline = false
-                            }
+            FilledButton(
+                label = "CREAR Y SELECCIONAR",
+                onClick = {
+                    onCreate(newName, newParentId) { err ->
+                        createError = err
+                        if (err == null) {
+                            newName = ""
+                            newParentId = null
+                            creatingInline = false
                         }
                     }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "CREAR Y SELECCIONAR",
-                    style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-                )
-            }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             // Search box
             Row(
@@ -1480,14 +1466,6 @@ private fun TimeStepperColumn(
     }
 }
 
-@Composable
-private fun GrayDotChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    multiple: Boolean = false,
-) = PixelChoiceChip(label = label, selected = selected, onClick = onClick, multiple = multiple)
-
 private fun currencySymbolFor(code: String): String = when (code) {
     "VES" -> "Bs."
     "USDT" -> "₮"
@@ -1625,7 +1603,7 @@ private fun TagsPickerSheet(
             ) {
                 filteredExisting.forEach { tag ->
                     val selected = tag in activeTags
-                    GrayDotChip(
+                    PixelChoiceChip(
                         label = "#$tag",
                         selected = selected,
                         multiple = true,
@@ -1643,7 +1621,7 @@ private fun TagsPickerSheet(
             ) {
                 filteredDefaults.forEach { sug ->
                     val selected = sug in activeTags
-                    GrayDotChip(
+                    PixelChoiceChip(
                         label = "#$sug",
                         selected = selected,
                         multiple = true,
@@ -1653,17 +1631,11 @@ private fun TagsPickerSheet(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.pill)
-                .background(colors.surface3, NoMoneyTheme.shapes.pill)
-                .clickable(onClick = onDone)
-                .padding(vertical = spacing.md),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(text = "LISTO", style = typography.monoLabel.copy(color = colors.onSurface))
-        }
+        TonalButton(
+            label = "LISTO",
+            onClick = onDone,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(spacing.lg))
     }
 }
@@ -1693,12 +1665,12 @@ private fun DebtPickerSheet(
         BasicText(text = "Modo deuda / préstamo", style = typography.title.copy(color = colors.onSurface))
 
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            GrayDotChip(
+            PixelChoiceChip(
                 label = "Sin deuda",
                 selected = !enabled,
                 onClick = { enabled = false },
             )
-            GrayDotChip(
+            PixelChoiceChip(
                 label = "Me deben",
                 selected = enabled && direction == DebtDirection.OWED_TO_ME,
                 onClick = {
@@ -1706,7 +1678,7 @@ private fun DebtPickerSheet(
                     direction = DebtDirection.OWED_TO_ME
                 },
             )
-            GrayDotChip(
+            PixelChoiceChip(
                 label = "Debo",
                 selected = enabled && direction == DebtDirection.OWE,
                 onClick = {
@@ -1740,20 +1712,11 @@ private fun DebtPickerSheet(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.pill)
-                .background(colors.primary, NoMoneyTheme.shapes.pill)
-                .clickable { onConfirm(enabled, direction, counterparty) }
-                .padding(vertical = spacing.md),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = if (enabled) "APLICAR DEUDA" else "QUITAR DEUDA",
-                style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-            )
-        }
+        FilledButton(
+            label = if (enabled) "APLICAR DEUDA" else "QUITAR DEUDA",
+            onClick = { onConfirm(enabled, direction, counterparty) },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(spacing.lg))
     }
 }
@@ -1883,7 +1846,7 @@ private fun SplitCategoriesSheet(
                     verticalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     categories.forEach { cat ->
-                        GrayDotChip(
+                        PixelChoiceChip(
                             label = cat.name,
                             selected = cat.id == draft.categoryId,
                             onClick = {
@@ -1917,61 +1880,39 @@ private fun SplitCategoriesSheet(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                    .clickable {
-                        val nextCat = categories.getOrNull(drafts.size % categories.size.coerceAtLeast(1))?.id.orEmpty()
-                        drafts = drafts + QuickEntrySplitDraft(nextCat, "")
-                    }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(text = "+ AGREGAR", style = typography.monoLabel.copy(color = colors.onSurface))
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                    .clickable {
-                        if (totalAmount > BigDecimal.ZERO && drafts.isNotEmpty()) {
-                            val count = drafts.size
-                            val each = totalAmount.divide(BigDecimal.fromInt(count), hintCalcMode)
-                                .roundToDigitPositionAfterDecimalPoint(2, RoundingMode.ROUND_HALF_AWAY_FROM_ZERO)
-                            val lastAmt = totalAmount - (each * BigDecimal.fromInt(count - 1))
-                            drafts = drafts.mapIndexed { i, d ->
-                                d.copy(rawAmount = (if (i == count - 1) lastAmt else each).toPlainString())
-                            }
+            CompactActionButton(
+                label = "+ AGREGAR",
+                tint = colors.onSurface,
+                onClick = {
+                    val nextCat = categories.getOrNull(drafts.size % categories.size.coerceAtLeast(1))?.id.orEmpty()
+                    drafts = drafts + QuickEntrySplitDraft(nextCat, "")
+                },
+                modifier = Modifier.weight(1f),
+            )
+            CompactActionButton(
+                label = "PARTES IGUALES",
+                tint = colors.onSurface,
+                onClick = {
+                    if (totalAmount > BigDecimal.ZERO && drafts.isNotEmpty()) {
+                        val count = drafts.size
+                        val each = totalAmount.divide(BigDecimal.fromInt(count), hintCalcMode)
+                            .roundToDigitPositionAfterDecimalPoint(2, RoundingMode.ROUND_HALF_AWAY_FROM_ZERO)
+                        val lastAmt = totalAmount - (each * BigDecimal.fromInt(count - 1))
+                        drafts = drafts.mapIndexed { i, d ->
+                            d.copy(rawAmount = (if (i == count - 1) lastAmt else each).toPlainString())
                         }
                     }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(text = "PARTES IGUALES", style = typography.monoLabel.copy(color = colors.onSurface))
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.pill)
-                .background(if (isExact) colors.primary else colors.surface3, NoMoneyTheme.shapes.pill)
-                .clickable(enabled = isExact && drafts.all { it.categoryId.isNotBlank() }) {
-                    onConfirm(drafts)
-                }
-                .padding(vertical = spacing.md),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = if (isExact) "CONFIRMAR DIVISIÓN" else "AJUSTA LOS MONTOS AL TOTAL",
-                style = typography.monoLabel.copy(
-                    color = if (isExact) onColorFor(colors.primary) else colors.onSurfaceVariant,
-                ),
+                },
+                modifier = Modifier.weight(1f),
             )
         }
+
+        FilledButton(
+            label = if (isExact) "CONFIRMAR DIVISIÓN" else "AJUSTA LOS MONTOS AL TOTAL",
+            enabled = isExact && drafts.all { it.categoryId.isNotBlank() },
+            onClick = { onConfirm(drafts) },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(spacing.lg))
     }
 }

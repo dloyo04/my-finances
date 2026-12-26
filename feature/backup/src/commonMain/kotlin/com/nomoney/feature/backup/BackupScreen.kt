@@ -32,11 +32,14 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ArrowLeft
 import com.adamglin.phosphoricons.regular.CloudArrowDown
 import com.adamglin.phosphoricons.regular.CloudArrowUp
+import androidx.compose.foundation.layout.PaddingValues
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
 import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.surface.SurfaceRole
-import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.TonalButton
+import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.icon.NoMoneyIcon
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -125,102 +128,56 @@ fun BackupScreen(
 
         if (state.isBusy) MatrixLoading("PROCESANDO ARCHIVO", Modifier.fillMaxWidth())
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
-                .padding(spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg),
+        GroupedCard(
+            contentPadding = PaddingValues(spacing.xl),
         ) {
-            BasicText(
-                text = "RESPALDO PORTABLE · JSON",
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-            )
-            BasicText(
-                text = "Exporta todas tus cuentas, movimientos y categorías en un archivo JSON local. Al restaurar se reemplaza el estado actual; si ocurre un error, algunos datos podrían quedar restaurados y otros no.",
-                style = typography.body.copy(color = colors.onSurface),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.primary, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = !state.isBusy, onClick = onExportClick)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.CloudArrowUp,
-                    contentDescription = null,
-                    tint = onColorFor(colors.primary),
-                    size = 16.dp,
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                BasicText(
+                    text = "RESPALDO PORTABLE · JSON",
+                    style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
                 )
                 BasicText(
-                    text = "EXPORTAR RESPALDO JSON",
-                    style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
+                    text = "Exporta todas tus cuentas, movimientos y categorías en un archivo JSON local. Al restaurar se reemplaza el estado actual; si ocurre un error, algunos datos podrían quedar restaurados y otros no.",
+                    style = typography.body.copy(color = colors.onSurface),
                 )
-            }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = !state.isBusy, onClick = onImportClick)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.CloudArrowDown,
-                    contentDescription = null,
-                    tint = colors.onSurface,
-                    size = 16.dp,
+                FilledButton(
+                    label = "EXPORTAR RESPALDO JSON",
+                    leadingIcon = PhosphorIcons.Regular.CloudArrowUp,
+                    enabled = !state.isBusy,
+                    onClick = onExportClick,
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                BasicText(
-                    text = "RESTAURAR DESDE ARCHIVO",
-                    style = typography.monoLabel.copy(color = colors.onSurface),
+
+                TonalButton(
+                    label = "RESTAURAR DESDE ARCHIVO",
+                    leadingIcon = PhosphorIcons.Regular.CloudArrowDown,
+                    enabled = !state.isBusy,
+                    onClick = onImportClick,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
-                .padding(spacing.xl),
-            verticalArrangement = Arrangement.spacedBy(spacing.lg),
+        GroupedCard(
+            contentPadding = PaddingValues(spacing.xl),
         ) {
-            BasicText(
-                text = "EXPORTACIÓN · CSV",
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
-            )
-            BasicText(
-                text = "Exporta todos los movimientos activos en formato CSV compatible con hojas de cálculo.",
-                style = typography.body.copy(color = colors.onSurface),
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = !state.isBusy, onClick = onExportCsvClick)
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                NoMoneyIcon(
-                    icon = PhosphorIcons.Regular.CloudArrowUp,
-                    contentDescription = null,
-                    tint = colors.onSurface,
-                    size = 16.dp,
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                BasicText(
+                    text = "EXPORTACIÓN · CSV",
+                    style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
                 )
                 BasicText(
-                    text = "EXPORTAR MOVIMIENTOS CSV",
-                    style = typography.monoLabel.copy(color = colors.onSurface),
+                    text = "Exporta todos los movimientos activos en formato CSV compatible con hojas de cálculo.",
+                    style = typography.body.copy(color = colors.onSurface),
+                )
+
+                TonalButton(
+                    label = "EXPORTAR MOVIMIENTOS CSV",
+                    leadingIcon = PhosphorIcons.Regular.CloudArrowUp,
+                    enabled = !state.isBusy,
+                    onClick = onExportCsvClick,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

@@ -83,11 +83,18 @@ import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
+import androidx.compose.foundation.layout.PaddingValues
+import com.nomoney.ui.button.DestructiveButton
+import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.HeaderCreatePill
+import com.nomoney.ui.button.PrimaryCtaButton
+import com.nomoney.ui.button.TonalButton
+import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.divider.NothingDottedVerticalDivider
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
+import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import com.nomoney.ui.modal.NothingFullScreenForm
@@ -702,7 +709,7 @@ fun AccountsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
-                DiscreetActionPill(
+                CompactActionButton(
                     label = "Transferir",
                     icon = PhosphorIcons.Regular.ArrowsLeftRight,
                     enabled = state.accounts.size >= 2,
@@ -712,7 +719,7 @@ fun AccountsScreen(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                DiscreetActionPill(
+                CompactActionButton(
                     label = "Ajustar",
                     icon = PhosphorIcons.Regular.Sliders,
                     enabled = state.accounts.isNotEmpty(),
@@ -722,7 +729,7 @@ fun AccountsScreen(
                     },
                     modifier = Modifier.weight(1f),
                 )
-                DiscreetActionPill(
+                CompactActionButton(
                     label = sortOrder.label,
                     icon = PhosphorIcons.Regular.ArrowsDownUp,
                     enabled = state.accounts.size >= 2,
@@ -766,24 +773,22 @@ fun AccountsScreen(
                 )
 
                 if (filteredAccounts.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
-                            .padding(spacing.xl),
-                        contentAlignment = Alignment.Center,
+                    GroupedCard(
+                        contentPadding = PaddingValues(spacing.xl),
                     ) {
-                        BasicText(
-                            text = "Sin cuentas en esta moneda",
-                            style = typography.body.copy(color = colors.onSurfaceVariant),
-                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = "Sin cuentas en esta moneda",
+                                style = typography.body.copy(color = colors.onSurfaceVariant),
+                            )
+                        }
                     }
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(NoMoneyTheme.shapes.card)
-                            .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card),
+                    GroupedCard(
+                        contentPadding = PaddingValues(0.dp),
                     ) {
                         filteredAccounts.forEachIndexed { index, item ->
                             if (index > 0) {
@@ -890,21 +895,6 @@ fun AccountsScreen(
         }
     }
 }
-
-@Composable
-private fun DiscreetActionPill(
-    label: String,
-    icon: ImageVector,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) = CompactActionButton(
-    label = label,
-    icon = icon,
-    enabled = enabled,
-    onClick = onClick,
-    modifier = modifier,
-)
 
 /**
  * Vertical-hierarchy row inside the grouped accounts container:
@@ -1134,13 +1124,13 @@ private fun CreateAccountSheetContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        NothingSheetInput(label = "NOMBRE", value = name, placeholder = "Ej. Banco de Venezuela", onValueChange = { name = it })
+        NoMoneyTextField(value = name, onValueChange = { name = it }, label = "NOMBRE", placeholder = "Ej. Banco de Venezuela")
 
-        NothingSheetInput(
-            label = "SIGLAS (OPCIONAL, MÁX. 4)",
+        NoMoneyTextField(
             value = monogram,
-            placeholder = institutionMonogram(name) ?: "Ej. BDV, BIN, ₮",
             onValueChange = { monogram = it.uppercase().take(4) },
+            label = "SIGLAS (OPCIONAL, MÁX. 4)",
+            placeholder = institutionMonogram(name) ?: "Ej. BDV, BIN, ₮",
         )
 
         AccountColorPickerRow(
@@ -1156,7 +1146,7 @@ private fun CreateAccountSheetContent(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 profiles.forEach { profile ->
-                    NothingSelectablePill(
+                    PixelChoiceChip(
                         label = profile.name,
                         selected = selectedProfileId == profile.id,
                         onClick = { selectedProfileId = profile.id },
@@ -1190,7 +1180,7 @@ private fun CreateAccountSheetContent(
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             VisualAccountKind.entries.forEach { kind ->
-                NothingSelectablePill(
+                PixelChoiceChip(
                     label = kind.label,
                     selected = visualKind == kind,
                     onClick = { visualKind = kind },
@@ -1198,12 +1188,12 @@ private fun CreateAccountSheetContent(
             }
         }
 
-        NothingSheetInput(
-            label = "SALDO INICIAL",
+        NoMoneyTextField(
             value = opening,
+            onValueChange = { opening = it },
+            label = "SALDO INICIAL",
             placeholder = "0.00",
             keyboardType = KeyboardType.Decimal,
-            onValueChange = { opening = it },
         )
 
         Row(
@@ -1212,23 +1202,23 @@ private fun CreateAccountSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(text = "ALERTA DE SALDO MÍNIMO", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            NothingSelectablePill(
+            PixelChoiceChip(
                 label = if (alertEnabled) "Activa" else "Desactivada",
                 selected = alertEnabled,
                 onClick = { alertEnabled = !alertEnabled },
             )
         }
         if (alertEnabled) {
-            NothingSheetInput(
-                label = "SALDO MÍNIMO ($currency)",
+            NoMoneyTextField(
                 value = minimumBalance,
+                onValueChange = { minimumBalance = it },
+                label = "SALDO MÍNIMO ($currency)",
                 placeholder = "Ej. 50.00",
                 keyboardType = KeyboardType.Decimal,
-                onValueChange = { minimumBalance = it },
             )
         }
 
-        NothingPrimaryCta(
+        PrimaryCtaButton(
             label = "GUARDAR CUENTA",
             onClick = {
                 onConfirm(
@@ -1243,6 +1233,7 @@ private fun CreateAccountSheetContent(
                     monogram.trim().takeIf { it.isNotEmpty() },
                 )
             },
+            modifier = Modifier.fillMaxWidth(),
         )
 
         Spacer(modifier = Modifier.height(dockClearance))
@@ -1292,27 +1283,28 @@ private fun TransferSheetContent(
             }
         }
 
-        NothingSheetInput(
-            label = "MONTO ORIGEN (${fromAcc?.currency?.value ?: ""})",
+        NoMoneyTextField(
             value = amount,
+            onValueChange = { amount = it },
+            label = "MONTO ORIGEN (${fromAcc?.currency?.value ?: ""})",
             placeholder = "0.00",
             keyboardType = KeyboardType.Decimal,
-            onValueChange = { amount = it },
         )
 
         if (crossCurrency) {
-            NothingSheetInput(
-                label = "MONTO RECIBIDO (${toAcc?.currency?.value ?: ""})",
+            NoMoneyTextField(
                 value = destAmount,
+                onValueChange = { destAmount = it },
+                label = "MONTO RECIBIDO (${toAcc?.currency?.value ?: ""})",
                 placeholder = "0.00",
                 keyboardType = KeyboardType.Decimal,
-                onValueChange = { destAmount = it },
             )
         }
 
-        NothingPrimaryCta(
+        PrimaryCtaButton(
             label = "CONFIRMAR TRANSFERENCIA",
             onClick = { onConfirm(fromId, toId, amount, destAmount.takeIf { crossCurrency }) },
+            modifier = Modifier.fillMaxWidth(),
         )
 
         Spacer(modifier = Modifier.height(dockClearance))
@@ -1357,17 +1349,18 @@ private fun ReconcileSheetContent(
             )
         }
 
-        NothingSheetInput(
-            label = "SALDO REAL ACTUAL",
+        NoMoneyTextField(
             value = realBalance,
+            onValueChange = { realBalance = it },
+            label = "SALDO REAL ACTUAL",
             placeholder = "0.00",
             keyboardType = KeyboardType.Decimal,
-            onValueChange = { realBalance = it },
         )
 
-        NothingPrimaryCta(
+        PrimaryCtaButton(
             label = "AJUSTAR SALDO",
             onClick = { onConfirm(selectedId, realBalance) },
+            modifier = Modifier.fillMaxWidth(),
         )
 
         Spacer(modifier = Modifier.height(dockClearance))
@@ -1427,18 +1420,18 @@ private fun EditAccountSheetContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        NothingSheetInput(
-            label = "NOMBRE",
+        NoMoneyTextField(
             value = name,
-            placeholder = "Nombre de la cuenta",
             onValueChange = { name = it },
+            label = "NOMBRE",
+            placeholder = "Nombre de la cuenta",
         )
 
-        NothingSheetInput(
-            label = "SIGLAS (OPCIONAL, MÁX. 4)",
+        NoMoneyTextField(
             value = monogram,
-            placeholder = institutionMonogram(name) ?: "Ej. BDV, BIN, ₮",
             onValueChange = { monogram = it.uppercase().take(4) },
+            label = "SIGLAS (OPCIONAL, MÁX. 4)",
+            placeholder = institutionMonogram(name) ?: "Ej. BDV, BIN, ₮",
         )
 
         AccountColorPickerRow(
@@ -1470,7 +1463,7 @@ private fun EditAccountSheetContent(
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             VisualAccountKind.entries.forEach { kind ->
-                NothingSelectablePill(
+                PixelChoiceChip(
                     label = kind.label,
                     selected = visualKind == kind,
                     onClick = { visualKind = kind },
@@ -1486,7 +1479,7 @@ private fun EditAccountSheetContent(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 profiles.forEach { profile ->
-                    NothingSelectablePill(
+                    PixelChoiceChip(
                         label = profile.name,
                         selected = selectedProfileId == profile.id,
                         onClick = { selectedProfileId = profile.id },
@@ -1501,23 +1494,23 @@ private fun EditAccountSheetContent(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(text = "ALERTA DE SALDO MÍNIMO", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            NothingSelectablePill(
+            PixelChoiceChip(
                 label = if (alertEnabled) "Activa" else "Desactivada",
                 selected = alertEnabled,
                 onClick = { alertEnabled = !alertEnabled },
             )
         }
         if (alertEnabled) {
-            NothingSheetInput(
-                label = "SALDO MÍNIMO ($currency)",
+            NoMoneyTextField(
                 value = minimumBalance,
+                onValueChange = { minimumBalance = it },
+                label = "SALDO MÍNIMO ($currency)",
                 placeholder = "Ej. 50.00",
                 keyboardType = KeyboardType.Decimal,
-                onValueChange = { minimumBalance = it },
             )
         }
 
-        NothingPrimaryCta(
+        PrimaryCtaButton(
             label = "GUARDAR CAMBIOS",
             onClick = {
                 onSave(
@@ -1531,28 +1524,21 @@ private fun EditAccountSheetContent(
                     monogram.trim().takeIf { it.isNotEmpty() },
                 )
             },
+            modifier = Modifier.fillMaxWidth(),
         )
 
         if (canArchive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(
-                        if (confirmingArchive) (semanticColors.expense.bg ?: colors.primarySoft) else colors.surfaceVariant,
-                        NoMoneyTheme.shapes.pill,
-                    )
-                    .clickable {
-                        if (confirmingArchive) onArchive() else confirmingArchive = true
-                    }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = if (confirmingArchive) "CONFIRMAR ARCHIVADO" else "ARCHIVAR CUENTA",
-                    style = typography.monoLabel.copy(
-                        color = if (confirmingArchive) semanticColors.expense.fg else colors.onSurfaceVariant,
-                    ),
+            if (confirmingArchive) {
+                DestructiveButton(
+                    label = "CONFIRMAR ARCHIVADO",
+                    onClick = onArchive,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else {
+                TonalButton(
+                    label = "ARCHIVAR CUENTA",
+                    onClick = { confirmingArchive = true },
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         } else {
@@ -1623,70 +1609,6 @@ private fun AccountColorPickerRow(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun NothingSelectablePill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) = PixelChoiceChip(label = label, selected = selected, onClick = onClick)
-
-@Composable
-private fun NothingSheetInput(
-    label: String,
-    value: String,
-    placeholder: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    onValueChange: (String) -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        BasicText(text = label, style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            cursorBrush = SolidColor(colors.primary),
-            textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-            decorationBox = { inner ->
-                if (value.isEmpty()) {
-                    BasicText(text = placeholder, style = typography.body.copy(color = colors.onSurface3))
-                }
-                inner()
-            },
-        )
-    }
-}
-
-@Composable
-private fun NothingPrimaryCta(label: String, onClick: () -> Unit) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(NoMoneyTheme.shapes.pill)
-            .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-            .clickable(onClick = onClick)
-            .padding(vertical = spacing.md),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(
-            text = label,
-            style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
-        )
     }
 }
 

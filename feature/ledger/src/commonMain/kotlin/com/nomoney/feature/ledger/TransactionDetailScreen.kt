@@ -52,7 +52,7 @@ import com.nomoney.ui.amount.AmountDisplay
 import com.nomoney.ui.badge.StatusBadge
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.TonalButton
-import com.nomoney.ui.chip.Chip
+import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.detail.DetailRow
 import com.nomoney.ui.icon.NoMoneyIcon
@@ -418,12 +418,7 @@ private fun TransactionDetailFieldsCard(detail: TransactionDetail, modifier: Mod
         add(FieldRow(label = TransactionDetailLabels.DATE_LABEL, value = TransactionDetailLabels.formatDate(detail.occurredAt)))
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(style.surfaceModifier(shape, SurfaceRole.Card))
-            .padding(spacing.md),
-    ) {
+    GroupedCard(modifier = modifier) {
         rows.forEachIndexed { index, row ->
             DetailRow(
                 label = row.label,
@@ -440,6 +435,7 @@ private fun TransactionDetailFieldsCard(detail: TransactionDetail, modifier: Mod
 private fun TransactionDetailTagsRow(tags: List<String>, modifier: Modifier = Modifier) {
     val spacing = NoMoneyTheme.spacing
     val colors = NoMoneyTheme.colors
+    val neutralColors = SemanticColors(fg = colors.onSurfaceVariant, bg = colors.surfaceVariant)
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -448,10 +444,7 @@ private fun TransactionDetailTagsRow(tags: List<String>, modifier: Modifier = Mo
     ) {
         NoMoneyIcon(icon = PhosphorIcons.Regular.Tag, contentDescription = TransactionDetailLabels.TAGS_LABEL, tint = colors.onSurfaceVariant)
         tags.forEach { tag ->
-            // Inert display pill — the same `selected = true, onClick = {}` non-interactive use
-            // `DashboardScreen`'s own month chip already establishes; there is no tag-editing
-            // affordance on a read-only detail screen (design "minus the add-affordance" note).
-            Chip(label = tag, selected = false, onClick = {})
+            StatusBadge(text = tag, colors = neutralColors)
         }
     }
 }
@@ -475,29 +468,25 @@ private fun TransactionDetailStatusCard(
     val semanticColors = NoMoneyTheme.semanticColors
     val neutralColors = SemanticColors(fg = colors.onSurfaceVariant, bg = colors.surfaceVariant)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(style.surfaceModifier(shape, SurfaceRole.Card))
-            .padding(spacing.md),
-        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-    ) {
-        val debtInfo = detail.debtInfo
-        if (debtInfo != null) {
-            TransactionDetailDebtRow(debtInfo = debtInfo, semanticColors = semanticColors, neutralColors = neutralColors)
-            if (detail.archivedAt == null) {
-                TonalButton(
-                    label = if (debtInfo.status == DebtStatus.OPEN) "Marcar como saldada" else "Reabrir deuda",
-                    onClick = onToggleDebtSettled,
-                    modifier = Modifier.fillMaxWidth(),
+    GroupedCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+            val debtInfo = detail.debtInfo
+            if (debtInfo != null) {
+                TransactionDetailDebtRow(debtInfo = debtInfo, semanticColors = semanticColors, neutralColors = neutralColors)
+                if (detail.archivedAt == null) {
+                    TonalButton(
+                        label = if (debtInfo.status == DebtStatus.OPEN) "Marcar como saldada" else "Reabrir deuda",
+                        onClick = onToggleDebtSettled,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            if (detail.reconciliationStatus != ReconciliationStatus.UNRECONCILED) {
+                StatusBadge(
+                    text = TransactionsListLabels.reconciliationLabel(detail.reconciliationStatus),
+                    colors = neutralColors,
                 )
             }
-        }
-        if (detail.reconciliationStatus != ReconciliationStatus.UNRECONCILED) {
-            StatusBadge(
-                text = TransactionsListLabels.reconciliationLabel(detail.reconciliationStatus),
-                colors = neutralColors,
-            )
         }
     }
 }

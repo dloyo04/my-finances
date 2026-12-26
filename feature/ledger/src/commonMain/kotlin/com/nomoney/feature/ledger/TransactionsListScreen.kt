@@ -93,7 +93,7 @@ import com.nomoney.reporting.domain.TransactionAccount
 import com.nomoney.ui.badge.StatusBadge
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.color.onColorFor
-import com.nomoney.ui.chip.Chip
+import com.nomoney.ui.chip.PixelActionChip
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.divider.NothingDottedVerticalDivider
 import com.nomoney.ui.field.NoMoneyTextField
@@ -469,9 +469,9 @@ private fun AccountFilterMenu(
     val motion = NoMoneyTheme.motion
 
     Box(Modifier.onSizeChanged { anchorHeight = it.height }) {
-        Chip(
+        PixelActionChip(
             label = if (selectedIds.isEmpty()) "TODOS LOS BANCOS ▾" else "BANCOS: ${selectedIds.size} ▾",
-            selected = selectedIds.isNotEmpty(),
+            highlighted = selectedIds.isNotEmpty(),
             onClick = { expanded = !expanded },
             modifier = Modifier.semantics { stateDescription = if (expanded) "Expandido" else "Contraído" },
         )

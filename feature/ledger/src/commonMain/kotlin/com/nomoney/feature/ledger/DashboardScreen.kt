@@ -494,26 +494,16 @@ private fun ProfileSwitcherSheetContent(
             }
 
             val valid = newName.trim().isNotEmpty()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(if (valid) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = valid) {
-                        onCreate(newName.trim(), newCurrency)
-                        newName = ""
-                        creating = false
-                    }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "CREAR PERFIL",
-                    style = typography.monoLabel.copy(
-                        color = if (valid) onColorFor(colors.primary) else colors.onSurface3,
-                    ),
-                )
-            }
+            FilledButton(
+                label = "CREAR PERFIL",
+                enabled = valid,
+                onClick = {
+                    onCreate(newName.trim(), newCurrency)
+                    newName = ""
+                    creating = false
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
                 val allActive = activeProfileId == null
@@ -1479,42 +1469,6 @@ private fun DashboardEntryRow(
             ),
             maxLines = 1,
             softWrap = false,
-        )
-    }
-}
-
-@Composable
-private fun QuickHomeActionPill(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    accent: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Column(
-        modifier = modifier
-            .clip(NoMoneyTheme.shapes.card)
-            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.card)
-            .clickable(onClick = onClick)
-            .padding(vertical = spacing.sm, horizontal = spacing.xs),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        NoMoneyIcon(
-            icon = icon,
-            contentDescription = label,
-            tint = accent,
-            size = 18.dp,
-        )
-        BasicText(
-            text = label,
-            style = typography.monoLabel.copy(fontSize = 9.sp, color = colors.onSurface),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

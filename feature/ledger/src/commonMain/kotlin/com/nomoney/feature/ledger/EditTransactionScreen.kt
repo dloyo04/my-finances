@@ -46,8 +46,10 @@ import com.nomoney.ledger.domain.EntryType
 import com.nomoney.money.CurrencyCode
 import com.nomoney.reporting.domain.AccountOption
 import com.nomoney.reporting.domain.CategoryOption
+import androidx.compose.foundation.layout.PaddingValues
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.TextButton
+import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.detail.DetailRow
 import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.icon.NoMoneyIcon
@@ -296,8 +298,9 @@ private fun EditTransactionFieldsCard(
     // Strategy's "transfer form shows account rows non-clickable" requirement.
     val isTransfer = state.entryType == EntryType.TRANSFER
 
-    Column(
-        modifier = modifier.fillMaxWidth().then(style.surfaceModifier(shape, SurfaceRole.Card)).padding(spacing.md),
+    GroupedCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(spacing.md),
     ) {
         AccountPickerRow(accounts = state.accounts, selectedId = form.accountId, clickable = !isTransfer, onSelect = onAccountSelect)
 
@@ -591,21 +594,19 @@ private fun DiscardConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val shape = NoMoneyTheme.shapes.card
 
     Dialog(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(style.surfaceModifier(shape, SurfaceRole.Card))
-                .padding(spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        GroupedCard(
+            contentPadding = PaddingValues(spacing.lg),
         ) {
-            BasicText(text = EditTransactionLabels.DISCARD_TITLE, style = typography.title.copy(color = colors.onSurface))
-            BasicText(text = EditTransactionLabels.DISCARD_MESSAGE, style = typography.body.copy(color = colors.onSurfaceVariant))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.End),
-            ) {
-                TextButton(label = EditTransactionLabels.DISCARD_CANCEL, onClick = onDismiss)
-                FilledButton(label = EditTransactionLabels.DISCARD_CONFIRM, onClick = onConfirm)
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                BasicText(text = EditTransactionLabels.DISCARD_TITLE, style = typography.title.copy(color = colors.onSurface))
+                BasicText(text = EditTransactionLabels.DISCARD_MESSAGE, style = typography.body.copy(color = colors.onSurfaceVariant))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.End),
+                ) {
+                    TextButton(label = EditTransactionLabels.DISCARD_CANCEL, onClick = onDismiss)
+                    FilledButton(label = EditTransactionLabels.DISCARD_CONFIRM, onClick = onConfirm)
+                }
             }
         }
     }

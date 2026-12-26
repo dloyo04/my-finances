@@ -52,10 +52,10 @@ import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
+import com.nomoney.ui.button.CompactActionButton
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.TextButton
-import com.nomoney.ui.chip.Chip
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
@@ -666,7 +666,7 @@ private fun ShoppingListDetailScreen(
                                             .padding(vertical = spacing.xs),
                                     )
                                 } else {
-                                    Chip(
+                                    CompactActionButton(
                                         label = "Precio",
                                         onClick = { editingPriceItemId = item.id },
                                         modifier = Modifier.semantics { contentDescription = "Precio de ${item.name}" },

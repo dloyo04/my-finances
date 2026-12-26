@@ -259,9 +259,10 @@ fun TonalButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     style: SurfaceStyle = LocalSurfaceStyle.current,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
 ) {
-    NoMoneyButton(ButtonVariant.Tonal, label, onClick, enabled, style, modifier = modifier)
+    NoMoneyButton(ButtonVariant.Tonal, label, onClick, enabled, style, leadingIcon = leadingIcon, modifier = modifier)
 }
 
 /**

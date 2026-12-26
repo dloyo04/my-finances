@@ -50,7 +50,7 @@ import com.nomoney.money.CurrencyDefinition
 import com.nomoney.money.Money
 import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.TextButton
-import com.nomoney.ui.chip.Chip
+import com.nomoney.ui.chip.PixelActionChip
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.form.rememberDatePickerLauncher
@@ -432,21 +432,21 @@ fun DebtMovementFormScreen(
                         verticalArrangement = Arrangement.spacedBy(spacing.xs),
                     ) {
                         if (!suggestedDailyRate.isNullOrBlank()) {
-                            Chip(
+                            PixelActionChip(
                                 label = "Tasa del día · $suggestedDailyRate",
-                                selected = draft.rate == suggestedDailyRate,
+                                highlighted = draft.rate == suggestedDailyRate,
+                                enabled = !busy,
                                 onClick = {
-                                    if (!busy) onDraftChange(changeDebtRate(draft, suggestedDailyRate))
+                                    onDraftChange(changeDebtRate(draft, suggestedDailyRate))
                                 },
                             )
                         }
-                        Chip(
+                        PixelActionChip(
                             label = if (draft.commitmentAmount.isNotEmpty()) "Equivalente aplicado" else "Aplicar equivalente",
-                            selected = draft.commitmentAmount.isNotEmpty(),
+                            highlighted = draft.commitmentAmount.isNotEmpty(),
+                            enabled = !busy && expected != null,
                             onClick = {
-                                if (!busy && expected != null) {
-                                    onDraftChange(confirmDebtEquivalent(draft, commitment, accounts))
-                                }
+                                onDraftChange(confirmDebtEquivalent(draft, commitment, accounts))
                             },
                         )
                     }
