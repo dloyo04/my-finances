@@ -1,5 +1,7 @@
 package com.nomoney.android.ingestion
 
+import com.nomoney.ui.loading.MatrixLoading
+import com.nomoney.ui.loading.MatrixScanner
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -10,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +37,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
+private enum class ImportWork { Csv, Document, Drafts }
+
 @Composable
 fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) {
     val context = LocalContext.current
@@ -48,7 +53,8 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
     var accountId by remember(profileId) { mutableStateOf<String?>(null) }
     var loaded by remember(profileId) { mutableStateOf<LoadedStatement?>(null) }
     var result by remember(profileId) { mutableStateOf<String?>(null) }
-    var busy by remember(profileId) { mutableStateOf(false) }
+    var work by remember(profileId) { mutableStateOf<ImportWork?>(null) }
+    val busy = work != null
     val hidden = LocalPrivacyHidden.current
     val spacing = NoMoneyTheme.spacing
     val colors = NoMoneyTheme.colors
@@ -56,7 +62,7 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
     val motion = NoMoneyTheme.motion
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        busy = true
+        work = ImportWork.Csv
         loaded = null
         accountId = null
         result = null
@@ -68,7 +74,7 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
             } catch (error: Exception) {
                 result = error.message ?: "No se pudo leer el estado de cuenta"
             } finally {
-                busy = false
+                work = null
             }
         }
     }
@@ -78,7 +84,7 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
         if (uri == null || selected == null || selected.profileId != profileConfig.activeProfileId) {
             return@rememberLauncherForActivityResult
         }
-        busy = true
+        work = ImportWork.Document
         loaded = null
         result = null
         scope.launch {
@@ -93,12 +99,19 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                 result = error.message ?: "No se pudo leer el documento"
             } catch (_: Exception) {
                 result = "No se pudo reconocer el estado de cuenta. Prueba una captura nítida o CSV."
-            } finally { busy = false }
+            } finally { work = null }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         BasicText("IMPORTAR ESTADO DE CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
         BasicText("CSV, PDF o captura · Reconocimiento local · Revisa cada movimiento antes de guardar.", style = typography.body)
+        when (work) {
+            ImportWork.Document -> MatrixScanner("LEYENDO DOCUMENTO")
+            ImportWork.Csv -> MatrixLoading(label = "LEYENDO CSV", modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+            ImportWork.Drafts -> MatrixLoading(label = "PREPARANDO BORRADORES", modifier = androidx.compose.ui.Modifier.fillMaxWidth())
+            null -> Unit
+        }
+
         if (profileId == null) {
             BasicText("Selecciona un perfil para importar.", style = typography.body)
         } else {
@@ -151,7 +164,7 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                             statement.preview.rows.all { it.currency == chosen.currency.value },
                         onClick = {
                             val account = chosen ?: return@FilledButton
-                            busy = true
+                            work = ImportWork.Drafts
                             scope.launch {
                                 try {
                                     val candidates = withContext(Dispatchers.IO) {
@@ -169,7 +182,7 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                                     throw cancelled
                                 } catch (error: Exception) {
                                     result = error.message ?: "No se pudo preparar el archivo"
-                                } finally { busy = false }
+                                } finally { work = null }
                             }
                         },
                     )
@@ -177,7 +190,6 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                 }
             }
         }
-        if (busy) BasicText("Procesando…", style = typography.body)
         result?.let { BasicText(it, style = typography.body) }
     }
 }

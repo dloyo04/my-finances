@@ -1,5 +1,6 @@
 package com.nomoney.feature.backup
 
+import com.nomoney.ui.loading.MatrixLoading
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,6 +123,8 @@ fun BackupScreen(
             }
         }
 
+        if (state.isBusy) MatrixLoading("PROCESANDO ARCHIVO", Modifier.fillMaxWidth())
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -155,7 +158,7 @@ fun BackupScreen(
                     size = 16.dp,
                 )
                 BasicText(
-                    text = if (state.isBusy) "PROCESANDO..." else "EXPORTAR RESPALDO JSON",
+                    text = "EXPORTAR RESPALDO JSON",
                     style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
                 )
             }

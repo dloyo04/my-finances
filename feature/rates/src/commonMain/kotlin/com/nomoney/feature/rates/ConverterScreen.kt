@@ -1,5 +1,10 @@
 package com.nomoney.feature.rates
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.nomoney.ui.loading.MatrixOrbit
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -215,12 +220,19 @@ fun ConverterScreen(
                             .clickable(enabled = !state.isSyncing, onClick = onRefresh),
                         contentAlignment = Alignment.Center,
                     ) {
-                        NoMoneyIcon(
-                            icon = PhosphorIcons.Regular.ArrowsClockwise,
-                            contentDescription = "Actualizar tasas",
-                            tint = if (state.isSyncing) colors.primary else colors.onSurface,
-                            size = 16.dp,
-                        )
+                        if (state.isSyncing) {
+                            MatrixOrbit(Modifier.size(spacing.xl).semantics {
+                                contentDescription = "Actualizando tasas"
+                                progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                            })
+                        } else {
+                            NoMoneyIcon(
+                                icon = PhosphorIcons.Regular.ArrowsClockwise,
+                                contentDescription = "Actualizar tasas",
+                                tint = colors.onSurface,
+                                size = 16.dp,
+                            )
+                        }
                     }
                 }
             }

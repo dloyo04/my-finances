@@ -1,5 +1,7 @@
 package com.nomoney.feature.ledger
 
+import com.nomoney.ui.loading.MatrixLoading
+import com.nomoney.ui.loading.rememberMatrixArrival
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -153,6 +155,7 @@ fun TransactionsListScreen(
     onBack: (() -> Unit)? = null,
 ) {
     var viewMode by rememberSaveable { mutableStateOf(MovementsViewMode.LIST) }
+    val loadingArrival = rememberMatrixArrival(state == TransactionsListUiState.Loading)
 
     Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         if (onBack != null) {
@@ -169,7 +172,7 @@ fun TransactionsListScreen(
             )
         }
         when (state) {
-            TransactionsListUiState.Loading -> Box(modifier = Modifier.weight(1f).fillMaxSize())
+            TransactionsListUiState.Loading -> MatrixLoading("Cargando movimientos", Modifier.weight(1f).fillMaxSize())
             TransactionsListUiState.EmptyNoData -> TransactionsListEmptyNoDataState(
                 onAddEntry = onAddEntry,
                 modifier = Modifier.weight(1f),
@@ -191,7 +194,7 @@ fun TransactionsListScreen(
                 onClearAccounts = onClearAccounts,
                 onClearFilters = onClearFilters,
                 onEntryClick = onEntryClick,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(loadingArrival),
             )
             is TransactionsListUiState.EmptySearch -> TransactionsListSearchableState(
                 state = state,
@@ -209,7 +212,7 @@ fun TransactionsListScreen(
                 onClearAccounts = onClearAccounts,
                 onClearFilters = onClearFilters,
                 onEntryClick = onEntryClick,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(loadingArrival),
             )
         }
     }

@@ -68,6 +68,7 @@ data class QuickEntryUiState(
     val categories: List<Category> = emptyList(),
     val selectedCategoryId: String? = null,
     val suggestedCategoryIds: List<String> = emptyList(),
+    val isSuggestingCategories: Boolean = false,
     val review: QuickEntryReview? = null,
     val splitAllocations: List<QuickEntrySplitDraft> = emptyList(),
     val tags: List<String> = emptyList(),

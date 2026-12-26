@@ -1,5 +1,9 @@
 package com.nomoney.android.shell
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -336,6 +340,7 @@ fun NoMoneyShell(
     modifier: Modifier = Modifier,
 ) {
     val spacing = NoMoneyTheme.spacing
+    val motion = NoMoneyTheme.motion
     val backStackEntry by navController.currentBackStackEntryAsState()
     var moreMenuOpen by rememberSaveable { mutableStateOf(false) }
     var pendingAccountsCurrency by rememberSaveable { mutableStateOf<String?>(null) }
@@ -382,6 +387,12 @@ fun NoMoneyShell(
             navController = navController,
             startDestination = DashboardRoute,
             modifier = Modifier.fillMaxSize(),
+            enterTransition = { fadeIn(tween(motion.standard, easing = motion.enter)) +
+                slideInVertically(tween(motion.standard, easing = motion.enter)) { it / 24 } },
+            exitTransition = { fadeOut(tween(motion.quick, easing = motion.exit)) },
+            popEnterTransition = { fadeIn(tween(motion.standard, easing = motion.enter)) +
+                slideInVertically(tween(motion.standard, easing = motion.enter)) { -it / 24 } },
+            popExitTransition = { fadeOut(tween(motion.quick, easing = motion.exit)) },
         ) {
             composable<DashboardRoute> {
                 dashboard(
