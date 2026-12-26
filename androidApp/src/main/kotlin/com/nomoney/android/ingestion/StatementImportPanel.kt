@@ -1,5 +1,7 @@
 package com.nomoney.android.ingestion
 
+import com.nomoney.ui.chip.PixelSelectionRow
+import com.nomoney.ui.chip.PixelSelectionList
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -104,9 +106,11 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
             BasicText("Formato: date,description,amount,currency,reference (opcional). Fecha AAAA-MM-DD; gastos negativos, ingresos positivos.", style = typography.caption)
             if (loaded == null) {
                 BasicText("PDF / captura: confirma la cuenta y la moneda del documento. Fechas DD/MM/AAAA o AAAA-MM-DD.", style = typography.caption)
-                scoped.forEach { account ->
-                    TextButton(label = (if (accountId == account.id) "✓ " else "") + account.name + " · " + account.currency.value,
-                        onClick = { accountId = account.id }, enabled = !busy)
+                if (scoped.isNotEmpty()) PixelSelectionList {
+                    scoped.forEach { account ->
+                        PixelSelectionRow(title = account.name, trailingMeta = account.currency.value,
+                            selected = accountId == account.id, onClick = { accountId = account.id }, enabled = !busy)
+                    }
                 }
                 val documentSource = scoped.firstOrNull { it.id == accountId }
                 TextButton("Elegir PDF o captura", onClick = {
@@ -129,12 +133,15 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                         BasicText("Reconocimiento visual. Los errores de lectura pueden alterar fechas e importes: compara todos los borradores con el documento. Si hay filas ambiguas, usa un recorte más claro o CSV.", style = typography.caption)
                     }
                     BasicText("Cuenta del estado", style = typography.label)
-                    scoped.filter { account ->
+                    val eligibleAccounts = scoped.filter { account ->
                         (statement.documentAccountId == null || statement.documentAccountId == account.id) &&
                             statement.preview.rows.all { it.currency == account.currency.value }
-                    }.forEach { account ->
-                        TextButton(label = (if (accountId == account.id) "✓ " else "") + account.name + " · " + account.currency.value,
-                            onClick = { accountId = account.id }, enabled = !busy)
+                    }
+                    if (eligibleAccounts.isNotEmpty()) PixelSelectionList {
+                        eligibleAccounts.forEach { account ->
+                            PixelSelectionRow(title = account.name, trailingMeta = account.currency.value,
+                                selected = accountId == account.id, onClick = { accountId = account.id }, enabled = !busy)
+                        }
                     }
                     val chosen = scoped.firstOrNull { it.id == accountId &&
                         (statement.documentAccountId == null || statement.documentAccountId == it.id) }

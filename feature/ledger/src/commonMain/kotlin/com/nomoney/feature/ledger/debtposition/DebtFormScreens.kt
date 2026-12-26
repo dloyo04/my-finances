@@ -1,5 +1,7 @@
 package com.nomoney.feature.ledger.debtposition
 
+import com.nomoney.ui.chip.PixelSelectionRow
+import com.nomoney.ui.chip.PixelSelectionList
 import com.nomoney.money.MoneyDisplayFormatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -339,16 +341,13 @@ fun DebtMovementFormScreen(
                 if (accounts.isEmpty()) {
                     BasicText("No hay cuentas disponibles.", style = typography.body.copy(color = colors.onSurfaceVariant))
                 } else {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
-                    ) {
+                    PixelSelectionList {
                         accounts.forEach { option ->
-                            val selected = option.id == draft.accountId
-                            Chip(
-                                label = "${option.name} (${option.currency.value})",
-                                selected = selected,
+                            PixelSelectionRow(
+                                title = option.name,
+                                trailingMeta = option.currency.value,
+                                selected = option.id == draft.accountId,
+                                enabled = !busy,
                                 onClick = {
                                     if (!busy) {
                                         val selectedDraft = selectDebtAccount(draft, account, option, commitment.promised.currency)

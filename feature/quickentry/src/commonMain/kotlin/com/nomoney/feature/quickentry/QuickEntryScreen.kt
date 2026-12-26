@@ -1,5 +1,7 @@
 package com.nomoney.feature.quickentry
 
+import com.nomoney.ui.chip.PixelChoiceChip
+import com.nomoney.ui.chip.PixelActionChip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -701,16 +703,16 @@ fun QuickEntryScreen(
                         ) {
                             if (state.debtEnabled) {
                                 val dirLabel = if (state.debtDirection == DebtDirection.OWED_TO_ME) "ME DEBE" else "DEBO A"
-                                GrayDotChip(
+                                PixelActionChip(
                                     label = "$dirLabel · ${state.debtCounterparty.ifBlank { "—" }}",
-                                    selected = true,
+                                    highlighted = true,
                                     onClick = { activeSheet = QuickEntrySheet.DebtPicker },
                                 )
                             }
                             state.tags.forEach { tag ->
-                                GrayDotChip(
+                                PixelActionChip(
                                     label = "#$tag ×",
-                                    selected = true,
+                                    highlighted = true,
                                     onClick = { onRemoveTag(tag) },
                                 )
                             }
@@ -1120,33 +1122,7 @@ private fun ActionToolbarChip(
     label: String,
     highlighted: Boolean,
     onClick: () -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Row(
-        modifier = Modifier
-            .clip(NoMoneyTheme.shapes.pill)
-            .background(if (highlighted) colors.surface3.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NoMoneyIcon(
-            icon = icon,
-            contentDescription = null,
-            tint = if (highlighted) colors.primary else colors.onSurfaceVariant,
-            size = 14.dp,
-        )
-        BasicText(
-            text = label,
-            style = typography.caption.copy(color = if (highlighted) colors.onSurface else colors.onSurfaceVariant),
-            maxLines = 1,
-        )
-    }
-}
+) = PixelActionChip(label = label, highlighted = highlighted, onClick = onClick, icon = icon)
 
 @Composable
 private fun CategorySearchAndCreateSheet(
@@ -1506,30 +1482,8 @@ private fun GrayDotChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Row(
-        modifier = Modifier
-            .clip(NoMoneyTheme.shapes.pill)
-            .background(if (selected) colors.surface3 else colors.surface, NoMoneyTheme.shapes.pill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (selected) {
-            Box(modifier = Modifier.size(5.dp).background(colors.primary, CircleShape))
-        }
-        BasicText(
-            text = label,
-            style = typography.caption.copy(color = if (selected) colors.onSurface else colors.onSurfaceVariant),
-            maxLines = 1,
-        )
-    }
-}
+    multiple: Boolean = false,
+) = PixelChoiceChip(label = label, selected = selected, onClick = onClick, multiple = multiple)
 
 private fun currencySymbolFor(code: String): String = when (code) {
     "VES" -> "Bs."
@@ -1655,7 +1609,7 @@ private fun TagsPickerSheet(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 activeTags.forEach { tag ->
-                    GrayDotChip(label = "#$tag ×", selected = true, onClick = { onRemoveTag(tag) })
+                    PixelActionChip(label = "#$tag ×", highlighted = true, onClick = { onRemoveTag(tag) })
                 }
             }
         }
@@ -1671,6 +1625,7 @@ private fun TagsPickerSheet(
                     GrayDotChip(
                         label = "#$tag",
                         selected = selected,
+                        multiple = true,
                         onClick = { if (selected) onRemoveTag(tag) else onAddTag(tag) },
                     )
                 }
@@ -1688,6 +1643,7 @@ private fun TagsPickerSheet(
                     GrayDotChip(
                         label = "#$sug",
                         selected = selected,
+                        multiple = true,
                         onClick = { if (selected) onRemoveTag(sug) else onAddTag(sug) },
                     )
                 }

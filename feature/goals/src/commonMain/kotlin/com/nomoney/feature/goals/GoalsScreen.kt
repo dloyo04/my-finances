@@ -1,5 +1,7 @@
 package com.nomoney.feature.goals
 
+import com.nomoney.ui.chip.PixelSelectionRow
+import com.nomoney.ui.chip.PixelSelectionList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -956,26 +958,10 @@ private fun CreateGoalSheetContent(
 
         if (isLinkedMode && accounts.isNotEmpty()) {
             BasicText(text = "CUENTA VINCULADA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
+            PixelSelectionList {
                 accounts.forEach { acc ->
-                    val selected = acc.id == selectedAccountId
-                    Box(
-                        modifier = Modifier
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.primary else colors.surfaceVariant)
-                            .clickable { selectedAccountId = acc.id }
-                            .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    ) {
-                        BasicText(
-                            text = "${acc.name} (${acc.currency.value})",
-                            style = typography.label.copy(
-                                color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                            ),
-                        )
-                    }
+                    PixelSelectionRow(title = acc.name, trailingMeta = acc.currency.value,
+                        selected = acc.id == selectedAccountId, onClick = { selectedAccountId = acc.id })
                 }
             }
         } else {

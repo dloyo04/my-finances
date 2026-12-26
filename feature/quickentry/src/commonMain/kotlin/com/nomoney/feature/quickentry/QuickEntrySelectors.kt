@@ -1,11 +1,12 @@
 package com.nomoney.feature.quickentry
 
+import com.nomoney.ui.chip.PixelSelectionRow
+import com.nomoney.ui.chip.PixelIndicator
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -85,9 +85,7 @@ internal fun QuickEntrySelectorToggle(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
-                if (expanded) {
-                    Box(modifier = Modifier.size(spacing.xs).background(colors.primary, CircleShape))
-                }
+                if (expanded) PixelIndicator(true)
                 BasicText(
                     text = label,
                     style = typography.monoLabel.copy(
@@ -221,55 +219,5 @@ internal fun QuickEntryDropdownOptionRow(
     leadingPrefix: String? = null,
     trailingMeta: String? = null,
     indented: Boolean = false,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = if (indented) spacing.md else 0.dp)
-            .clip(NoMoneyTheme.shapes.pill)
-            .background(if (selected) colors.surface3 else colors.surface, NoMoneyTheme.shapes.pill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (leadingPrefix != null) {
-                BasicText(
-                    text = leadingPrefix,
-                    style = typography.caption.copy(color = colors.onSurfaceVariant),
-                )
-            }
-            BasicText(
-                text = title,
-                style = typography.bodyStrong.copy(
-                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                ),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (trailingMeta != null) {
-                BasicText(
-                    text = trailingMeta,
-                    style = typography.monoLabel.copy(color = colors.onSurface3),
-                )
-            }
-            if (selected) {
-                Box(modifier = Modifier.size(spacing.sm).background(colors.primary, CircleShape))
-            }
-        }
-    }
-}
+) = PixelSelectionRow(title, selected, onClick, leadingPrefix = leadingPrefix,
+    trailingMeta = trailingMeta, indented = indented)

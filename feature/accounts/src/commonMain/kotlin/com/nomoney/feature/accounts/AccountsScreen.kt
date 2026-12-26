@@ -1,5 +1,8 @@
 package com.nomoney.feature.accounts
 
+import com.nomoney.ui.chip.PixelSelectionRow
+import com.nomoney.ui.chip.PixelSelectionList
+import com.nomoney.ui.chip.PixelChoiceChip
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1333,32 +1336,18 @@ private fun TransferSheetContent(
         BasicText(text = "Transferir / Cambio", style = typography.title.copy(color = colors.onSurface))
 
         BasicText(text = "DESDE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
+        PixelSelectionList {
             accounts.forEach { item ->
-                NothingSelectablePill(
-                    label = item.account.name,
-                    selected = item.account.id == fromId,
-                    onClick = { fromId = item.account.id },
-                )
+                PixelSelectionRow(title = item.account.name, trailingMeta = item.account.currency.value,
+                    selected = item.account.id == fromId, onClick = { fromId = item.account.id })
             }
         }
 
         BasicText(text = "HACIA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
+        PixelSelectionList {
             accounts.forEach { item ->
-                NothingSelectablePill(
-                    label = item.account.name,
-                    selected = item.account.id == toId,
-                    onClick = { toId = item.account.id },
-                )
+                PixelSelectionRow(title = item.account.name, trailingMeta = item.account.currency.value,
+                    selected = item.account.id == toId, onClick = { toId = item.account.id })
             }
         }
 
@@ -1412,17 +1401,10 @@ private fun ReconcileSheetContent(
         BasicText(text = "Ajuste rápido", style = typography.title.copy(color = colors.onSurface))
 
         BasicText(text = "CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(spacing.sm),
-        ) {
+        PixelSelectionList {
             accounts.forEach { item ->
-                NothingSelectablePill(
-                    label = item.account.name,
-                    selected = item.account.id == selectedId,
-                    onClick = { selectedId = item.account.id },
-                )
+                PixelSelectionRow(title = item.account.name, trailingMeta = item.account.currency.value,
+                    selected = item.account.id == selectedId, onClick = { selectedId = item.account.id })
             }
         }
 
@@ -1708,31 +1690,7 @@ private fun NothingSelectablePill(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Row(
-        modifier = Modifier
-            .clip(NoMoneyTheme.shapes.pill)
-            .background(if (selected) colors.surface3.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-            .clickable(onClick = onClick)
-            .padding(horizontal = spacing.md, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (selected) {
-            Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
-        }
-        BasicText(
-            text = label,
-            style = typography.caption.copy(color = if (selected) colors.onSurface else colors.onSurfaceVariant),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
+) = PixelChoiceChip(label = label, selected = selected, onClick = onClick)
 
 @Composable
 private fun NothingSheetInput(

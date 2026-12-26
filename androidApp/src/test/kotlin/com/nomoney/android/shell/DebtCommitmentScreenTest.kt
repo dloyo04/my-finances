@@ -113,11 +113,11 @@ class DebtCommitmentScreenTest {
             }
         }
 
-        compose.onNodeWithText("Banco VES (VES)").performClick()
+        compose.onNodeWithText("Banco VES").performClick()
         compose.onNodeWithText("0.025").performScrollTo().assertIsDisplayed()
         assertEquals("0.025", draft.rate)
 
-        compose.onNodeWithText("Efectivo USD (USD)").performScrollTo().performClick()
+        compose.onNodeWithText("Efectivo USD").performScrollTo().performClick()
         compose.onNodeWithText("0.025").assertDoesNotExist()
         assertEquals("", draft.rate)
     }
