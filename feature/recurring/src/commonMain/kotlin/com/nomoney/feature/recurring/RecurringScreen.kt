@@ -1,5 +1,7 @@
 package com.nomoney.feature.recurring
 
+import com.nomoney.ui.chip.PixelSelectionRow
+import com.nomoney.ui.chip.PixelSelectionList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -967,29 +969,10 @@ private fun CreateRecurringSheetContent(
                         text = "CUENTA DE PAGO",
                         style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                    ) {
-                        accounts.forEach { acc ->
-                            val selected = acc.id == selectedAccountId
-                            Box(
-                                modifier = Modifier
-                                    .clip(shapes.pill)
-                                    .background(
-                                        if (selected) colors.primary.copy(alpha = 0.70f)
-                                        else colors.surfaceVariant.copy(alpha = 0.40f),
-                                    )
-                                    .clickable { selectedAccountId = acc.id }
-                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
-                            ) {
-                                BasicText(
-                                    text = "${acc.name} (${acc.currency.value})",
-                                    style = typography.caption.copy(
-                                        color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                                    ),
-                                )
-                            }
+                    PixelSelectionList {
+                        accounts.forEach { account ->
+                            PixelSelectionRow(title = account.name, trailingMeta = account.currency.value,
+                                selected = account.id == selectedAccountId, onClick = { selectedAccountId = account.id })
                         }
                     }
                 }
@@ -1098,26 +1081,10 @@ private fun CreateRecurringSheetContent(
             }
 
             BasicText(text = "CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(spacing.sm),
-            ) {
-                accounts.forEach { acc ->
-                    val selected = acc.id == selectedAccountId
-                    Box(
-                        modifier = Modifier
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.primary else colors.surfaceVariant)
-                            .clickable { selectedAccountId = acc.id }
-                            .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    ) {
-                        BasicText(
-                            text = "${acc.name} (${acc.currency.value})",
-                            style = typography.label.copy(
-                                color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                            ),
-                        )
-                    }
+            PixelSelectionList {
+                accounts.forEach { account ->
+                    PixelSelectionRow(title = account.name, trailingMeta = account.currency.value,
+                        selected = account.id == selectedAccountId, onClick = { selectedAccountId = account.id })
                 }
             }
 

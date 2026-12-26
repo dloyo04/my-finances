@@ -1,5 +1,7 @@
 package com.nomoney.feature.ledger
 
+import com.nomoney.ui.chip.PixelSelectionRow
+import com.nomoney.ui.chip.PixelSelectionList
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -564,26 +566,16 @@ private fun ExpandablePickerPanel(expanded: Boolean, content: @Composable () -> 
 /**
  * The picker's own option list — plain clickable text rows, not another [DetailRow]: a
  * selectable list item is a different shape (one value, no label) than a known field's
- * label/value pair, and no reusable list-item component exists in `core/ui` today to reuse
- * instead (Golden Rule 13 only requires reuse where an equivalent component already exists).
+ * label/value pair, so the shared pixel selection list carries the choice semantics.
  */
 @Composable
 private fun <T> PickerOptionsList(options: List<Pair<T, String>>, selectedId: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val spacing = NoMoneyTheme.spacing
     val colors = NoMoneyTheme.colors
-    val typography = NoMoneyTheme.typography
-
     Column(modifier = modifier) {
-        Column(modifier = Modifier.padding(start = spacing.md, bottom = spacing.sm)) {
+        PixelSelectionList(Modifier.padding(start = spacing.md, bottom = spacing.sm)) {
             options.forEach { (id, label) ->
-                BasicText(
-                    text = label,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onSelect(id) }
-                        .padding(vertical = spacing.xs),
-                    style = typography.body.copy(color = if (id == selectedId) colors.primary else colors.onSurface),
-                )
+                PixelSelectionRow(title = label, selected = id == selectedId, onClick = { onSelect(id) })
             }
         }
         Box(modifier = Modifier.fillMaxWidth().height(pickerDividerThickness).background(colors.outlineSoft))

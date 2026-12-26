@@ -1,170 +1,84 @@
 package com.nomoney.ui.button
 
-import com.nomoney.designsystem.color.NoMoneyColors
-import com.nomoney.designsystem.color.NoMoneySemanticColors
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import com.nomoney.designsystem.color.darkNoMoneyColors
 import com.nomoney.designsystem.color.darkNoMoneySemanticColors
 import com.nomoney.designsystem.color.lightNoMoneyColors
 import com.nomoney.designsystem.color.lightNoMoneySemanticColors
-import com.nomoney.designsystem.surface.SurfaceRole
-import com.nomoney.ui.color.onColorFor
+import com.nomoney.ui.color.relativeLuminance
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
-/**
- * The two themes as matched pairs. Surface roles and semantic roles have to
- * come from the SAME theme — pairing a light palette with dark semantics would
- * measure a combination the app never renders.
- */
-private val themes: List<Pair<NoMoneyColors, NoMoneySemanticColors>> = listOf(
-    lightNoMoneyColors to lightNoMoneySemanticColors,
-    darkNoMoneyColors to darkNoMoneySemanticColors,
-)
+private val themes = listOf(lightNoMoneyColors to lightNoMoneySemanticColors, darkNoMoneyColors to darkNoMoneySemanticColors)
+private fun contrast(a: Color, b: Color): Float {
+    val l1 = a.relativeLuminance()
+    val l2 = b.relativeLuminance()
+    return (max(l1, l2) + 0.05f) / (min(l1, l2) + 0.05f)
+}
 
 class NoMoneyButtonPaintTest {
-    @Test
-    fun `Filled Button role follows primary contrast on both glass and solid`() {
+    @Test fun `primary places the accent only at the perimeter`() {
         for ((colors, semantic) in themes) {
-            val glassPaint = buttonPaint(
-                variant = ButtonVariant.Filled,
-                role = SurfaceRole.Button,
-                colors = colors,
-                semanticColors = semantic,
-                onGlass = true,
-            )
-            val solidPaint = buttonPaint(
-                variant = ButtonVariant.Filled,
-                role = SurfaceRole.Button,
-                colors = colors,
-                semanticColors = semantic,
-                onGlass = false,
-            )
-
-            assertEquals(onColorFor(colors.primary), glassPaint.content)
-            assertEquals(onColorFor(colors.primary), solidPaint.content)
+            val paint = buttonPaint(ButtonVariant.Filled, colors, semantic)
+            assertEquals(colors.background, paint.fill)
+            assertEquals(colors.primary, paint.dot)
+            assertEquals(colors.onSurface, paint.content)
         }
     }
 
-    @Test
-    fun `Filled Card role content follows primary contrast in both themes`() {
+    @Test fun `neutral secondary dots distinguish quieter actions`() {
         for ((colors, semantic) in themes) {
-            val paint = buttonPaint(
-                variant = ButtonVariant.Filled,
-                role = SurfaceRole.Card,
-                colors = colors,
-                semanticColors = semantic,
-                onGlass = true,
-            )
-
-            assertEquals(onColorFor(colors.primary), paint.content)
+            val primary = buttonPaint(ButtonVariant.Filled, colors, semantic)
+            val tonal = buttonPaint(ButtonVariant.Tonal, colors, semantic)
+            val outline = buttonPaint(ButtonVariant.Outlined, colors, semantic)
+            assertEquals(colors.onSurface3, tonal.dot)
+            assertEquals(colors.onSurface3, outline.dot)
+            assertNotEquals(primary.dot, tonal.dot)
+            assertNotEquals(tonal.fill, outline.fill)
         }
     }
 
-    @Test
-    fun `Destructive content follows the destructive fill's contrast in both themes`() {
-        // The destructive red is DARK in light theme and LIGHT in dark, so a
-        // fixed white label is unreadable in one of them. Resolving through
-        // `onColorFor` is what makes the variant work in both, and this is the
-        // assertion that fails if someone hardcodes the label colour.
+    @Test fun `destructive and explicit money roles remain distinct accents`() {
         for ((colors, semantic) in themes) {
-            val paint = buttonPaint(
-                variant = ButtonVariant.Destructive,
-                role = SurfaceRole.Button,
-                colors = colors,
-                semanticColors = semantic,
-                onGlass = false,
-            )
-
-            assertEquals(onColorFor(semantic.destructive.fg), paint.content)
-        }
-    }
-
-    @Test
-    fun `Destructive is painted differently from Filled so the two never look alike`() {
-        // If the variant ever resolved to primary, every archive confirmation
-        // in the app would quietly become an ordinary button — the exact
-        // failure the variant was added to prevent, and invisible in a test
-        // that only checked Destructive against itself.
-        for ((colors, semantic) in themes) {
-            assertNotEquals(
-                colors.primary,
-                semantic.destructive.fg,
-                "the destructive fill collapsed into primary",
-            )
-        }
-    }
-
-    @Test
-    fun `Destructive draws no border because the fill alone carries it`() {
-        for ((colors, semantic) in themes) {
-            val paint = buttonPaint(
-                variant = ButtonVariant.Destructive,
-                role = SurfaceRole.Button,
-                colors = colors,
-                semanticColors = semantic,
-                onGlass = false,
-            )
-
-            assertEquals(null, paint.border)
-        }
-    }
-
-    @Test
-    fun `a tinted Filled button reads its label from the tint's own contrast`() {
-        // Not from primary's: the entry form tints its save button per type, and
-        // a tint light enough to need a dark label must not inherit primary's.
-        for ((colors, semantic) in themes) {
+            val destructive = buttonPaint(ButtonVariant.Destructive, colors, semantic)
+            assertEquals(semantic.destructive.fg, destructive.dot)
+            val custom = semantic.copy(destructive = semantic.destructive.copy(fg = colors.onSurface))
+            assertEquals(colors.onSurface, buttonPaint(ButtonVariant.Destructive, colors, custom).dot)
             for (tint in listOf(semantic.income.fg, semantic.expense.fg, semantic.transfer.fg)) {
-                val paint = buttonPaint(
-                    variant = ButtonVariant.Filled,
-                    role = SurfaceRole.Card,
-                    colors = colors,
-                    semanticColors = semantic,
-                    onGlass = false,
-                    tint = tint,
-                )
-
-                assertEquals(onColorFor(tint), paint.content)
+                val tinted = buttonPaint(ButtonVariant.Filled, colors, semantic, tint)
+                assertEquals(tint, tinted.dot)
+                assertEquals(colors.background, tinted.fill)
+                assertEquals(colors.onSurface, tinted.content)
             }
         }
     }
 
-    @Test
-    fun `a tinted Filled button is filled with the tint and an untinted one with primary`() {
+    @Test fun `text stays unframed and retains explicit tint`() {
         for ((colors, semantic) in themes) {
-            val tint = semantic.transfer.fg
-
-            assertEquals(tint, buttonFillTint(ButtonVariant.Filled, colors, semantic, tint))
-            assertEquals(colors.primary, buttonFillTint(ButtonVariant.Filled, colors, semantic, tint = null))
-            assertNotEquals(colors.primary, tint, "the tint collapsed into primary")
+            val paint = buttonPaint(ButtonVariant.Text, colors, semantic, semantic.expense.fg)
+            assertNull(paint.fill)
+            assertNull(paint.dot)
+            assertEquals(semantic.expense.fg, paint.content)
+            assertEquals(colors.onSurface, buttonPaint(ButtonVariant.Text, colors, semantic).content)
         }
     }
 
-    @Test
-    fun `a tinted Text button takes the tint as its label colour and an untinted one stays neutral`() {
+    @Test fun `enabled labels and perimeter contrast remain legible in both themes`() {
         for ((colors, semantic) in themes) {
-            val tint = semantic.expense.fg
-            val tinted = buttonPaint(ButtonVariant.Text, SurfaceRole.Card, colors, semantic, onGlass = false, tint = tint)
-            val plain = buttonPaint(ButtonVariant.Text, SurfaceRole.Card, colors, semantic, onGlass = false)
-
-            assertEquals(tint, tinted.content)
-            assertEquals(colors.onSurface, plain.content)
-        }
-    }
-
-    @Test
-    fun `a tint changes nothing for a variant that does not take one`() {
-        for ((colors, semantic) in themes) {
-            val tint = semantic.income.fg
-            val plain = buttonPaint(ButtonVariant.Tonal, SurfaceRole.Card, colors, semantic, onGlass = false)
-            val tinted = buttonPaint(ButtonVariant.Tonal, SurfaceRole.Card, colors, semantic, onGlass = false, tint = tint)
-
-            assertEquals(plain, tinted)
-            assertEquals(
-                buttonFillTint(ButtonVariant.Tonal, colors, semantic, tint = null),
-                buttonFillTint(ButtonVariant.Tonal, colors, semantic, tint),
-            )
+            for (variant in listOf(ButtonVariant.Filled, ButtonVariant.Tonal, ButtonVariant.Outlined, ButtonVariant.Destructive)) {
+                val paint = buttonPaint(variant, colors, semantic)
+                val fill = requireNotNull(paint.fill)
+                val accent = requireNotNull(paint.dot)
+                assertTrue(contrast(paint.content, fill) >= 4.5f, "$variant label contrast")
+                assertTrue(contrast(accent, fill) >= 3f, "$variant dot contrast")
+                assertTrue(contrast(paint.content, lerp(fill, accent, 0.13f)) >= 4.5f, "$variant pressed label contrast")
+            }
         }
     }
 }

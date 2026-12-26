@@ -80,12 +80,12 @@ class NoMoneyButtonBehaviorTest {
     }
 
     @Test
-    fun `primary CTA requests the button role and primary tint`() {
+    fun `primary CTA requests the button role and neutral surface`() {
         val style = RecordingSurfaceStyle()
         var minimumTouchTargetPx = 0f
         composeTestRule.setContent {
             minimumTouchTargetPx = with(LocalDensity.current) { minimumTouchTargetSize.toPx() }
-            NoMoneyTheme(surfaceStyle = style) {
+            NoMoneyTheme(darkTheme = false, surfaceStyle = style) {
                 PrimaryCtaButton(label = "Continue", onClick = {})
             }
         }
@@ -93,24 +93,24 @@ class NoMoneyButtonBehaviorTest {
 
         val buttonNode = composeTestRule.onNodeWithText("Continue").fetchSemanticsNode()
         assertEquals(SurfaceRole.Button, style.role)
-        assertEquals(lightNoMoneyColors.primary, style.tint)
+        assertEquals(lightNoMoneyColors.background, style.tint)
         assertEquals(Role.Button, buttonNode.config[SemanticsProperties.Role])
         assertTrue(buttonNode.touchBoundsInRoot.width >= minimumTouchTargetPx)
         assertTrue(buttonNode.touchBoundsInRoot.height >= minimumTouchTargetPx)
     }
 
     @Test
-    fun `ordinary filled button keeps the card role and primary tint`() {
+    fun `ordinary filled button keeps the card role and neutral surface`() {
         val style = RecordingSurfaceStyle()
         composeTestRule.setContent {
-            NoMoneyTheme(surfaceStyle = style) {
+            NoMoneyTheme(darkTheme = false, surfaceStyle = style) {
                 FilledButton(label = "Save", onClick = {})
             }
         }
         composeTestRule.waitForIdle()
 
         assertEquals(SurfaceRole.Card, style.role)
-        assertEquals(lightNoMoneyColors.primary, style.tint)
+        assertEquals(lightNoMoneyColors.background, style.tint)
     }
 
     @Test
