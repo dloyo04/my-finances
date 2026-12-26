@@ -210,8 +210,8 @@ class FakeRecurringTemplateRepository(
 
     override suspend fun findDueForProcessing(asOfDate: LocalDate): List<RecurringTemplate> =
         templates.values.filter { template ->
-            template.status == RecurringTemplateStatus.ACTIVE &&
-                (template.nextOccurrence == null || template.nextOccurrence <= asOfDate)
+            val next = template.nextOccurrence
+            template.status == RecurringTemplateStatus.ACTIVE && (next == null || next <= asOfDate)
         }
 
     override suspend fun updateLastOccurrence(
