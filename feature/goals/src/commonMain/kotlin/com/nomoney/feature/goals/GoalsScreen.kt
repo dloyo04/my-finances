@@ -61,15 +61,20 @@ import com.nomoney.ledger.domain.Account
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
+import com.nomoney.ui.button.CompactActionButton
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TextButton
+import com.nomoney.ui.card.GroupedCard
+import com.nomoney.ui.chip.PixelActionChip
 import com.nomoney.ui.detail.DetailRow
+import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import com.nomoney.ui.modal.NothingFullScreenForm
+import com.nomoney.ui.toggle.SegmentedToggle
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -486,15 +491,11 @@ private fun GoalCard(
     }
     val initials = goal.name.trim().take(2).uppercase().ifEmpty { "MT" }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shapes.card)
-            .background(colors.surface.copy(alpha = 0.40f))
-            .clickable(onClick = onOpenDetail)
-            .padding(cardInternalPadding),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    GroupedCard(
+        modifier = Modifier.clickable(onClick = onOpenDetail),
+        contentPadding = PaddingValues(cardInternalPadding),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing.md),
@@ -639,44 +640,21 @@ private fun GoalCard(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 if (goal.linkedAccountName == null) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(shapes.pill)
-                            .background(colors.primary)
-                            .clickable(onClick = onContributeClick)
-                            .padding(vertical = spacing.sm),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = "+ Aportar",
-                            style = typography.label.copy(color = onColorFor(colors.primary)),
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(shapes.pill)
-                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                        .clickable(onClick = onArchiveClick)
-                        .padding(vertical = spacing.sm),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    NoMoneyIcon(
-                        icon = PhosphorIcons.Regular.Archive,
-                        contentDescription = null,
-                        tint = colors.onSurfaceVariant,
-                        size = 14.dp,
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    BasicText(
-                        text = "Archivar",
-                        style = typography.label.copy(color = colors.onSurfaceVariant),
+                    CompactActionButton(
+                        label = "+ Aportar",
+                        onClick = onContributeClick,
+                        modifier = Modifier.weight(1f),
                     )
                 }
+                CompactActionButton(
+                    label = "Archivar",
+                    icon = PhosphorIcons.Regular.Archive,
+                    tint = colors.onSurfaceVariant,
+                    onClick = onArchiveClick,
+                    modifier = Modifier.weight(1f),
+                )
             }
+        }
         }
     }
 }
@@ -720,61 +698,27 @@ private fun GoalDetailAndEditSheetContent(
                 modifier = Modifier.weight(1f),
             )
             if (goal.state != GoalState.Archived) {
-                Box(
-                    modifier = Modifier
-                        .clip(shapes.pill)
-                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                        .clickable { editing = !editing }
-                        .padding(horizontal = spacing.md, vertical = spacing.xs),
-                ) {
-                    BasicText(
-                        text = if (editing) "VER HISTORIAL" else "EDITAR",
-                        style = typography.monoLabel.copy(color = colors.onSurface),
-                    )
-                }
+                CompactActionButton(
+                    label = if (editing) "VER HISTORIAL" else "EDITAR",
+                    tint = colors.onSurfaceVariant,
+                    onClick = { editing = !editing },
+                )
             }
         }
 
         if (editing) {
-            BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.card)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(horizontal = spacing.md, vertical = spacing.md),
-            ) {
-                BasicTextField(
-                    value = nameInput,
-                    onValueChange = { nameInput = it },
-                    singleLine = true,
-                    textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            BasicText(
-                text = "OBJETIVO (${goal.targetAmount.currency.value})",
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            NoMoneyTextField(
+                value = nameInput,
+                onValueChange = { nameInput = it },
+                label = "NOMBRE",
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.card)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(horizontal = spacing.md, vertical = spacing.md),
-            ) {
-                BasicTextField(
-                    value = targetInput,
-                    onValueChange = { targetInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = typography.title.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+
+            NoMoneyTextField(
+                value = targetInput,
+                onValueChange = { targetInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                label = "OBJETIVO (${goal.targetAmount.currency.value})",
+                keyboardType = KeyboardType.Decimal,
+            )
 
             if (errorMessage != null) {
                 BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
@@ -900,60 +844,20 @@ private fun CreateGoalSheetContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        ) {
-            if (name.isEmpty()) {
-                BasicText(
-                    text = "Ej. Fondo de emergencia, Viaje",
-                    style = typography.body.copy(color = colors.onSurfaceVariant),
-                )
-            }
-            BasicTextField(
-                value = name,
-                onValueChange = { name = it },
-                singleLine = true,
-                textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        NoMoneyTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "NOMBRE",
+            placeholder = "Ej. Fondo de emergencia, Viaje",
+        )
 
         if (accounts.isNotEmpty()) {
             BasicText(text = "TIPO DE SEGUIMIENTO", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.pill)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf(false to "Manual", true to "Cuenta vinculada").forEach { (linked, label) ->
-                    val selected = isLinkedMode == linked
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.primary else Color.Transparent)
-                            .clickable { isLinkedMode = linked }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = label,
-                            style = typography.label.copy(
-                                color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            }
+            SegmentedToggle(
+                options = listOf("Manual", "Cuenta vinculada"),
+                selectedIndex = if (isLinkedMode) 1 else 0,
+                onSelect = { isLinkedMode = it == 1 },
+            )
         }
 
         if (isLinkedMode && accounts.isNotEmpty()) {
@@ -977,30 +881,13 @@ private fun CreateGoalSheetContent(
             }
         }
 
-        BasicText(
-            text = "OBJETIVO (${effectiveCurrency.value})",
-            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+        NoMoneyTextField(
+            value = target,
+            onValueChange = { target = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+            label = "OBJETIVO (${effectiveCurrency.value})",
+            placeholder = "0.00",
+            keyboardType = KeyboardType.Decimal,
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        ) {
-            if (target.isEmpty()) {
-                BasicText(text = "0.00", style = typography.title.copy(color = colors.onSurfaceVariant))
-            }
-            BasicTextField(
-                value = target,
-                onValueChange = { target = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = typography.title.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
 
         DetailRow(
             label = "PLAZO ESTIMADO",
@@ -1066,100 +953,38 @@ private fun ContributeSheetContent(
             style = typography.headline.copy(color = colors.onSurface),
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.pill)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            listOf(false to "Aportar", true to "Retirar").forEach { (withdraw, label) ->
-                val selected = isWithdrawal == withdraw
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(shapes.pill)
-                        .background(if (selected) colors.primary else Color.Transparent)
-                        .clickable { isWithdrawal = withdraw }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(
-                        text = label,
-                        style = typography.label.copy(
-                            color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
-                        ),
-                    )
-                }
-            }
-        }
-
-        BasicText(
-            text = "MONTO (${goal.targetAmount.currency.value})",
-            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+        SegmentedToggle(
+            options = listOf("Aportar", "Retirar"),
+            selectedIndex = if (isWithdrawal) 1 else 0,
+            onSelect = { isWithdrawal = it == 1 },
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        ) {
-            if (amount.isEmpty()) {
-                BasicText(text = "0.00", style = typography.title.copy(color = colors.onSurfaceVariant))
-            }
-            BasicTextField(
-                value = amount,
-                onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = typography.title.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+
+        NoMoneyTextField(
+            value = amount,
+            onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+            label = "MONTO (${goal.targetAmount.currency.value})",
+            placeholder = "0.00",
+            keyboardType = KeyboardType.Decimal,
+        )
 
         // Quick-amount chips (+10, +25, +50, +100)
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             listOf("10", "25", "50", "100").forEach { preset ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(shapes.pill)
-                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                        .clickable { amount = preset }
-                        .padding(vertical = spacing.sm),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(text = "+$preset", style = typography.monoLabel.copy(color = colors.onSurface))
-                }
+                PixelActionChip(
+                    label = "+$preset",
+                    highlighted = amount == preset,
+                    onClick = { amount = preset },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
-        BasicText(text = "NOTA (OPCIONAL)", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        ) {
-            if (note.isEmpty()) {
-                BasicText(
-                    text = "Ej. Ahorro quincenal",
-                    style = typography.body.copy(color = colors.onSurfaceVariant),
-                )
-            }
-            BasicTextField(
-                value = note,
-                onValueChange = { note = it },
-                singleLine = true,
-                textStyle = typography.body.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        NoMoneyTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = "NOTA (OPCIONAL)",
+            placeholder = "Ej. Ahorro quincenal",
+        )
 
         if (errorMessage != null) {
             BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))

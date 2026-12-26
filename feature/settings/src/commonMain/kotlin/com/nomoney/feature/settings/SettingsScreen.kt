@@ -49,17 +49,22 @@ import com.nomoney.designsystem.dimension.NoMoneyOpacity
 import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.surface.SurfaceRole
 import com.nomoney.money.CurrencyDefinition
+import androidx.compose.foundation.layout.PaddingValues
 import com.nomoney.ui.badge.StatusBadge
+import com.nomoney.ui.button.CompactActionButton
+import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.detail.DetailRow
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
+import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.form.FormSectionLabel
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.mascot.NoMoneyEmote
 import com.nomoney.ui.mascot.NoMoneyMascot
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import com.nomoney.ui.toggle.NoMoneySwitch
+import com.nomoney.ui.toggle.SegmentedToggle
 
 data class SettingsSecurityUiState(
     val lockEnabled: Boolean = false,
@@ -250,48 +255,19 @@ private fun FeedbackSoundSelector(
     selected: FeedbackSoundStyle,
     onSelect: (FeedbackSoundStyle) -> Unit,
 ) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-    val style = LocalSurfaceStyle.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(style.surfaceModifier(NoMoneyTheme.shapes.pill, SurfaceRole.Card))
-            .padding(spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-    ) {
+    val soundOptions = remember {
         listOf(
             FeedbackSoundStyle.NOTHING_CHIME,
             FeedbackSoundStyle.DOT_POP,
             FeedbackSoundStyle.COIN_BELL,
             FeedbackSoundStyle.SILENT,
-        ).forEach { option ->
-            val isSelected = option == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(
-                        color = if (isSelected) colors.primary.copy(alpha = 0.70f) else Color.Transparent,
-                        shape = NoMoneyTheme.shapes.pill,
-                    )
-                    .clickable { onSelect(option) }
-                    .padding(vertical = spacing.sm),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = option.label.uppercase(),
-                    style = typography.monoLabel.copy(
-                        fontSize = 10.sp,
-                        color = if (isSelected) onColorFor(colors.primary) else colors.onSurfaceVariant,
-                    ),
-                    maxLines = 1,
-                )
-            }
-        }
+        )
     }
+    SegmentedToggle(
+        options = soundOptions.map { it.label },
+        selectedIndex = soundOptions.indexOf(selected).coerceAtLeast(0),
+        onSelect = { index -> soundOptions.getOrNull(index)?.let(onSelect) },
+    )
 }
 
 @Composable
@@ -349,49 +325,17 @@ private fun ThemeModeSelector(
     selected: AppThemeMode,
     onSelect: (AppThemeMode) -> Unit,
 ) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-    val style = LocalSurfaceStyle.current
-
     val options = listOf(
         AppThemeMode.SYSTEM to SettingsLabels.THEME_SYSTEM,
         AppThemeMode.DARK to SettingsLabels.THEME_DARK,
         AppThemeMode.LIGHT to SettingsLabels.THEME_LIGHT,
     )
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(style.surfaceModifier(NoMoneyTheme.shapes.pill, SurfaceRole.Card))
-            .padding(spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-    ) {
-        options.forEach { (mode, label) ->
-            val active = selected == mode
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(if (active) colors.surface3 else Color.Transparent, NoMoneyTheme.shapes.pill)
-                    .clickable { onSelect(mode) }
-                    .padding(vertical = spacing.sm),
-                horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (active) {
-                    Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
-                }
-                BasicText(
-                    text = label.uppercase(),
-                    style = typography.monoLabel.copy(
-                        color = if (active) colors.onSurface else colors.onSurfaceVariant,
-                    ),
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+    SegmentedToggle(
+        options = options.map { it.second },
+        selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0),
+        onSelect = { index -> options.getOrNull(index)?.let { onSelect(it.first) } },
+    )
 }
 
 @Composable
@@ -402,15 +346,10 @@ private fun WidgetPresetsSection(
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing
     val typography = NoMoneyTheme.typography
-    val style = LocalSurfaceStyle.current
 
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.card)
-                .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
-                .padding(horizontal = spacing.xl, vertical = spacing.sm),
+        GroupedCard(
+            contentPadding = PaddingValues(horizontal = spacing.xl, vertical = spacing.sm),
         ) {
             presets.forEachIndexed { index, preset ->
                 if (index > 0) NothingDottedHorizontalDivider()
@@ -492,19 +431,19 @@ private fun EditWidgetPresetSheet(
             style = typography.title.copy(color = colors.onSurface),
         )
 
-        SettingsSheetField(
-            label = SettingsLabels.PRESET_NAME_LABEL,
+        NoMoneyTextField(
             value = title,
-            placeholder = "Ej. Café",
             onValueChange = { title = it },
+            label = SettingsLabels.PRESET_NAME_LABEL,
+            placeholder = "Ej. Café",
         )
 
-        SettingsSheetField(
-            label = SettingsLabels.PRESET_AMOUNT_LABEL,
+        NoMoneyTextField(
             value = amount,
+            onValueChange = { amount = it },
+            label = SettingsLabels.PRESET_AMOUNT_LABEL,
             placeholder = "0.00",
             keyboardType = KeyboardType.Decimal,
-            onValueChange = { amount = it },
         )
 
         BasicText(
@@ -521,76 +460,31 @@ private fun EditWidgetPresetSheet(
             }
         }
 
-        SettingsSheetField(
-            label = SettingsLabels.PRESET_CATEGORY_LABEL,
+        NoMoneyTextField(
             value = category,
-            placeholder = "Ej. Comida",
             onValueChange = { category = it },
+            label = SettingsLabels.PRESET_CATEGORY_LABEL,
+            placeholder = "Ej. Comida",
         )
 
         val valid = title.trim().isNotEmpty() && amount.trim().isNotEmpty()
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.pill)
-                .background(if (valid) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                .clickable(enabled = valid) {
-                    onSave(
-                        WidgetPresetItem(
-                            title = title.trim(),
-                            amount = amount.trim().replace(',', '.'),
-                            currency = currency,
-                            category = category.trim().ifEmpty { title.trim() },
-                        ),
-                    )
-                }
-                .padding(vertical = spacing.md),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = SettingsLabels.PRESET_SAVE_CTA,
-                style = typography.monoLabel.copy(
-                    color = if (valid) onColorFor(colors.primary) else colors.onSurface3,
-                ),
-            )
-        }
+        FilledButton(
+            label = SettingsLabels.PRESET_SAVE_CTA,
+            enabled = valid,
+            onClick = {
+                onSave(
+                    WidgetPresetItem(
+                        title = title.trim(),
+                        amount = amount.trim().replace(',', '.'),
+                        currency = currency,
+                        category = category.trim().ifEmpty { title.trim() },
+                    ),
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Spacer(modifier = Modifier.height(dockClearance))
-    }
-}
-
-@Composable
-private fun SettingsSheetField(
-    label: String,
-    value: String,
-    placeholder: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    onValueChange: (String) -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        BasicText(text = label, style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-            cursorBrush = SolidColor(colors.primary),
-            textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.surfaceVariant, NoMoneyTheme.shapes.formCard)
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-            decorationBox = { inner ->
-                if (value.isEmpty()) {
-                    BasicText(text = placeholder, style = typography.body.copy(color = colors.onSurface3))
-                }
-                inner()
-            },
-        )
     }
 }
 
@@ -785,25 +679,25 @@ private fun PinSetupSheetContent(
             text = if (isChanging) "CAMBIAR PIN" else "CONFIGURAR PIN",
             style = typography.display.copy(fontSize = 16.sp, color = colors.onSurface),
         )
-        SettingsSheetField(
-            label = "PIN (4 A 8 DÍGITOS)",
+        NoMoneyTextField(
             value = pin,
-            placeholder = "Ej. 1234",
-            keyboardType = KeyboardType.NumberPassword,
             onValueChange = { input ->
                 pin = input.filter { it.isDigit() }.take(8)
                 error = null
             },
-        )
-        SettingsSheetField(
-            label = "CONFIRMAR PIN",
-            value = confirmPin,
-            placeholder = "Repite el PIN",
+            label = "PIN (4 A 8 DÍGITOS)",
+            placeholder = "Ej. 1234",
             keyboardType = KeyboardType.NumberPassword,
+        )
+        NoMoneyTextField(
+            value = confirmPin,
             onValueChange = { input ->
                 confirmPin = input.filter { it.isDigit() }.take(8)
                 error = null
             },
+            label = "CONFIRMAR PIN",
+            placeholder = "Repite el PIN",
+            keyboardType = KeyboardType.NumberPassword,
         )
         if (error != null) {
             BasicText(
@@ -812,28 +706,18 @@ private fun PinSetupSheetContent(
             )
         }
         val canSubmit = pin.length in 4..8 && confirmPin.length in 4..8
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(NoMoneyTheme.shapes.pill)
-                .background(if (canSubmit) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                .clickable(enabled = canSubmit) {
-                    if (pin != confirmPin) {
-                        error = "Los PIN no coinciden."
-                    } else {
-                        onSavePin(pin)
-                    }
+        FilledButton(
+            label = "GUARDAR PIN",
+            enabled = canSubmit,
+            onClick = {
+                if (pin != confirmPin) {
+                    error = "Los PIN no coinciden."
+                } else {
+                    onSavePin(pin)
                 }
-                .padding(vertical = spacing.md),
-            contentAlignment = Alignment.Center,
-        ) {
-            BasicText(
-                text = "GUARDAR PIN",
-                style = typography.monoLabel.copy(
-                    color = if (canSubmit) onColorFor(colors.primary) else colors.onSurface3,
-                ),
-            )
-        }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(dockClearance))
     }
 }
@@ -880,13 +764,10 @@ private fun GlyphSection(
     val typography = NoMoneyTheme.typography
     val style = LocalSurfaceStyle.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(style.surfaceModifier(NoMoneyTheme.shapes.card, SurfaceRole.Card))
-            .padding(spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    GroupedCard(
+        contentPadding = PaddingValues(spacing.lg),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -964,35 +845,23 @@ private fun GlyphSection(
                 "GOAL" to "TROPHY",
                 "DUE" to "ALARM",
             )
-            // Reuse the existing preview pill treatment; wrap into three-column rows.
+            // Reuse CompactActionButton across the three-column Glyph preview grid.
             previews.chunked(3).forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     row.forEach { (key, label) ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(NoMoneyTheme.shapes.pill)
-                                .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                                .clickable { onPreviewGlyphAnimation(key) }
-                                .padding(vertical = spacing.sm),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BasicText(
-                                text = label,
-                                style = typography.monoLabel.copy(
-                                    fontSize = 9.5.sp,
-                                    color = onColorFor(colors.primary),
-                                ),
-                                maxLines = 1,
-                            )
-                        }
+                        CompactActionButton(
+                            label = label,
+                            onClick = { onPreviewGlyphAnimation(key) },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+        }
         }
     }
 }

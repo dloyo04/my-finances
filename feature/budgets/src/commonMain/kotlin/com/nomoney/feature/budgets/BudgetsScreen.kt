@@ -64,11 +64,16 @@ import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
+import com.nomoney.ui.button.DestructiveButton
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TonalButton
+import com.nomoney.ui.card.GroupedCard
+import com.nomoney.ui.chip.PixelActionChip
+import com.nomoney.ui.chip.PixelChoiceChip
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.feedback.LocalNoMoneyFeedback
+import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NothingFullScreenForm
 import kotlinx.datetime.LocalDate
@@ -563,15 +568,11 @@ private fun BudgetRowCard(
     val isOver = remaining.amount < BigDecimal.ZERO
     val initials = row.categoryName.trim().take(2).uppercase().ifEmpty { "CT" }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shapes.card)
-            .background(colors.surface.copy(alpha = 0.40f))
-            .clickable(onClick = onClick)
-            .padding(cardInternalPadding),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    GroupedCard(
+        modifier = Modifier.clickable(onClick = onClick),
+        contentPadding = PaddingValues(cardInternalPadding),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -653,6 +654,7 @@ private fun BudgetRowCard(
                 BasicText(text = formatMoneyCompact(row.assigned), style = typography.bodyStrong.copy(color = colors.onSurface))
             }
         }
+        }
     }
 }
 
@@ -694,66 +696,31 @@ private fun CreateBudgetSheetContent(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 categories.forEach { cat ->
-                    val isSelected = cat.id == selectedId
-                    Box(
-                        modifier = Modifier
-                            .clip(shapes.pill)
-                            .background(if (isSelected) colors.primary else colors.surfaceVariant)
-                            .clickable { selectedId = cat.id }
-                            .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    ) {
-                        BasicText(
-                            text = cat.name,
-                            style = typography.label.copy(
-                                color = if (isSelected) onColorFor(colors.primary) else colors.onSurface,
-                            ),
-                        )
-                    }
+                    PixelChoiceChip(
+                        label = cat.name,
+                        selected = cat.id == selectedId,
+                        onClick = { selectedId = cat.id },
+                    )
                 }
             }
 
-            BasicText(
-                text = "LÍMITE MENSUAL ($currencyCode)",
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            NoMoneyTextField(
+                value = limitInput,
+                onValueChange = { limitInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                label = "LÍMITE MENSUAL ($currencyCode)",
+                placeholder = "0.00",
+                keyboardType = KeyboardType.Decimal,
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.card)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(horizontal = spacing.lg, vertical = spacing.md),
-            ) {
-                if (limitInput.isEmpty()) {
-                    BasicText(
-                        text = "0.00",
-                        style = typography.title.copy(color = colors.onSurfaceVariant),
-                    )
-                }
-                BasicTextField(
-                    value = limitInput,
-                    onValueChange = { limitInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = typography.title.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
 
             // Quick amount presets
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 listOf("50", "100", "200", "500").forEach { preset ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(shapes.pill)
-                            .background(colors.surfaceVariant.copy(alpha = 0.70f))
-                            .clickable { limitInput = preset }
-                            .padding(vertical = spacing.sm),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(text = preset, style = typography.monoLabel.copy(color = colors.onSurface))
-                    }
+                    PixelActionChip(
+                        label = preset,
+                        highlighted = limitInput == preset,
+                        onClick = { limitInput = preset },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 
@@ -797,46 +764,26 @@ private fun EditBudgetSheetContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(
-            text = "NUEVO LÍMITE MENSUAL (${row.assigned.currency.value})",
-            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+        NoMoneyTextField(
+            value = limitInput,
+            onValueChange = { limitInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+            label = "NUEVO LÍMITE MENSUAL (${row.assigned.currency.value})",
+            keyboardType = KeyboardType.Decimal,
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-        ) {
-            BasicTextField(
-                value = limitInput,
-                onValueChange = { limitInput = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = typography.title.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
 
         // Quick delta buttons (+25, +50, +100)
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             listOf(25, 50, 100).forEach { delta ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(shapes.pill)
-                        .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                        .clickable {
-                            val current = runCatching { BigDecimal.parseString(limitInput.replace(',', '.')) }
-                                .getOrDefault(BigDecimal.ZERO)
-                            limitInput = (current + BigDecimal.fromInt(delta)).toStringExpanded()
-                        }
-                        .padding(vertical = spacing.sm),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BasicText(text = "+$delta", style = typography.monoLabel.copy(color = colors.onSurface))
-                }
+                PixelActionChip(
+                    label = "+$delta",
+                    highlighted = false,
+                    onClick = {
+                        val current = runCatching { BigDecimal.parseString(limitInput.replace(',', '.')) }
+                            .getOrDefault(BigDecimal.ZERO)
+                        limitInput = (current + BigDecimal.fromInt(delta)).toStringExpanded()
+                    },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
 
@@ -853,28 +800,11 @@ private fun EditBudgetSheetContent(
             enabled = limitInput.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.pill)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .clickable(onClick = onDelete)
-                .padding(vertical = spacing.md),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            NoMoneyIcon(
-                icon = PhosphorIcons.Regular.Trash,
-                contentDescription = null,
-                tint = semantic.expense.fg,
-                size = 16.dp,
-            )
-            Spacer(modifier = Modifier.size(spacing.xs))
-            BasicText(
-                text = "Eliminar presupuesto",
-                style = typography.label.copy(color = semantic.expense.fg),
-            )
-        }
+        DestructiveButton(
+            label = "Eliminar presupuesto",
+            onClick = onDelete,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(modifier = Modifier.height(dockClearance))
     }
 }

@@ -62,6 +62,7 @@ import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
+import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.divider.NothingDottedVerticalDivider
@@ -371,12 +372,11 @@ fun ReportsScreen(
             }
 
             item(key = "donut") {
+                GroupedCard(
+                    contentPadding = PaddingValues(cardInternalPadding),
+                ) {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(shapes.card)
-                        .background(colors.surface.copy(alpha = 0.40f))
-                        .padding(cardInternalPadding),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(spacing.md),
                 ) {
@@ -512,6 +512,7 @@ fun ReportsScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
@@ -549,29 +550,29 @@ fun ReportsScreen(
 
             if (state.slices.isEmpty() && !state.isLoading) {
                 item(key = "empty-slices") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(shapes.card)
-                            .background(colors.surface.copy(alpha = 0.40f))
-                            .padding(cardInternalPadding),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                    GroupedCard(
+                        contentPadding = PaddingValues(cardInternalPadding),
                     ) {
-                        NoMoneyIcon(
-                            icon = PhosphorIcons.Regular.ChartBar,
-                            contentDescription = null,
-                            tint = colors.onSurfaceVariant,
-                            size = 32.dp,
-                        )
-                        BasicText(
-                            text = "Sin movimientos en ${state.selectedCurrency.value}",
-                            style = typography.title.copy(color = colors.onSurface),
-                        )
-                        BasicText(
-                            text = "Prueba cambiando el mes, el filtro de deuda o la moneda para revisar tu distribución.",
-                            style = typography.body.copy(color = colors.onSurfaceVariant),
-                        )
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                        ) {
+                            NoMoneyIcon(
+                                icon = PhosphorIcons.Regular.ChartBar,
+                                contentDescription = null,
+                                tint = colors.onSurfaceVariant,
+                                size = 32.dp,
+                            )
+                            BasicText(
+                                text = "Sin movimientos en ${state.selectedCurrency.value}",
+                                style = typography.title.copy(color = colors.onSurface),
+                            )
+                            BasicText(
+                                text = "Prueba cambiando el mes, el filtro de deuda o la moneda para revisar tu distribución.",
+                                style = typography.body.copy(color = colors.onSurfaceVariant),
+                            )
+                        }
                     }
                 }
             } else {
@@ -801,12 +802,11 @@ private fun SpendingHeatmapCard(
         heatBase,
     )
 
+    GroupedCard(
+        contentPadding = PaddingValues(cardInternalPadding),
+    ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shapes.card)
-            .background(colors.surface.copy(alpha = 0.40f))
-            .padding(cardInternalPadding),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.md),
     ) {
         Row(
@@ -931,6 +931,7 @@ private fun SpendingHeatmapCard(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -945,13 +946,12 @@ private fun CategoryRankingCard(
     val shapes = NoMoneyTheme.shapes
     val typography = NoMoneyTheme.typography
 
+    GroupedCard(
+        modifier = Modifier.clickable(onClick = onClick),
+        contentPadding = PaddingValues(horizontal = cardInternalPadding, vertical = spacing.md),
+    ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shapes.card)
-            .background(colors.surface.copy(alpha = 0.40f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = cardInternalPadding, vertical = spacing.md),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         Row(
@@ -1017,6 +1017,7 @@ private fun CategoryRankingCard(
                     .background(accentColor),
             )
         }
+    }
     }
 }
 

@@ -1,8 +1,12 @@
 package com.nomoney.feature.recurring
 
 import com.nomoney.ui.button.CompactActionButton
+import com.nomoney.ui.card.GroupedCard
+import com.nomoney.ui.chip.PixelChoiceChip
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
+import com.nomoney.ui.field.NoMoneyTextField
+import com.nomoney.ui.toggle.SegmentedToggle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -546,15 +550,11 @@ private fun RecurringTemplateCard(
         else -> "PROGRAMADO · ${item.nextDate}"
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shapes.card)
-            .background(colors.surface.copy(alpha = 0.40f))
-            .clickable(onClick = onEditClick)
-            .padding(cardInternalPadding),
-        verticalArrangement = Arrangement.spacedBy(spacing.md),
+    GroupedCard(
+        modifier = Modifier.clickable(onClick = onEditClick),
+        contentPadding = PaddingValues(cardInternalPadding),
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
         // Ivy Wallet screen_6 style top pill row: Category pill + Account pill + Frequency
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -618,7 +618,7 @@ private fun RecurringTemplateCard(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 if (item.status == RecurringTemplateStatus.ACTIVE) {
-                    ActionPill(
+                    CompactActionButton(
                         label = "Pausar",
                         icon = PhosphorIcons.Regular.Pause,
                         tint = colors.onSurface,
@@ -626,7 +626,7 @@ private fun RecurringTemplateCard(
                         modifier = Modifier.weight(1f),
                     )
                 } else {
-                    ActionPill(
+                    CompactActionButton(
                         label = "Reanudar",
                         icon = PhosphorIcons.Regular.Play,
                         tint = colors.onSurface,
@@ -634,7 +634,7 @@ private fun RecurringTemplateCard(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                ActionPill(
+                CompactActionButton(
                     label = "Cancelar",
                     icon = PhosphorIcons.Regular.X,
                     tint = semantic.expense.fg,
@@ -642,6 +642,7 @@ private fun RecurringTemplateCard(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
         }
     }
 }
@@ -673,21 +674,6 @@ private fun MetaBadge(
         )
     }
 }
-
-@Composable
-private fun ActionPill(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) = CompactActionButton(
-    label = label,
-    icon = icon,
-    tint = tint,
-    onClick = onClick,
-    modifier = modifier,
-)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -761,34 +747,11 @@ private fun CreateRecurringSheetContent(
             TonalButton(label = "Cerrar", onClick = onClose, modifier = Modifier.fillMaxWidth())
         } else {
             // Mode switcher: Standard Recurring vs BNPL / Installments (Cashea, Krece, Cards)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.pill)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf(false to "Recurrente", true to "Cuotas / BNPL").forEach { (bnpl, label) ->
-                    val selected = isInstallmentMode == bnpl
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.primary.copy(alpha = 0.70f) else Color.Transparent)
-                            .clickable { isInstallmentMode = bnpl }
-                            .padding(vertical = spacing.sm),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = label.uppercase(),
-                            style = typography.monoLabel.copy(
-                                color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            }
+            SegmentedToggle(
+                options = listOf("Recurrente", "Cuotas / BNPL"),
+                selectedIndex = if (isInstallmentMode) 1 else 0,
+                onSelect = { isInstallmentMode = it == 1 },
+            )
 
             if (isInstallmentMode) {
                 // Provider quick presets
@@ -807,37 +770,24 @@ private fun CreateRecurringSheetContent(
                             Triple("Tarjeta", 6, RecurringFrequency.MONTHLY),
                             Triple("Otro", 4, RecurringFrequency.BIWEEKLY),
                         ).forEach { (prov, defaultCount, defaultFreq) ->
-                            val selected = bnplProvider == prov
-                            Box(
-                                modifier = Modifier
-                                    .clip(shapes.pill)
-                                    .background(
-                                        if (selected) colors.primary.copy(alpha = 0.70f)
-                                        else colors.surfaceVariant.copy(alpha = 0.40f),
-                                    )
-                                    .clickable {
-                                        bnplProvider = prov
-                                        bnplCount = defaultCount
-                                        bnplFrequency = defaultFreq
-                                    }
-                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
-                            ) {
-                                BasicText(
-                                    text = prov,
-                                    style = typography.caption.copy(
-                                        color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                                    ),
-                                )
-                            }
+                            PixelChoiceChip(
+                                label = prov,
+                                selected = bnplProvider == prov,
+                                onClick = {
+                                    bnplProvider = prov
+                                    bnplCount = defaultCount
+                                    bnplFrequency = defaultFreq
+                                },
+                            )
                         }
                     }
                 }
 
-                FormTextField(
-                    label = "CONCEPTO DE LA COMPRA",
+                NoMoneyTextField(
                     value = bnplConcept,
-                    placeholder = "Ej. Zapatos, Teléfono, Mercado...",
                     onValueChange = { bnplConcept = it },
+                    label = "CONCEPTO DE LA COMPRA",
+                    placeholder = "Ej. Zapatos, Teléfono, Mercado...",
                 )
 
                 Row(
@@ -845,21 +795,21 @@ private fun CreateRecurringSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        FormTextField(
-                            label = "TOTAL (${selectedAccount?.currency?.value ?: "USD"})",
+                        NoMoneyTextField(
                             value = bnplTotal,
+                            onValueChange = { bnplTotal = it },
+                            label = "TOTAL (${selectedAccount?.currency?.value ?: "USD"})",
                             placeholder = "100.00",
                             keyboardType = KeyboardType.Decimal,
-                            onValueChange = { bnplTotal = it },
                         )
                     }
                     Box(modifier = Modifier.weight(1f)) {
-                        FormTextField(
-                            label = "INICIAL HOY",
+                        NoMoneyTextField(
                             value = bnplInitial,
+                            onValueChange = { bnplInitial = it },
+                            label = "INICIAL HOY",
                             placeholder = "40.00 (opc.)",
                             keyboardType = KeyboardType.Decimal,
-                            onValueChange = { bnplInitial = it },
                         )
                     }
                 }
@@ -875,47 +825,21 @@ private fun CreateRecurringSheetContent(
                         verticalArrangement = Arrangement.spacedBy(spacing.xs),
                     ) {
                         listOf(2, 3, 4, 6, 12).forEach { count ->
-                            val selected = bnplCount == count
-                            Box(
-                                modifier = Modifier
-                                    .clip(shapes.pill)
-                                    .background(
-                                        if (selected) colors.primary.copy(alpha = 0.70f)
-                                        else colors.surfaceVariant.copy(alpha = 0.40f),
-                                    )
-                                    .clickable { bnplCount = count }
-                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
-                            ) {
-                                BasicText(
-                                    text = "${count}x",
-                                    style = typography.monoLabel.copy(
-                                        color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                                    ),
-                                )
-                            }
+                            PixelChoiceChip(
+                                label = "${count}x",
+                                selected = bnplCount == count,
+                                onClick = { bnplCount = count },
+                            )
                         }
                         listOf(
                             RecurringFrequency.BIWEEKLY to "Quincenal",
                             RecurringFrequency.MONTHLY to "Mensual",
                         ).forEach { (freq, label) ->
-                            val selected = bnplFrequency == freq
-                            Box(
-                                modifier = Modifier
-                                    .clip(shapes.pill)
-                                    .background(
-                                        if (selected) colors.onSurface
-                                        else colors.surfaceVariant.copy(alpha = 0.40f),
-                                    )
-                                    .clickable { bnplFrequency = freq }
-                                    .padding(horizontal = spacing.md, vertical = spacing.xs),
-                            ) {
-                                BasicText(
-                                    text = label,
-                                    style = typography.caption.copy(
-                                        color = if (selected) colors.background else colors.onSurface,
-                                    ),
-                                )
-                            }
+                            PixelChoiceChip(
+                                label = label,
+                                selected = bnplFrequency == freq,
+                                onClick = { bnplFrequency = freq },
+                            )
                         }
                     }
                 }
@@ -984,86 +908,26 @@ private fun CreateRecurringSheetContent(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.pill)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                listOf(
-                    EntryDirection.EXPENSE to "Gasto",
-                    EntryDirection.INCOME to "Ingreso",
-                ).forEach { (dir, label) ->
-                    val selected = direction == dir
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.primary else Color.Transparent)
-                            .clickable { direction = dir }
-                            .padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(
-                            text = label,
-                            style = typography.label.copy(
-                                color = if (selected) onColorFor(colors.primary) else colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
-                }
-            }
-
-            BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.card)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(horizontal = spacing.md, vertical = spacing.md),
-            ) {
-                if (name.isEmpty()) {
-                    BasicText(
-                        text = "Ej. Internet, Alquiler, Nómina",
-                        style = typography.body.copy(color = colors.onSurfaceVariant),
-                    )
-                }
-                BasicTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            BasicText(
-                text = "MONTO (${selectedAccount?.currency?.value ?: "USD"})",
-                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+            SegmentedToggle(
+                options = listOf("Gasto", "Ingreso"),
+                selectedIndex = if (direction == EntryDirection.INCOME) 1 else 0,
+                onSelect = { direction = if (it == 1) EntryDirection.INCOME else EntryDirection.EXPENSE },
             )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shapes.card)
-                    .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                    .padding(horizontal = spacing.md, vertical = spacing.md),
-            ) {
-                if (amount.isEmpty()) {
-                    BasicText(text = "0.00", style = typography.title.copy(color = colors.onSurfaceVariant))
-                }
-                BasicTextField(
-                    value = amount,
-                    onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = typography.title.copy(color = colors.onSurface),
-                    cursorBrush = SolidColor(colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+
+            NoMoneyTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = "NOMBRE",
+                placeholder = "Ej. Internet, Alquiler, Nómina",
+            )
+
+            NoMoneyTextField(
+                value = amount,
+                onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+                label = "MONTO (${selectedAccount?.currency?.value ?: "USD"})",
+                placeholder = "0.00",
+                keyboardType = KeyboardType.Decimal,
+            )
 
             BasicText(text = "CUENTA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
             PixelSelectionList {
@@ -1086,21 +950,11 @@ private fun CreateRecurringSheetContent(
                     RecurringFrequency.QUARTERLY,
                     RecurringFrequency.ANNUAL,
                 ).forEach { freq ->
-                    val selected = freq == selectedFrequency
-                    Box(
-                        modifier = Modifier
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.primary else colors.surfaceVariant)
-                            .clickable { selectedFrequency = freq }
-                            .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    ) {
-                        BasicText(
-                            text = frequencyLabel(freq),
-                            style = typography.label.copy(
-                                color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                            ),
-                        )
-                    }
+                    PixelChoiceChip(
+                        label = frequencyLabel(freq),
+                        selected = freq == selectedFrequency,
+                        onClick = { selectedFrequency = freq },
+                    )
                 }
             }
 
@@ -1112,20 +966,11 @@ private fun CreateRecurringSheetContent(
                 ) {
                     matchingCategories.take(12).forEach { cat ->
                         val selected = cat.id == selectedCategoryId
-                        Box(
-                            modifier = Modifier
-                                .clip(shapes.pill)
-                                .background(if (selected) colors.surface3 else colors.surfaceVariant)
-                                .clickable { selectedCategoryId = if (selected) null else cat.id }
-                                .padding(horizontal = spacing.md, vertical = spacing.sm),
-                        ) {
-                            BasicText(
-                                text = cat.name,
-                                style = typography.label.copy(
-                                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                                ),
-                            )
-                        }
+                        PixelChoiceChip(
+                            label = cat.name,
+                            selected = selected,
+                            onClick = { selectedCategoryId = if (selected) null else cat.id },
+                        )
                     }
                 }
             }
@@ -1149,44 +994,6 @@ private fun CreateRecurringSheetContent(
     }
 }
 
-@Composable
-private fun FormTextField(
-    label: String,
-    value: String,
-    placeholder: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    onValueChange: (String) -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val shapes = NoMoneyTheme.shapes
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        BasicText(text = label, style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        ) {
-            if (value.isEmpty()) {
-                BasicText(text = placeholder, style = typography.body.copy(color = colors.onSurfaceVariant))
-            }
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EditRecurringSheetContent(
@@ -1203,7 +1010,6 @@ private fun EditRecurringSheetContent(
     val colors = NoMoneyTheme.colors
     val semantic = NoMoneyTheme.semanticColors
     val spacing = NoMoneyTheme.spacing
-    val shapes = NoMoneyTheme.shapes
     val typography = NoMoneyTheme.typography
 
     var name by remember(item.id) { mutableStateOf(item.name) }
@@ -1224,45 +1030,18 @@ private fun EditRecurringSheetContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.lg),
     ) {
-        BasicText(text = "NOMBRE", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        ) {
-            BasicTextField(
-                value = name,
-                onValueChange = { name = it },
-                singleLine = true,
-                textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        BasicText(
-            text = "MONTO (${item.amount.currency.value})",
-            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+        NoMoneyTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "NOMBRE",
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(shapes.card)
-                .background(colors.surfaceVariant.copy(alpha = 0.40f))
-                .padding(horizontal = spacing.md, vertical = spacing.md),
-        ) {
-            BasicTextField(
-                value = amount,
-                onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                textStyle = typography.title.copy(color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+
+        NoMoneyTextField(
+            value = amount,
+            onValueChange = { amount = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' } },
+            label = "MONTO (${item.amount.currency.value})",
+            keyboardType = KeyboardType.Decimal,
+        )
 
         BasicText(text = "FRECUENCIA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
         FlowRow(
@@ -1277,21 +1056,11 @@ private fun EditRecurringSheetContent(
                 RecurringFrequency.QUARTERLY,
                 RecurringFrequency.ANNUAL,
             ).forEach { freq ->
-                val selected = freq == selectedFrequency
-                Box(
-                    modifier = Modifier
-                        .clip(shapes.pill)
-                        .background(if (selected) colors.primary else colors.surfaceVariant)
-                        .clickable { selectedFrequency = freq }
-                        .padding(horizontal = spacing.md, vertical = spacing.sm),
-                ) {
-                    BasicText(
-                        text = frequencyLabel(freq),
-                        style = typography.label.copy(
-                            color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                        ),
-                    )
-                }
+                PixelChoiceChip(
+                    label = frequencyLabel(freq),
+                    selected = freq == selectedFrequency,
+                    onClick = { selectedFrequency = freq },
+                )
             }
         }
 
@@ -1303,20 +1072,11 @@ private fun EditRecurringSheetContent(
             ) {
                 matchingCategories.take(12).forEach { cat ->
                     val selected = cat.id == selectedCategoryId
-                    Box(
-                        modifier = Modifier
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.surface3 else colors.surfaceVariant)
-                            .clickable { selectedCategoryId = if (selected) null else cat.id }
-                            .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    ) {
-                        BasicText(
-                            text = cat.name,
-                            style = typography.label.copy(
-                                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                            ),
-                        )
-                    }
+                    PixelChoiceChip(
+                        label = cat.name,
+                        selected = selected,
+                        onClick = { selectedCategoryId = if (selected) null else cat.id },
+                    )
                 }
             }
         }

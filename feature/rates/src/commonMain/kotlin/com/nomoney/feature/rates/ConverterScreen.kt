@@ -57,8 +57,13 @@ import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
 import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.surface.SurfaceRole
+import androidx.compose.foundation.layout.PaddingValues
+import com.nomoney.ui.button.CompactActionButton
+import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
+import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.icon.NoMoneyIcon
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 import com.nomoney.ui.modal.NothingFullScreenForm
@@ -700,43 +705,33 @@ private fun PagoMovilSheetContent(
         }
 
         if (creating) {
-            PagoMovilInput("ALIAS", alias, "Ej. Personal BDV") { alias = it }
-            PagoMovilInput("BANCO", bank, "Ej. Banco de Venezuela (0102)") { bank = it }
-            PagoMovilInput("TELÉFONO", phone, "Ej. 0414-1234567") { phone = it }
-            PagoMovilInput("CÉDULA / RIF", docId, "Ej. V-12345678") { docId = it }
+            NoMoneyTextField(value = alias, onValueChange = { alias = it }, label = "ALIAS", placeholder = "Ej. Personal BDV")
+            NoMoneyTextField(value = bank, onValueChange = { bank = it }, label = "BANCO", placeholder = "Ej. Banco de Venezuela (0102)")
+            NoMoneyTextField(value = phone, onValueChange = { phone = it }, label = "TELÉFONO", placeholder = "Ej. 0414-1234567")
+            NoMoneyTextField(value = docId, onValueChange = { docId = it }, label = "CÉDULA / RIF", placeholder = "Ej. V-12345678")
 
             val valid = bank.isNotBlank() && phone.isNotBlank() && docId.isNotBlank()
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(NoMoneyTheme.shapes.pill)
-                    .background(if (valid) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                    .clickable(enabled = valid) {
-                        onSaveProfile(
-                            PagoMovilProfile(
-                                id = "pm-${kotlin.time.Clock.System.now().toEpochMilliseconds()}",
-                                alias = alias.trim().ifEmpty { bank.trim() },
-                                bank = bank.trim(),
-                                phone = phone.trim(),
-                                documentId = docId.trim(),
-                            ),
-                        )
-                        alias = ""
-                        bank = ""
-                        phone = ""
-                        docId = ""
-                        creating = false
-                    }
-                    .padding(vertical = spacing.md),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(
-                    text = "GUARDAR PERFIL",
-                    style = typography.monoLabel.copy(
-                        color = if (valid) onColorFor(colors.primary) else colors.onSurface3,
-                    ),
-                )
-            }
+            FilledButton(
+                label = "GUARDAR PERFIL",
+                enabled = valid,
+                onClick = {
+                    onSaveProfile(
+                        PagoMovilProfile(
+                            id = "pm-${kotlin.time.Clock.System.now().toEpochMilliseconds()}",
+                            alias = alias.trim().ifEmpty { bank.trim() },
+                            bank = bank.trim(),
+                            phone = phone.trim(),
+                            documentId = docId.trim(),
+                        ),
+                    )
+                    alias = ""
+                    bank = ""
+                    phone = ""
+                    docId = ""
+                    creating = false
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else if (profiles.isEmpty()) {
             BasicText(
                 text = "Aún no tienes perfiles guardados. Toca + para agregar tus datos de Pago Móvil y compartirlos junto al monto calculado.",
@@ -744,58 +739,45 @@ private fun PagoMovilSheetContent(
             )
         } else {
             profiles.forEach { profile ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
-                        .padding(spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(spacing.sm),
+                GroupedCard(
+                    shape = NoMoneyTheme.shapes.formCard,
+                    contentPadding = PaddingValues(spacing.lg),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        BasicText(
-                            text = profile.alias,
-                            style = typography.bodyStrong.copy(color = colors.onSurface),
-                        )
-                        NoMoneyIcon(
-                            icon = PhosphorIcons.Regular.Trash,
-                            contentDescription = "Eliminar perfil",
-                            tint = colors.onSurfaceVariant,
-                            size = 16.dp,
-                            modifier = Modifier.clickable { onDeleteProfile(profile.id) },
-                        )
-                    }
-                    BasicText(
-                        text = "${profile.bank} · ${profile.phone} · ${profile.documentId}",
-                        style = typography.caption.copy(color = colors.onSurfaceVariant),
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(NoMoneyTheme.shapes.pill)
-                                .background(colors.surface3.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                                .clickable { onCopy(profile) }
-                                .padding(vertical = spacing.sm),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BasicText(text = "COPIAR", style = typography.monoLabel.copy(color = colors.onSurface))
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(NoMoneyTheme.shapes.pill)
-                                .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                                .clickable { onShare(profile) }
-                                .padding(vertical = spacing.sm),
-                            contentAlignment = Alignment.Center,
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             BasicText(
-                                text = "COMPARTIR",
-                                style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
+                                text = profile.alias,
+                                style = typography.bodyStrong.copy(color = colors.onSurface),
+                            )
+                            NoMoneyIcon(
+                                icon = PhosphorIcons.Regular.Trash,
+                                contentDescription = "Eliminar perfil",
+                                tint = colors.onSurfaceVariant,
+                                size = 16.dp,
+                                modifier = Modifier.clickable { onDeleteProfile(profile.id) },
+                            )
+                        }
+                        BasicText(
+                            text = "${profile.bank} · ${profile.phone} · ${profile.documentId}",
+                            style = typography.caption.copy(color = colors.onSurfaceVariant),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                            CompactActionButton(
+                                label = "COPIAR",
+                                icon = PhosphorIcons.Regular.Copy,
+                                tint = colors.onSurface,
+                                onClick = { onCopy(profile) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            CompactActionButton(
+                                label = "COMPARTIR",
+                                icon = PhosphorIcons.Regular.ShareNetwork,
+                                onClick = { onShare(profile) },
+                                modifier = Modifier.weight(1f),
                             )
                         }
                     }
@@ -804,38 +786,5 @@ private fun PagoMovilSheetContent(
         }
 
         Spacer(modifier = Modifier.height(dockClearance))
-    }
-}
-
-@Composable
-private fun PagoMovilInput(
-    label: String,
-    value: String,
-    placeholder: String,
-    onValueChange: (String) -> Unit,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
-        BasicText(text = label, style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = true,
-            cursorBrush = SolidColor(colors.primary),
-            textStyle = typography.bodyStrong.copy(color = colors.onSurface),
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(colors.surfaceVariant.copy(alpha = 0.40f), NoMoneyTheme.shapes.formCard)
-                .padding(horizontal = spacing.lg, vertical = spacing.md),
-            decorationBox = { inner ->
-                if (value.isEmpty()) {
-                    BasicText(text = placeholder, style = typography.body.copy(color = colors.onSurface3))
-                }
-                inner()
-            },
-        )
     }
 }
