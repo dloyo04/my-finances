@@ -1,5 +1,11 @@
 package com.nomoney.ui.dock
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -42,7 +48,7 @@ class NoMoneyDockBehaviorTest {
             NoMoneyTheme { NoMoneyDock(items = items, selectedIndex = 0, onSelect = {}) }
         }
 
-        items.forEach { composeTestRule.onNodeWithText(it.label).assertIsDisplayed() }
+        items.forEach { composeTestRule.onNodeWithContentDescription(it.label).assertIsDisplayed() }
     }
 
     @Test
@@ -52,7 +58,7 @@ class NoMoneyDockBehaviorTest {
             NoMoneyTheme { NoMoneyDock(items = items, selectedIndex = 0, onSelect = { selected = it }) }
         }
 
-        composeTestRule.onNodeWithText("Movimientos").performClick()
+        composeTestRule.onNodeWithContentDescription("Movimientos").performClick()
 
         assertEquals(1, selected)
     }
@@ -66,7 +72,7 @@ class NoMoneyDockBehaviorTest {
             NoMoneyTheme { NoMoneyDock(items = items, selectedIndex = 2, onSelect = { selected = it }) }
         }
 
-        composeTestRule.onNodeWithText("Ajustes").performClick()
+        composeTestRule.onNodeWithContentDescription("Ajustes").performClick()
 
         assertEquals(2, selected)
     }
@@ -92,7 +98,7 @@ class NoMoneyDockBehaviorTest {
             NoMoneyTheme { NoMoneyDock(items = items, selectedIndex = 7, onSelect = { selected = it }) }
         }
 
-        composeTestRule.onNodeWithText("Inicio").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Inicio").assertIsDisplayed()
         assertNull(selected)
     }
 
@@ -104,7 +110,7 @@ class NoMoneyDockBehaviorTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Inicio").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Inicio").assertIsDisplayed()
     }
 
     @Test
@@ -148,7 +154,7 @@ class NoMoneyDockBehaviorTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Ajustes").performClick()
+        composeTestRule.onNodeWithContentDescription("Ajustes").performClick()
 
         assertEquals(2, selected)
     }
@@ -170,5 +176,66 @@ class NoMoneyDockBehaviorTest {
         composeTestRule.onNodeWithText("FAB").performClick()
 
         assertNull(selected)
+    }
+
+    @Test
+    fun `scrub from center changes no route before release and never registers`() {
+        val four = items + DockItem("Más", NoMoneySemanticIcons.adjustment)
+        val selections = mutableListOf<Int>()
+        var registrations = 0
+        composeTestRule.setContent {
+            NoMoneyTheme {
+                NoMoneyDock(four, selectedIndex = 0, onSelect = { selections += it }, center = {
+                    DockMatrixAction("Registrar", onClick = { registrations++ })
+                })
+            }
+        }
+        val start = composeTestRule.onNodeWithContentDescription("Registrar").fetchSemanticsNode().boundsInRoot.center
+        val end = composeTestRule.onNodeWithContentDescription("Más").fetchSemanticsNode().boundsInRoot.center
+        composeTestRule.onRoot().performTouchInput { down(start); moveTo(end) }
+        composeTestRule.runOnIdle { assertEquals(emptyList(), selections); assertEquals(0, registrations) }
+        composeTestRule.onRoot().performTouchInput { up() }
+        composeTestRule.runOnIdle { assertEquals(listOf(3), selections); assertEquals(0, registrations) }
+        composeTestRule.onNodeWithContentDescription("Registrar").performClick()
+        composeTestRule.runOnIdle { assertEquals(1, registrations); assertEquals(listOf(3), selections) }
+    }
+
+    @Test
+    fun `cancelled drag and vertical center movement never navigate or register`() {
+        val four = items + DockItem("Más", NoMoneySemanticIcons.adjustment)
+        val selections = mutableListOf<Int>()
+        var registrations = 0
+        composeTestRule.setContent {
+            NoMoneyTheme {
+                NoMoneyDock(four, selectedIndex = 0, onSelect = { selections += it }, center = {
+                    DockMatrixAction("Registrar", onClick = { registrations++ })
+                })
+            }
+        }
+        val first = composeTestRule.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot.center
+        val last = composeTestRule.onNodeWithContentDescription("Más").fetchSemanticsNode().boundsInRoot.center
+        composeTestRule.onRoot().performTouchInput { down(first); moveTo(last); cancel() }
+        val fab = composeTestRule.onNodeWithContentDescription("Registrar").fetchSemanticsNode().boundsInRoot
+        composeTestRule.onRoot().performTouchInput { down(fab.center); moveTo(fab.center + Offset(0f, fab.height * 0.4f)); up() }
+        composeTestRule.runOnIdle { assertEquals(emptyList(), selections); assertEquals(0, registrations) }
+    }
+
+    @Test
+    fun `rtl scrub follows physical destination without shifting logical index`() {
+        val four = items + DockItem("Más", NoMoneySemanticIcons.adjustment)
+        val selections = mutableListOf<Int>()
+        composeTestRule.setContent {
+            NoMoneyTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    NoMoneyDock(four, selectedIndex = 0, onSelect = { selections += it }, center = {
+                        DockMatrixAction("Registrar", onClick = {})
+                    })
+                }
+            }
+        }
+        val first = composeTestRule.onNodeWithContentDescription("Inicio").fetchSemanticsNode().boundsInRoot.center
+        val third = composeTestRule.onNodeWithContentDescription("Ajustes").fetchSemanticsNode().boundsInRoot.center
+        composeTestRule.onRoot().performTouchInput { down(first); moveTo(third); up() }
+        composeTestRule.runOnIdle { assertEquals(listOf(2), selections) }
     }
 }

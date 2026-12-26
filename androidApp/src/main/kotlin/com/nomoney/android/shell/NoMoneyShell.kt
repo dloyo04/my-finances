@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,8 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -26,17 +23,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.Plus
 import com.nomoney.designsystem.NoMoneyTheme
-import com.nomoney.designsystem.dimension.barActionIconSize
 import com.nomoney.feature.categories.CategoryCreationKind
-import com.nomoney.ui.button.FilledIconButton
 import com.nomoney.ui.dock.NoMoneyDock
+import com.nomoney.ui.dock.DockMatrixAction
 import com.nomoney.ui.dock.DockItem
-import com.nomoney.ui.icon.NoMoneyIcon
-import com.nomoney.ui.color.onColorFor
 import kotlinx.serialization.Serializable
 
 /**
@@ -602,38 +593,11 @@ fun NoMoneyShell(
     }
 }
 
-/**
- * The dock's centre affordance: a placeholder, deliberately.
- *
- * The reference draws NoMoney the mascot here as inline vector paths, and the
- * slot exists so the dock's arithmetic is already right when he arrives. What
- * is missing is not the artwork but the DESTINATION — the Add Entry screen has
- * not been built — and a control that opens nothing is worse than one that
- * plainly reads as unfinished. [onClick] is wired through rather than omitted
- * so the day that screen lands, only the call site changes.
- */
+/** A matrix glyph with its own registration action; never a destination in the dock. */
 @Composable
 private fun NoMoneyFabSlot(onClick: () -> Unit) {
-    // Neutral elevated circle matching the Nothing OS mockup (`.dock-fab`), so
-    // Signal Red stays reserved exclusively for the active navigation circle.
-    FilledIconButton(
-        icon = PhosphorIcons.Regular.Plus,
-        contentDescription = ShellLabels.ADD_ENTRY_CONTENT_DESCRIPTION,
-        onClick = onClick,
-        containerColor = NoMoneyTheme.colors.surface3,
-        size = fabSlotSize,
-        glyphSize = fabGlyphSize,
-    )
+    DockMatrixAction(contentDescription = ShellLabels.ADD_ENTRY_CONTENT_DESCRIPTION, onClick = onClick)
 }
-
-/**
- * Transcribed from `MenuMas.dc.html`, whose centre slot is 52 square with the
- * mascot drawn at 47 inside it. The glyph standing in for him is smaller than
- * that on purpose — a plus sign scaled to a mascot's footprint reads as a
- * button that lost its icon.
- */
-private val fabSlotSize: Dp = 52.dp
-private val fabGlyphSize: Dp = barActionIconSize
 
 /**
  * Opens a slot that has no screen behind it yet.
