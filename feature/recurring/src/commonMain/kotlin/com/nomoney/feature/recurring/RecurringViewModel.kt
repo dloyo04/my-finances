@@ -403,27 +403,57 @@ class RecurringViewModel(
         }
     }
 
-    fun pause(templateId: String) {
+    fun pause(templateId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
-            pauseTemplate(templateId, Clock.System.now())
-            _state.update { it.copy(statusMessage = "Plantilla pausada") }
-            refresh()
+            when (pauseTemplate(templateId, Clock.System.now())) {
+                PauseRecurringTemplateUseCase.Result.Paused -> {
+                    _state.update { it.copy(statusMessage = "Plantilla pausada", errorMessage = null) }
+                    refresh()
+                    onSuccess()
+                }
+                PauseRecurringTemplateUseCase.Result.TemplateNotFound -> {
+                    _state.update { it.copy(statusMessage = null, errorMessage = "No se encontró la plantilla") }
+                }
+                PauseRecurringTemplateUseCase.Result.InvalidStatusTransition -> {
+                    _state.update { it.copy(statusMessage = null, errorMessage = "No se puede pausar esta plantilla") }
+                }
+            }
         }
     }
 
-    fun resume(templateId: String) {
+    fun resume(templateId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
-            resumeTemplate(templateId, Clock.System.now())
-            _state.update { it.copy(statusMessage = "Plantilla reactivada") }
-            refresh()
+            when (resumeTemplate(templateId, Clock.System.now())) {
+                ResumeRecurringTemplateUseCase.Result.Resumed -> {
+                    _state.update { it.copy(statusMessage = "Plantilla reactivada", errorMessage = null) }
+                    refresh()
+                    onSuccess()
+                }
+                ResumeRecurringTemplateUseCase.Result.TemplateNotFound -> {
+                    _state.update { it.copy(statusMessage = null, errorMessage = "No se encontró la plantilla") }
+                }
+                ResumeRecurringTemplateUseCase.Result.InvalidStatusTransition -> {
+                    _state.update { it.copy(statusMessage = null, errorMessage = "No se puede reactivar esta plantilla") }
+                }
+            }
         }
     }
 
-    fun cancel(templateId: String) {
+    fun cancel(templateId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
-            cancelTemplate(templateId, Clock.System.now())
-            _state.update { it.copy(statusMessage = "Plantilla cancelada") }
-            refresh()
+            when (cancelTemplate(templateId, Clock.System.now())) {
+                CancelRecurringTemplateUseCase.Result.Cancelled -> {
+                    _state.update { it.copy(statusMessage = "Plantilla cancelada", errorMessage = null) }
+                    refresh()
+                    onSuccess()
+                }
+                CancelRecurringTemplateUseCase.Result.TemplateNotFound -> {
+                    _state.update { it.copy(statusMessage = null, errorMessage = "No se encontró la plantilla") }
+                }
+                CancelRecurringTemplateUseCase.Result.InvalidStatusTransition -> {
+                    _state.update { it.copy(statusMessage = null, errorMessage = "No se puede cancelar esta plantilla") }
+                }
+            }
         }
     }
 

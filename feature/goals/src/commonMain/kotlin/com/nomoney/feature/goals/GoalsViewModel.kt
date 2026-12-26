@@ -292,12 +292,13 @@ class GoalsViewModel(
         }
     }
 
-    fun archive(goalId: String) {
+    fun archive(goalId: String, onSuccess: () -> Unit = {}) {
         viewModelScope.launch {
             when (archiveSavingsGoal(goalId)) {
                 ArchiveSavingsGoalUseCase.Result.Archived -> {
                     _state.update { it.copy(statusMessage = "Meta archivada", errorMessage = null) }
                     refresh()
+                    onSuccess()
                 }
                 ArchiveSavingsGoalUseCase.Result.GoalNotFound -> {
                     _state.update { it.copy(errorMessage = "No se encontró la meta") }

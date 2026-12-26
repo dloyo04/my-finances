@@ -62,6 +62,12 @@ data class NoMoneyMotion(
         animation = tween(durationMillis = 530, easing = LinearEasing),
         repeatMode = RepeatMode.Reverse,
     ),
+    /** A calm indeterminate CPU, OCR or startup pulse. */
+    val matrixPulseCycle: Int = 1220,
+    /** One-shot startup brand reveal; never delays completion of real startup. */
+    val brandReveal: Int = 1500,
+    /** A document scanning pass, reversed smoothly instead of jumping back. */
+    val matrixScanPass: Int = 2400,
 )
 
 val nomoneyMotion = NoMoneyMotion()

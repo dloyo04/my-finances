@@ -116,8 +116,7 @@ fun GoalsRoute(
             }
         },
         onArchiveGoal = { goalId ->
-            viewModel.archive(goalId)
-            feedback.delete("Meta archivada")
+            viewModel.archive(goalId) { feedback.delete("Meta archivada") }
         },
         onClearMessage = viewModel::clearMessage,
     )

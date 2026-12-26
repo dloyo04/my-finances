@@ -1,5 +1,9 @@
 package com.nomoney.feature.quickentry
 
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import com.nomoney.ui.loading.MatrixPulse
 import com.nomoney.ui.chip.PixelChoiceChip
 import com.nomoney.ui.chip.PixelActionChip
 import androidx.compose.animation.AnimatedVisibility
@@ -720,6 +724,15 @@ fun QuickEntryScreen(
                     }
                 }
 
+                if (state.isSuggestingCategories && state.mode != QuickEntryMode.TRANSFER) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        MatrixPulse(Modifier.size(spacing.xl).semantics {
+                            contentDescription = "Buscando categorías"
+                            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                        })
+                        BasicText("Buscando sugerencias…", style = typography.caption.copy(color = colors.onSurfaceVariant))
+                    }
+                }
                 AnimatedVisibility(
                     visible = state.suggestedCategoryIds.isNotEmpty() && state.mode != QuickEntryMode.TRANSFER,
                     enter = expandVertically(tween(motion.standard, easing = motion.enter)) + fadeIn(tween(motion.quick)),
@@ -934,12 +947,19 @@ fun QuickEntryScreen(
                                 .clickable(enabled = !state.isSaving, onClick = onSave),
                             contentAlignment = Alignment.Center,
                         ) {
-                            NoMoneyIcon(
-                                icon = PhosphorIcons.Regular.Check,
-                                contentDescription = "Guardar movimiento",
-                                tint = confirmFg,
-                                size = 26.dp,
-                            )
+                            if (state.isSaving) {
+                                MatrixPulse(Modifier.size(spacing.xl).semantics {
+                                    contentDescription = "Guardando movimiento"
+                                    progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+                                })
+                            } else {
+                                NoMoneyIcon(
+                                    icon = PhosphorIcons.Regular.Check,
+                                    contentDescription = "Guardar movimiento",
+                                    tint = confirmFg,
+                                    size = 26.dp,
+                                )
+                            }
                         }
                     }
                 }

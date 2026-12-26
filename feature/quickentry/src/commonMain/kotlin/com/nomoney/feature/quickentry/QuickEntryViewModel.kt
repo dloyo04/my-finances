@@ -124,7 +124,7 @@ class QuickEntryViewModel(
             combine(input, indexed, activeProfileConfig.activeProfileIdFlow) { current, index, profile ->
                 current to index?.takeIf { it.first.profileId == profile }
             }.collectLatest { (current, index) ->
-                _state.update { it.copy(suggestedCategoryIds = emptyList()) }
+                _state.update { it.copy(suggestedCategoryIds = emptyList(), isSuggestingCategories = false) }
                 if (index == null || current.mode == QuickEntryMode.TRANSFER || current.note.isBlank()) return@collectLatest
                 val (context, history) = index
                 val profile = context.profileId
@@ -137,9 +137,11 @@ class QuickEntryViewModel(
                 if (suggested.isEmpty() && allowed.isNotEmpty() && localModel != null && current.note.trim().length >= 3) {
                     // A local model is expensive; do not invoke it on every keystroke.
                     delay(400)
+                    _state.update { it.copy(isSuggestingCategories = true) }
                     val ids = try { localModel.suggestCategories(current.note, kind, context) }
                         catch (cancelled: CancellationException) { throw cancelled }
                         catch (_: Exception) { emptyList() }
+                        finally { _state.update { it.copy(isSuggestingCategories = false) } }
                     if (activeProfileConfig.activeProfileId == profile && _state.value.note == current.note &&
                         _state.value.mode == current.mode) {
                         _state.update { it.copy(suggestedCategoryIds = ids.filter { id -> id in allowed }.distinct().take(3)) }

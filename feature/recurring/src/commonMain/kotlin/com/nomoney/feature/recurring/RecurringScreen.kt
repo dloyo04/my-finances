@@ -129,16 +129,13 @@ fun RecurringRoute(
             }
         },
         onPause = { id ->
-            viewModel.pause(id)
-            feedback.success("Recurrente pausado")
+            viewModel.pause(id) { feedback.success("Recurrente pausado") }
         },
         onResume = { id ->
-            viewModel.resume(id)
-            feedback.success("Recurrente reanudado")
+            viewModel.resume(id) { feedback.success("Recurrente reanudado") }
         },
         onCancel = { id ->
-            viewModel.cancel(id)
-            feedback.delete("Recurrente cancelado")
+            viewModel.cancel(id) { feedback.delete("Recurrente cancelado") }
         },
         onClearMessage = viewModel::clearMessage,
     )

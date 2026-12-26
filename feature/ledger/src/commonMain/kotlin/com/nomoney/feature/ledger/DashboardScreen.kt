@@ -1,5 +1,7 @@
 package com.nomoney.feature.ledger
 
+import com.nomoney.ui.loading.MatrixLoading
+import com.nomoney.ui.loading.rememberMatrixArrival
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -195,10 +197,11 @@ fun DashboardScreen(
     var profileSheetOpen by remember { mutableStateOf(false) }
     var pagoMovilSheetOpen by remember { mutableStateOf(false) }
     var balanceDetailOpen by remember { mutableStateOf(false) }
+    val loadingArrival = rememberMatrixArrival(state == DashboardUiState.Loading)
 
     Box(modifier = modifier.fillMaxSize()) {
         when (state) {
-            DashboardUiState.Loading -> Box(modifier = Modifier.fillMaxSize())
+            DashboardUiState.Loading -> MatrixLoading("Cargando inicio", Modifier.fillMaxSize())
             DashboardUiState.Empty -> DashboardEmptyState(
                 pendingCount = pendingBankDrafts.size,
                 onOpenPendingDrafts = onOpenPendingDrafts,
@@ -227,7 +230,7 @@ fun DashboardScreen(
                 profiles = profiles,
                 activeProfileId = activeProfileId,
                 onOpenProfileSwitcher = { profileSheetOpen = true },
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().then(loadingArrival),
             )
             DashboardUiState.Failed -> DashboardFailedState(onRetry = onRetry, modifier = Modifier.fillMaxSize())
         }

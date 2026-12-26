@@ -76,6 +76,7 @@ import com.nomoney.android.shell.PendingDraftsScreen
 import com.nomoney.android.shell.ConverterRoute as ShellConverterRoute
 import com.nomoney.android.shell.QuickEntryNavRoute
 import com.nomoney.android.startup.StartupState
+import com.nomoney.android.startup.StartupLoading
 import com.nomoney.android.startup.StartupViewModel
 import com.nomoney.android.widget.NoMoneyWidgetUpdater
 import com.nomoney.designsystem.NoMoneyTheme
@@ -359,7 +360,7 @@ class MainActivity : FragmentActivity() {
                         label = "startup",
                     ) { startupState ->
                         when (startupState) {
-                            StartupState.Loading -> Box(modifier = Modifier.fillMaxSize())
+                            StartupState.Loading -> StartupLoading(active = startup == StartupState.Loading)
 
                             StartupState.Failed -> StartupFailure(onRetry = startupViewModel::resolve)
 

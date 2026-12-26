@@ -27,7 +27,8 @@ import com.nomoney.ui.button.OutlinedButton
 import com.nomoney.ui.button.TextButton
 import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.form.FormSectionLabel
-import com.nomoney.ui.progress.ProgressBar
+import com.nomoney.ui.loading.MatrixLoading
+import com.nomoney.ui.loading.MatrixProgress
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -108,6 +109,7 @@ private fun LocalIntelligencePanel(
                         if (probeRunning) "Probando modelo…" else "Probar con un gasto ficticio",
                         onClick = onProbe, enabled = !state.busy && !probeRunning, modifier = Modifier.fillMaxWidth(),
                     )
+                    if (probeRunning) MatrixLoading("PROBANDO MODELO", Modifier.fillMaxWidth())
                     probeResult?.let { BasicText(it, style = typography.caption.copy(color = colors.onSurface3)) }
                     OutlinedButton("Desactivar IA", onClick = { onSelect(null) }, enabled = !state.busy && !probeRunning, modifier = Modifier.fillMaxWidth())
                 }
@@ -136,9 +138,9 @@ private fun LocalIntelligencePanel(
                     )
                     TextButton("Ver modelo y licencia", { onLearnMore(artifact) }, modifier = Modifier.fillMaxWidth())
                     if (state.installing == artifact) {
-                        ProgressBar(state.progress / 100f, tint = colors.primary)
+                        MatrixProgress(state.progress / 100f, label = "Instalando ${artifact.label}")
                         BasicText(
-                            "${state.progress} % · Mantén esta pantalla abierta.",
+                            if (state.progress == 100) "100 % · Verificando archivo…" else "${state.progress} % · Mantén esta pantalla abierta.",
                             style = typography.caption.copy(color = colors.onSurface3),
                         )
                         OutlinedButton("Cancelar", onClick = onCancel, modifier = Modifier.fillMaxWidth())
