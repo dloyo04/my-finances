@@ -39,6 +39,8 @@ class ButtonsScreenshotTest {
                     TextButton(label = "Ver detalles", onClick = {})
                     FilledButton(label = "Guardar", onClick = {}, enabled = false)
                     HeaderCreatePill(label = "Crear", onClick = {})
+                    CompactActionButton(label = "Transferir", onClick = {})
+                    CompactActionButton(label = "Aportar", role = CompactActionRole.Primary, onClick = {})
                 }
             }
         }
@@ -57,6 +59,8 @@ class ButtonsScreenshotTest {
                     TextButton(label = "Ver detalles", onClick = {})
                     FilledButton(label = "Guardar", onClick = {}, enabled = false)
                     HeaderCreatePill(label = "Crear", onClick = {})
+                    CompactActionButton(label = "Transferir", onClick = {})
+                    CompactActionButton(label = "Aportar", role = CompactActionRole.Primary, onClick = {})
                 }
             }
         }

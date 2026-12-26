@@ -48,9 +48,6 @@ import com.nomoney.designsystem.dimension.NoMoneyOpacity
 import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.surface.SurfaceRole
 import com.nomoney.money.CurrencyDefinition
-import com.nomoney.ui.button.ButtonSize
-import com.nomoney.ui.button.PrimaryCtaButton
-import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.badge.StatusBadge
 import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.color.onColorFor
@@ -544,21 +541,31 @@ private fun EditWidgetPresetSheet(
         )
 
         val valid = title.trim().isNotEmpty() && amount.trim().isNotEmpty()
-        PrimaryCtaButton(
-            label = SettingsLabels.PRESET_SAVE_CTA,
-            onClick = {
-                onSave(
-                    WidgetPresetItem(
-                        title = title.trim(),
-                        amount = amount.trim().replace(',', '.'),
-                        currency = currency,
-                        category = category.trim().ifEmpty { title.trim() },
-                    ),
-                )
-            },
-            enabled = valid,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(NoMoneyTheme.shapes.pill)
+                .background(if (valid) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                .clickable(enabled = valid) {
+                    onSave(
+                        WidgetPresetItem(
+                            title = title.trim(),
+                            amount = amount.trim().replace(',', '.'),
+                            currency = currency,
+                            category = category.trim().ifEmpty { title.trim() },
+                        ),
+                    )
+                }
+                .padding(vertical = spacing.md),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = SettingsLabels.PRESET_SAVE_CTA,
+                style = typography.monoLabel.copy(
+                    color = if (valid) onColorFor(colors.primary) else colors.onSurface3,
+                ),
+            )
+        }
 
         Spacer(modifier = Modifier.height(dockClearance))
     }
@@ -833,18 +840,28 @@ private fun PinSetupSheetContent(
             )
         }
         val canSubmit = pin.length in 4..8 && confirmPin.length in 4..8
-        PrimaryCtaButton(
-            label = "GUARDAR PIN",
-            onClick = {
-                if (pin != confirmPin) {
-                    error = "Los PIN no coinciden."
-                } else {
-                    onSavePin(pin)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(NoMoneyTheme.shapes.pill)
+                .background(if (canSubmit) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                .clickable(enabled = canSubmit) {
+                    if (pin != confirmPin) {
+                        error = "Los PIN no coinciden."
+                    } else {
+                        onSavePin(pin)
+                    }
                 }
-            },
-            enabled = canSubmit,
-            modifier = Modifier.fillMaxWidth(),
-        )
+                .padding(vertical = spacing.md),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = "GUARDAR PIN",
+                style = typography.monoLabel.copy(
+                    color = if (canSubmit) onColorFor(colors.primary) else colors.onSurface3,
+                ),
+            )
+        }
         Spacer(modifier = Modifier.height(dockClearance))
     }
 }
@@ -975,19 +992,31 @@ private fun GlyphSection(
                 "GOAL" to "TROPHY",
                 "DUE" to "ALARM",
             )
-            // All preview actions have equal priority; compact neutral buttons in three-column rows.
+            // Reuse the existing preview pill treatment; wrap into three-column rows.
             previews.chunked(3).forEach { row ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.xs),
                 ) {
                     row.forEach { (key, label) ->
-                        TonalButton(
-                            label = label,
-                            onClick = { onPreviewGlyphAnimation(key) },
-                            modifier = Modifier.weight(1f),
-                            size = ButtonSize.Compact,
-                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(NoMoneyTheme.shapes.pill)
+                                .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
+                                .clickable { onPreviewGlyphAnimation(key) }
+                                .padding(vertical = spacing.sm),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BasicText(
+                                text = label,
+                                style = typography.monoLabel.copy(
+                                    fontSize = 9.5.sp,
+                                    color = onColorFor(colors.primary),
+                                ),
+                                maxLines = 1,
+                            )
+                        }
                     }
                     repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }

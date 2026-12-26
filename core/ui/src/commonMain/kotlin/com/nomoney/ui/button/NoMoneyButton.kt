@@ -68,6 +68,7 @@ internal fun NoMoneyButton(
     leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
     size: ButtonSize = ButtonSize.Standard,
+    captionLabel: Boolean = false,
 ) {
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing
@@ -132,13 +133,40 @@ internal fun NoMoneyButton(
                 }
                 BasicText(
                     text = label,
-                    style = (if (size == ButtonSize.Compact) typography.monoLabel else typography.body)
+                    style = (if (captionLabel) typography.caption else if (size == ButtonSize.Compact) typography.monoLabel else typography.body)
                         .copy(color = paint.content, textAlign = TextAlign.Center),
                 )
             }
         }
     }
 }
+
+/**
+ * The local shared-UI consolidation already uses this API for inline utilities.
+ * The existing label/onClick/modifier/icon/enabled/tint arguments stay compatible.
+ * A compact button is neutral by default; opt into primary or destructive only
+ * where the action's meaning requires it, not based on a transaction color.
+ */
+@Composable
+fun CompactActionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    tint: Color? = null,
+    role: CompactActionRole = CompactActionRole.Secondary,
+) = NoMoneyButton(
+    variant = compactButtonVariant(role),
+    label = label,
+    onClick = onClick,
+    modifier = modifier,
+    leadingIcon = icon,
+    enabled = enabled,
+    tint = tint,
+    size = ButtonSize.Compact,
+    captionLabel = true,
+)
 
 /**
  * Monochrome primary action. Prominent form and onboarding actions use [PrimaryCtaButton].
@@ -206,9 +234,9 @@ fun TonalButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
     style: SurfaceStyle = LocalSurfaceStyle.current,
+    leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
     size: ButtonSize = ButtonSize.Standard,
-    leadingIcon: ImageVector? = null,
 ) {
     NoMoneyButton(ButtonVariant.Tonal, label, onClick, enabled, style, leadingIcon = leadingIcon, modifier = modifier, size = size)
 }

@@ -66,7 +66,6 @@ import com.nomoney.recurring.domain.EntryDirection
 import com.nomoney.recurring.domain.RecurringFrequency
 import com.nomoney.recurring.domain.RecurringTemplateStatus
 import com.nomoney.ui.button.FilledButton
-import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.color.onColorFor
@@ -982,10 +981,10 @@ private fun CreateRecurringSheetContent(
                     BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
                 }
 
-                PrimaryCtaButton(
+                FilledButton(
                     label = "Crear plan de cuotas",
                     onClick = {
-                        val accId = selectedAccountId ?: return@PrimaryCtaButton
+                        val accId = selectedAccountId ?: return@FilledButton
                         onSaveInstallmentPlan(
                             bnplProvider,
                             bnplConcept,
@@ -1150,10 +1149,10 @@ private fun CreateRecurringSheetContent(
                 BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
             }
 
-            PrimaryCtaButton(
+            FilledButton(
                 label = "Guardar recurrente",
                 onClick = {
-                    val accId = selectedAccountId ?: return@PrimaryCtaButton
+                    val accId = selectedAccountId ?: return@FilledButton
                     onSave(name, amount, direction, accId, selectedCategoryId, selectedFrequency)
                 },
                 enabled = name.isNotBlank() && amount.isNotBlank() && selectedAccountId != null,
@@ -1341,7 +1340,7 @@ private fun EditRecurringSheetContent(
             BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
         }
 
-        PrimaryCtaButton(
+        FilledButton(
             label = "Guardar cambios",
             onClick = { onSave(name, amount, selectedCategoryId, selectedFrequency) },
             enabled = name.isNotBlank() && amount.isNotBlank(),

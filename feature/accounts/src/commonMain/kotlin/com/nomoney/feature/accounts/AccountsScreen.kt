@@ -1,7 +1,5 @@
 package com.nomoney.feature.accounts
 
-import com.nomoney.ui.button.HeaderCreatePill
-import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
 import com.nomoney.ui.chip.PixelChoiceChip
@@ -83,6 +81,7 @@ import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
+import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.divider.NothingDottedVerticalDivider
@@ -1730,7 +1729,24 @@ private fun NothingSheetInput(
 
 @Composable
 private fun NothingPrimaryCta(label: String, onClick: () -> Unit) {
-    PrimaryCtaButton(label = label, onClick = onClick, modifier = Modifier.fillMaxWidth())
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    val typography = NoMoneyTheme.typography
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(NoMoneyTheme.shapes.pill)
+            .background(colors.primary.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
+            .clickable(onClick = onClick)
+            .padding(vertical = spacing.md),
+        contentAlignment = Alignment.Center,
+    ) {
+        BasicText(
+            text = label,
+            style = typography.monoLabel.copy(color = onColorFor(colors.primary)),
+        )
+    }
 }
 
 private fun isWalletAccount(account: Account, walletAccountIds: Set<String>): Boolean {

@@ -41,6 +41,30 @@ class NoMoneyButtonPaintTest {
         }
     }
 
+    @Test fun `local compact API defaults to neutral and selects emphasis explicitly`() {
+        assertEquals(ButtonVariant.Compact, compactButtonVariant(CompactActionRole.Secondary))
+        assertEquals(ButtonVariant.Filled, compactButtonVariant(CompactActionRole.Primary))
+        assertEquals(ButtonVariant.Destructive, compactButtonVariant(CompactActionRole.Destructive))
+        for ((colors, semantic) in themes) {
+            val neutral = buttonPaint(compactButtonVariant(CompactActionRole.Secondary), colors, semantic)
+            assertEquals(colors.surfaceVariant, neutral.fill)
+            assertNull(neutral.dot)
+        }
+    }
+
+    @Test fun `compact tint is readable semantic ink and never becomes its fill`() {
+        for ((colors, semantic) in themes) {
+            for (tint in listOf(colors.onSurface, colors.onSurfaceVariant, semantic.expense.fg, colors.background)) {
+                val paint = buttonPaint(ButtonVariant.Compact, colors, semantic, tint)
+                assertEquals(colors.surfaceVariant, paint.fill)
+                assertNull(paint.dot)
+                for (progress in listOf(0f, 1f)) {
+                    assertTrue(contrast(paint.content, requireNotNull(pressedButtonFill(paint, progress))) >= 4.5f)
+                }
+            }
+        }
+    }
+
     @Test fun `destructive alone has a solid red fill and no decorative dots`() {
         for ((colors, semantic) in themes) {
             val paint = buttonPaint(ButtonVariant.Destructive, colors, semantic)

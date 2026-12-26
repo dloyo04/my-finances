@@ -130,6 +130,26 @@ class NoMoneyButtonBehaviorTest {
     }
 
     @Test
+    fun `existing compact action and named tone preserve callbacks and disabled semantics`() {
+        var calls = 0
+        composeTestRule.setContent {
+            NoMoneyTheme {
+                Column {
+                    CompactActionButton(label = "Transferir", onClick = { calls++ })
+                    CompactActionButton(label = "Pausar", onClick = { calls++ }, enabled = false)
+                    CompactActionButton(label = "Aportar", onClick = { calls++ }, role = CompactActionRole.Primary)
+                    TonalButton(label = "Cancelar", onClick = { calls++ }, leadingIcon = null)
+                }
+            }
+        }
+        composeTestRule.onNodeWithText("Transferir").performClick()
+        composeTestRule.onNodeWithText("Pausar").performClick()
+        composeTestRule.onNodeWithText("Aportar").performClick()
+        composeTestRule.onNodeWithText("Cancelar").performClick()
+        assertEquals(3, calls)
+    }
+
+    @Test
     fun `four variants each render the shared label`() {
         composeTestRule.setContent {
             NoMoneyTheme {

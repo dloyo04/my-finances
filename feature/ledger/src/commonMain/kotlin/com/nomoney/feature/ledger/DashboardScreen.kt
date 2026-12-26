@@ -75,7 +75,6 @@ import com.nomoney.money.MoneySign
 import com.nomoney.reporting.domain.DashboardHome
 import com.nomoney.reporting.domain.RecentEntry
 import com.nomoney.ui.button.FilledButton
-import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.feedback.LocalPrivacyHidden
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
@@ -513,16 +512,26 @@ private fun ProfileSwitcherSheetContent(
             }
 
             val valid = newName.trim().isNotEmpty()
-            PrimaryCtaButton(
-                label = "CREAR PERFIL",
-                onClick = {
-                    onCreate(newName.trim(), newCurrency)
-                    newName = ""
-                    creating = false
-                },
-                enabled = valid,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(NoMoneyTheme.shapes.pill)
+                    .background(if (valid) colors.primary else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
+                    .clickable(enabled = valid) {
+                        onCreate(newName.trim(), newCurrency)
+                        newName = ""
+                        creating = false
+                    }
+                    .padding(vertical = spacing.md),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    text = "CREAR PERFIL",
+                    style = typography.monoLabel.copy(
+                        color = if (valid) onColorFor(colors.primary) else colors.onSurface3,
+                    ),
+                )
+            }
         } else {
             Column(modifier = Modifier.fillMaxWidth()) {
                 val allActive = activeProfileId == null

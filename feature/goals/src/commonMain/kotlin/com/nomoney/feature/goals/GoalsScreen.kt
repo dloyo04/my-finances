@@ -61,7 +61,6 @@ import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.ui.button.FilledButton
-import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TextButton
 import com.nomoney.ui.detail.DetailRow
@@ -781,7 +780,7 @@ private fun GoalDetailAndEditSheetContent(
                 BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
             }
 
-            PrimaryCtaButton(
+            FilledButton(
                 label = "Guardar cambios",
                 onClick = { onSaveEdit(nameInput, targetInput) },
                 enabled = nameInput.isNotBlank() && targetInput.isNotBlank(),
@@ -1030,7 +1029,7 @@ private fun CreateGoalSheetContent(
             BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
         }
 
-        PrimaryCtaButton(
+        FilledButton(
             label = "Crear meta",
             onClick = {
                 onSave(
@@ -1176,7 +1175,7 @@ private fun ContributeSheetContent(
             BasicText(text = errorMessage, style = typography.caption.copy(color = semantic.expense.fg))
         }
 
-        PrimaryCtaButton(
+        FilledButton(
             label = if (isWithdrawal) "Registrar retiro" else "Registrar aporte",
             onClick = { onSave(amount, isWithdrawal, note) },
             enabled = amount.isNotBlank(),

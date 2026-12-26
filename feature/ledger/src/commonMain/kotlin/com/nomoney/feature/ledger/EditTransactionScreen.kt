@@ -1,8 +1,5 @@
 package com.nomoney.feature.ledger
 
-import com.nomoney.ui.button.DestructiveButton
-import com.nomoney.ui.button.PrimaryCtaButton
-import com.nomoney.ui.button.TextButton
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
 import androidx.compose.animation.AnimatedVisibility
@@ -49,6 +46,8 @@ import com.nomoney.ledger.domain.EntryType
 import com.nomoney.money.CurrencyCode
 import com.nomoney.reporting.domain.AccountOption
 import com.nomoney.reporting.domain.CategoryOption
+import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.TextButton
 import com.nomoney.ui.detail.DetailRow
 import com.nomoney.ui.field.NoMoneyTextField
 import com.nomoney.ui.icon.NoMoneyIcon
@@ -255,7 +254,7 @@ private fun EditTransactionForm(
             )
         }
 
-        PrimaryCtaButton(
+        FilledButton(
             label = EditTransactionLabels.SAVE_BUTTON_LABEL,
             onClick = onSave,
             enabled = state.validation.isValid && !state.isSaving,
@@ -606,7 +605,7 @@ private fun DiscardConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm, Alignment.End),
             ) {
                 TextButton(label = EditTransactionLabels.DISCARD_CANCEL, onClick = onDismiss)
-                DestructiveButton(label = EditTransactionLabels.DISCARD_CONFIRM, onClick = onConfirm)
+                FilledButton(label = EditTransactionLabels.DISCARD_CONFIRM, onClick = onConfirm)
             }
         }
     }

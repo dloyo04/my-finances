@@ -26,7 +26,7 @@ import com.nomoney.ledger.domain.Account
 import com.nomoney.ledger.repository.AccountRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ui.button.TextButton
-import com.nomoney.ui.button.PrimaryCtaButton
+import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.feedback.LocalPrivacyHidden
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -145,12 +145,12 @@ fun StatementImportPanel(profileId: String?, store: BankNotificationDraftStore) 
                     }
                     val chosen = scoped.firstOrNull { it.id == accountId &&
                         (statement.documentAccountId == null || statement.documentAccountId == it.id) }
-                    PrimaryCtaButton(
+                    FilledButton(
                         label = "Añadir borradores",
                         enabled = !busy && chosen != null && statement.preview.errors.isEmpty() && statement.preview.rows.isNotEmpty() &&
                             statement.preview.rows.all { it.currency == chosen.currency.value },
                         onClick = {
-                            val account = chosen ?: return@PrimaryCtaButton
+                            val account = chosen ?: return@FilledButton
                             busy = true
                             scope.launch {
                                 try {

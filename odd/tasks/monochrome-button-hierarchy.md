@@ -1,51 +1,60 @@
 # NoMoney — hierarchy of text buttons (Monocromo 02)
 
-Decision after device review: **remove the Dot Flow perimeter**. Keep the existing capsule shape, typography, approved pixel chips and flat account/category selectors. The large primary control is a light gray capsule in dark theme, with exactly two fixed Signal Red dots at the ends. In light theme the capsule inverts to charcoal and the signal is brighter for contrast. No outlined/patterned button, gradients, or particle duplication.
+Decision after device review: **remove the Dot Flow perimeter**. Keep the capsule, existing typography, approved pixel chips and currency/account/category selectors. The primary pill is light gray in dark theme, charcoal in light theme, with exactly two small red dots. No outline, grid, or multiplying perimeter dots.
 
-## Rules to carry into the local consolidation
+## Integrate on the local shared-UI consolidation, not into old screens
 
-| Role | Actual APIs in the published code | Paint and size | Use |
-|---|---|---|---|
-| Primary | FilledButton | inverse theme foreground pill, contrast label, two 5dp red dots; 48dp | default action of a view/card: retry, create in empty state, activate/download a model, add contribution |
-| Prominent primary | PrimaryCtaButton | same paint, 52dp | final action in a form/onboarding step: save budget, goal, recurrence, account, transaction, commitment, shopping item, CSV drafts |
-| Header primary | HeaderCreatePill | same paint, 40dp drawn, 48dp touch | create/add in header or annotate pending movement; avoid duplicating another primary in the same interaction |
-| Secondary | TonalButton; OutlinedButton is now a compatibility alias | surfaceVariant, neutral onSurface label; no dots, no border; 48dp (40dp when Compact) | cancel/back, alternative import, date picker, test model, preview glyph, close, copy/share |
-| Destructive confirmation | DestructiveButton | solid Signal Red, pale label, no dots; 48dp | actual loss (delete entity/movement, discard changes, replace ledger in restore); don't use red merely because a transaction is an expense |
-| Inline/tertiary | TextButton | no fill or dots; neutral label; optional semantic destructive ink | view license/details, skip, page navigation, inline discard/delete; small destructive entry points may stay text red. Archiving without deleting data is caution, not irreversible destruction |
-| Disabled | any role | theme surfaceVariant and onSurface3; no dots and no active press | retain label, dimensions and validation; disabled text action has no fill |
+The original PR #133 changed both kit and screens. Daniel has since unified buttons independently in local branch `refactor/nomoney-shared-ui` (observed HEAD `56b622a`, with additional uncommitted UI changes). **This revision intentionally removes the old screen hunks from the PR's final diff.** It preserves the existing local calls, including `CompactActionButton` (introduced in `bdad73d`) and the locally added `TonalButton(leadingIcon = ...)`. No local code is published, overwritten, or merged. The PR remains based on remote #130 because the local branch has not been published. Do not cherry-pick the historical screen migration or follow its reversal commit individually. Integrate the final **core/ui/button** implementation (and tests) into the current unified local code, reconciling only the shared component; preserve all screen callbacks and new PixelCurrencyChoice usage.
 
-**Sizing and motion:** Compact 40dp visual, Standard 48dp, Prominent 52dp; all clickable targets reserve at least 48×48dp unless a caller imposes tighter constraints. Text can wrap/grow with font scale. Use width by content; full width only when appropriate for a form or a standalone action. Primary dots have 15dp inset and reserved 27dp content padding so no overlap. Normal → pressed: 1.8% scale compression + 8% fill tonal change, then return on release/cancel; no delayed click. Disabled preserves padding, no signal/scale. One primary per decision group, not one red or white CTA for every row.
+## Rules
 
-## Audit of published callers and decisions
+| Intent | Existing API / new explicit emphasis | Paint and visual size |
+|---|---|---|
+| Primary of a decision group | FilledButton | inverse theme surface, contrasting label, two 5dp red dots; 48dp |
+| Final form step and onboarding | PrimaryCtaButton | same paint, 52dp |
+| Header create/add | HeaderCreatePill | same paint, 40dp visual and 48dp touch |
+| Ordinary inline action | CompactActionButton (default Secondary) | gray neutral capsule, no dots, 40dp visual; optional semantic icon/label tint only if contrast stays readable |
+| Primary inline action | CompactActionButton(role = CompactActionRole.Primary) | same monochrome signal as primary, compact |
+| Irreversible inline action, if a filled action is truly needed | CompactActionButton(role = CompactActionRole.Destructive) | solid Signal Red, pale label, no dots; prefer a confirmation dialog for deletion |
+| Alternative action | TonalButton; OutlinedButton remains a compatibility alias | gray neutral capsule, no dots or border; optional leading icon; default 48dp |
+| Confirm destruction | DestructiveButton | solid Signal Red, pale label, no dots |
+| Tertiary / inline danger entry point | TextButton | no fill, optional semantic red ink with clear label |
+| Disabled | every role | neutral surface/ink, no signal or press; preserve layout and callback gating |
 
-The base is remote PR #130 (`e7389b213a58bdc7036b9cdf65314a17c56a9a2f`); not Daniel's unpushed laptop code. Audit searched shared wrappers and manually painted red/gray pills; changes preserve callbacks, labels, enabled predicates and selection semantics.
+**Sizes and motion:** Compact 40dp visible, Standard 48dp, Prominent 52dp; all reserve at least 48dp touch unless constrained by caller. Reserve content space to avoid overlap with the LEDs. Content may grow with font scale. Click does not wait for animation, which contracts 1.8% and changes fill tone by 8%, reverses on cancellation/release; dots remain fixed. No custom per-screen drawing. Financial amount/status colors (income, expense, transfer) are not button fill semantics. Keep red for destructive confirmation and semantic warning ink, not every expense or utility. Legacy style/tint parameters remain source-compatible; ordinary action surfaces are role-driven for consistent contrast. Compact semantic ink is contrast-checked in both states; unsafe tint falls back to neutral.
 
-| Surface / source | Decision and code |
+## Actual local caller audit (read-only, December 26)
+
+Use these mappings in the local consolidation; **this PR no longer edits these feature files**. In every case preserve current labels, enabled predicates, loading/error states, callbacks, and data behavior.
+
+| Current role / call | Decision |
 |---|---|
-| SettingsScreen | Widget preset and PIN save → prominent primary; 11 MINT/REC/PRINT/CLIP/VAULT/JAM/TERMINAL/HOLD/METER/TROPHY/ALARM previews → **neutral compact** (no hierarchy among test actions). Native tone selection remains a selection control. |
-| LocalIntelligenceSettings | Activate/Download → standard primary within each model card; fictitious inference test → neutral secondary; deactivate/cancel/import file → neutral; model/license → text; remove downloaded weights → inline destructive ink (re-downloadable). |
-| QuickEntryScreen | Tall icon-only confirm → inverse monochrome for expense/income/transfer, disabled gray while saving; no dots in narrow keypad key. Category create, choose date/time next, confirm, apply/remove draft debt, split confirmation → shared primary; back/date picker → neutral. Pixel action rail and filters unchanged. C/backspace/keypad remain separate. |
-| AccountsScreen | NothingPrimaryCta (create/save/transfer/reconcile) uses prominent primary. DiscreetActionPill (Transferir/Ajustar/Ordenar) remains compact neutral utility row, no white fill. Account rows/favorite/selection use their existing semantics. |
-| DashboardScreen, TransactionsListScreen | Profile create → prominent; existing empty state, retry, manage navigation → shared primary. QuickHomeActionPill remains neutral tile. Pagination and statuses untouched. |
-| EditTransactionScreen | Save → prominent; discard confirmation → destructive red; cancel/inline links neutral. Top-bar icon controls keep their icon language. |
-| PendingDraftsScreen, StatementImportPanel | Annotate → compact primary; discard → red inline text; choose PDF/CSV or cancel import → neutral or text; add drafts → prominent. No changes to import workflow, extraction or page architecture. |
-| BudgetsScreen, GoalsScreen, RecurringScreen | Header create/empty-state primary; final save/create/limits/contribution → prominent; close/secondary neutral. ActionPill pause/resume stays neutral; cancelling recurrence keeps red semantic ink, not a filled destructive CTA in a row. |
-| DebtPositionScreen, DebtFormScreens | Create/register payment/collection → compact or prominent; save/edit → primary; reversible archive without deleting amounts uses caution (neutral confirm); actual deletion retains destructive confirmation and inline danger label. |
-| BackupScreen, BackupPassphraseSheet | Export JSON/encrypted → primary; CSV export is primary of its own card; export plain alternative → neutral; restore (replaces ledger) and decrypt-and-restore → red. Existing native metadata-warning dialog unchanged; no change to restore logic. |
-| ConverterScreen | Record calculated amount and save Pago Móvil profile → primary; copy/share → equal compact neutral actions. Rate/currency selection, calculator keys and refresh icons unchanged. |
-| OnboardingScreen, ShoppingListScreen, CategoriesScreen, SourcesScreen | Existing primary/tertiary wrappers inherit roles. Category/source archiving is caution; shopping deletion uses existing destructive dialog. FormTopBar and RowAction icon-only controls stay icons; state/tint is their affordance. |
-| FilledIconButton, IconActionButton, NoMoneyDock | Icon-only circle now neutral by default, explicit caller tint still supported; dock and separate PR #132 unchanged. Red dots denote selected destinations, not destructive actions. |
-| Chips, toggles, segmented tabs, account/category dropdown rows, status badges, currency selector, PIN/keypad, widgets/Glance | Not text CTAs; retain their own selection/checked/semantic color and dimensions; do not mechanically replace colors.primary in the repository. These are not button hierarchy migration targets. |
+| AccountsScreen and AccountDetailScreen: Transferir, Ajustar, Ordenar, Ajustar saldo | CompactActionButton default secondary; final transfer/reconcile save = prominent primary. |
+| GoalsScreen: + Aportar | CompactActionButton(role = Primary) only when it is the primary contextual action. |
+| GoalsScreen: Archivar, EDITAR / VER HISTORIAL | CompactActionButton secondary; reversible archive uses caution confirmation, not destructive fill. |
+| RecurringScreen: Pausar / Reanudar | CompactActionButton secondary; Cancelar recurring template may retain semantic red ink via tint (does not automatically make the whole control red); if actually destroying data, confirm with DestructiveButton. |
+| DebtPositionScreen: Registrar entrega | CompactActionButton(role = Primary) if primary of the group; creation, register payment/collection and commit forms use the normal primary API. |
+| QuickEntryScreen: + AGREGAR, PARTES IGUALES | CompactActionButton secondary; final save/confirm = primary. Tall icon-only keypad check is a distinct control; use `primaryActionFill(colors)` inverse fill regardless of expense/income/transfer, gray while saving. |
+| ConverterScreen: COPIAR / COMPARTIR | Both compact secondary, icons retained; ANOTAR ESTE MONTO and save profile are primary. |
+| ShoppingListScreen: Precio | CompactActionButton secondary; save item/complete list primary; delete actual list red confirmation. |
+| SettingsScreen: MINT/REC/PRINT/CLIP/VAULT/JAM/TERMINAL/HOLD/METER/TROPHY/ALARM | All 11 CompactActionButton calls neutral; no importance difference between previews. PIN/preset save primary. |
+| LocalIntelligenceSettings: probe, disable, cancel, import local model | Secondary; model activation/download primary within each card; license/details tertiary, remove re-downloadable weights danger text. |
+| PendingDraftsScreen/StatementImportPanel | Annotate/confirm and add drafts primary; inline discard red ink; choose file and cancel neutral. |
+| Budgets/Goals/Recurring and edit forms | Prominent final save; neutral auxiliary actions; header create compact primary. |
+| Backup / passphrase | Export (especially encrypted) primary, other export alternatives secondary where paired; restore/decrypt-and-restore which replaces ledger red. Preserve all original warnings/validation. |
+| FilledIconButton / IconActionButton / dock, UI navigation | Icon-only action tiles use neutral fill by default with explicit caller tint available; no change to dock, status dots, switches, tabs, currency choices, action chips, PixelSelectionList or widgets. |
 
-### Integration note
+## Applying the patch on the laptop
 
-Use `core/ui/.../button/MonochromeButtonPaint.kt` and `NoMoneyButton.kt` as the reference for the unified implementation, translating the role to the local API rather than copying conflicting screen functions blindly. Existing `style`, `tint` and OutlinedButton wrappers are compatibility shims: CTA color is now role-driven and opaque irrespective of surface tier; only TextButton honors explicit semantic ink. Preserve explicit validation/callbacks on the local branch, and keep #130 selector work, #131 animations and #132 dock. Do not reintroduce DotFlow.kt or DotFlowGeometry.kt.
+The shared files are `NoMoneyButton.kt` and `MonochromeButtonPaint.kt` in `core/ui/src/commonMain/kotlin/com/nomoney/ui/button/`. The existing local `CompactActionButton(label, onClick, modifier, icon, enabled, tint)` call shape is maintained; `role` is appended with a default. The local new `TonalButton` positional signature with leadingIcon before modifier is retained. Unify the legacy Dot Flow helpers with the new painter when incorporating the patch, after checking no other live call sites reference them. Do not replace the user's local AGENTS.md or skills with the remote versions. Instead revise their Dot Flow references to say “monochrome action hierarchy + CompactActionButton.” Preserve the currency selectors and the agent's other refactors.
 
 ## Verification
 
-- [x] Six JVM palette/role/contrast tests passed with Kotlin 2.3.10 and real Compose graphics, including enabled and pressed contrast in both themes, disabled paint, and transaction tint invariance.
-- [x] Shared button compiled against Compose Desktop 1.11.1 with a compile-only font resource shim. This tests API compatibility, not Android rendering.
-- [ ] Android host tests including compact touch target, disabled click, preserved callbacks and screenshot review. Wrapper Gradle 9.6.1 download blocked by network; no new APK.
-- [ ] Device: dark/light, normal/pressed/disabled, long labels and large font, taps/drag cancellation, narrow paired buttons, no wrapping/clipping on Glyph grid, account and transaction forms, backup warning and destructive confirmation. Re-record changed goldens only after device/design review.
+- [x] Eight JVM tests passed: roles, compact API routing, semantic tint contrast, disabled state, light/dark, and pressed contrast.
+- [x] Shared Compose button and icon compile against real Compose Desktop 1.11.1 APIs with a compile-only font resource shim, not an Android build.
 
-The visual comparison is a conceptual reference previously shared in chat; it is not a screenshot of a compiled Android build. No changes to ledger schema, data handling, model runtime, or navigation.
+- [ ] Full Android build, host behavior tests and screenshot refresh; not verified in cloud workspace because Gradle 9.6.1 download is blocked.
+- [ ] Device: dark/light, normal/pressed/disabled, large font/narrow pairs, 11 Glyph preview buttons, compact transfer/copy/share and destructive confirmations. Review new goldens rather than accepting old Dot Flow screenshots.
+- Verify that applying the final shared-component patch to the local branch does not revert any caller, currency, selector, Glyph, navigation, or data behavior.
+
+Conceptual preview previously shared in chat, not compiled device rendering. No change to ledger schema, model runtime or data handling.

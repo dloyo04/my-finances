@@ -25,7 +25,6 @@ import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.ui.button.FilledButton
 import com.nomoney.ui.button.OutlinedButton
 import com.nomoney.ui.button.TextButton
-import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.form.FormSectionLabel
 import com.nomoney.ui.progress.ProgressBar
@@ -105,7 +104,7 @@ private fun LocalIntelligencePanel(
                     style = typography.caption.copy(color = colors.onSurface3),
                 )
                 if (state.active != null) {
-                    TonalButton(
+                    FilledButton(
                         if (probeRunning) "Probando modelo…" else "Probar con un gasto ficticio",
                         onClick = onProbe, enabled = !state.busy && !probeRunning, modifier = Modifier.fillMaxWidth(),
                     )
@@ -147,7 +146,7 @@ private fun LocalIntelligencePanel(
                         if (artifact != state.active) {
                             FilledButton("Activar", { onSelect(artifact) }, enabled = !state.busy && !probeRunning && artifact in state.supported, modifier = Modifier.fillMaxWidth())
                         }
-                        TextButton("Eliminar archivo", { onRemove(artifact) }, tint = NoMoneyTheme.semanticColors.destructive.fg, enabled = !state.busy && !probeRunning, modifier = Modifier.fillMaxWidth())
+                        TextButton("Eliminar archivo", { onRemove(artifact) }, enabled = !state.busy && !probeRunning, modifier = Modifier.fillMaxWidth())
                     } else {
                         FilledButton(
                             "Descargar ${artifact.sizeLabel}",

@@ -9,7 +9,16 @@ import com.nomoney.designsystem.color.darkNoMoneySemanticColors
 import com.nomoney.ui.color.onColorFor
 import com.nomoney.ui.color.relativeLuminance
 
-internal enum class ButtonVariant { Filled, Tonal, Destructive, Outlined, Text }
+internal enum class ButtonVariant { Filled, Tonal, Compact, Destructive, Outlined, Text }
+
+/** Explicit emphasis for the compact action rail; ordinary utilities are secondary. */
+enum class CompactActionRole { Secondary, Primary, Destructive }
+
+internal fun compactButtonVariant(role: CompactActionRole): ButtonVariant = when (role) {
+    CompactActionRole.Secondary -> ButtonVariant.Compact
+    CompactActionRole.Primary -> ButtonVariant.Filled
+    CompactActionRole.Destructive -> ButtonVariant.Destructive
+}
 
 internal data class ButtonPaint(val fill: Color?, val dot: Color?, val content: Color)
 
@@ -39,8 +48,21 @@ internal fun buttonPaint(
         }
         ButtonVariant.Destructive -> ButtonPaint(colors.primary, null, onColorLight)
         ButtonVariant.Tonal, ButtonVariant.Outlined -> ButtonPaint(colors.surfaceVariant, null, colors.onSurface)
+        // Existing local compact actions carry a semantic icon/label tint.
+        // Keep it when legible, not as a fill or as a substitute for action priority.
+        ButtonVariant.Compact -> {
+            val fill = colors.surfaceVariant
+            val ink = tint?.takeIf { contrastRatio(it, fill) >= 4.5f && contrastRatio(it, lerp(fill, Color.Black, .08f)) >= 4.5f } ?: colors.onSurface
+            ButtonPaint(fill, null, ink)
+        }
         ButtonVariant.Text -> ButtonPaint(null, null, tint ?: colors.onSurface)
     }
+}
+
+private fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.relativeLuminance()
+    val lb = b.relativeLuminance()
+    return (maxOf(la, lb) + .05f) / (minOf(la, lb) + .05f)
 }
 
 internal fun pressedButtonFill(paint: ButtonPaint, progress: Float): Color? =
