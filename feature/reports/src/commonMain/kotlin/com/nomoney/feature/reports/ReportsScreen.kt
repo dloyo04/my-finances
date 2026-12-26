@@ -1,5 +1,6 @@
 package com.nomoney.feature.reports
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import com.nomoney.ui.format.formatMonthTitle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -282,29 +283,11 @@ fun ReportsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             state.availableCurrencies.forEach { curr ->
-                                val selected = curr == state.selectedCurrency
-                                Column(
-                                    modifier = Modifier.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { onSelectCurrency(curr) },
-                                    ),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    BasicText(
-                                        text = curr.value,
-                                        style = typography.monoLabel.copy(
-                                            fontSize = 10.sp,
-                                            color = if (selected) colors.onSurface else colors.onSurface3,
-                                        ),
-                                    )
-                                    if (selected) {
-                                        Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                                    } else {
-                                        Spacer(modifier = Modifier.size(4.dp))
-                                    }
-                                }
+                                PixelCurrencyChoice(
+                                    label = curr.value,
+                                    selected = curr == state.selectedCurrency,
+                                    onClick = { onSelectCurrency(curr) },
+                                )
                             }
                         }
                     }

@@ -1,5 +1,6 @@
 package com.nomoney.feature.goals
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
 import androidx.compose.foundation.background
@@ -967,21 +968,11 @@ private fun CreateGoalSheetContent(
             BasicText(text = "MONEDA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
                 listOf("USD", "VES", "USDT", "EUR").forEach { code ->
-                    val selected = selectedCurrency.value == code
-                    Box(
-                        modifier = Modifier
-                            .clip(shapes.pill)
-                            .background(if (selected) colors.primary else colors.surfaceVariant)
-                            .clickable { selectedCurrency = CurrencyCode(code) }
-                            .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    ) {
-                        BasicText(
-                            text = code,
-                            style = typography.label.copy(
-                                color = if (selected) onColorFor(colors.primary) else colors.onSurface,
-                            ),
-                        )
-                    }
+                    PixelCurrencyChoice(
+                        label = code,
+                        selected = selectedCurrency.value == code,
+                        onClick = { selectedCurrency = CurrencyCode(code) },
+                    )
                 }
             }
         }

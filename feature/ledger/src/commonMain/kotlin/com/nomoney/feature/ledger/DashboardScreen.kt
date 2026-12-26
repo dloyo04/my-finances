@@ -1,5 +1,6 @@
 package com.nomoney.feature.ledger
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import com.nomoney.ui.loading.MatrixLoading
 import com.nomoney.ui.loading.rememberMatrixArrival
 import androidx.compose.foundation.Canvas
@@ -111,9 +112,6 @@ data class DashboardRatesStrip(
 
 /** Calibrated header status dot matching the Nothing OS widgets (`6dp`). */
 private val headerStatusDotSize: Dp = 6.dp
-
-/** Active tab dot beneath borderless currency selectors (`4dp`, matching widgets). */
-private val activeTabDotSize: Dp = 4.dp
 
 /** Circular privacy toggle & converter hardware disc diameter (`34dp`). */
 private val hardwareDiscSize: Dp = 34.dp
@@ -486,31 +484,12 @@ private fun ProfileSwitcherSheetContent(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 listOf("USD", "VES", "USDT", "EUR").forEach { code ->
-                    val active = newCurrency == code
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { newCurrency = code },
-                            )
-                            .padding(vertical = spacing.xs),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                    ) {
-                        BasicText(
-                            text = code,
-                            style = typography.monoLabel.copy(
-                                color = if (active) colors.onSurface else colors.onSurface3,
-                            ),
-                        )
-                        if (active) {
-                            Box(modifier = Modifier.size(activeTabDotSize).background(colors.primary, CircleShape))
-                        } else {
-                            Spacer(modifier = Modifier.size(activeTabDotSize))
-                        }
-                    }
+                    PixelCurrencyChoice(
+                        label = code,
+                        selected = newCurrency == code,
+                        modifier = Modifier.weight(1f),
+                        onClick = { newCurrency = code },
+                    )
                 }
             }
 
@@ -919,29 +898,11 @@ private fun DashboardPopulatedState(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     listOf("USD", "EUR", "USDT").forEach { code ->
-                        val active = displayCurrencyCode == code
-                        Column(
-                            modifier = Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { displayCurrencyCode = code },
-                            ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            BasicText(
-                                text = code,
-                                style = typography.monoLabel.copy(
-                                    fontSize = 10.sp,
-                                    color = if (active) colors.onSurface else colors.onSurface3,
-                                ),
-                            )
-                            if (active) {
-                                Box(modifier = Modifier.size(activeTabDotSize).background(colors.primary, CircleShape))
-                            } else {
-                                Spacer(modifier = Modifier.size(activeTabDotSize))
-                            }
-                        }
+                        PixelCurrencyChoice(
+                            label = code,
+                            selected = displayCurrencyCode == code,
+                            onClick = { displayCurrencyCode = code },
+                        )
                     }
                 }
             }

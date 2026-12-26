@@ -1,5 +1,6 @@
 package com.nomoney.feature.settings
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -512,24 +513,11 @@ private fun EditWidgetPresetSheet(
         )
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             listOf("USD", "VES", "USDT").forEach { code ->
-                val selected = currency == code
-                Row(
-                    modifier = Modifier
-                        .clip(NoMoneyTheme.shapes.pill)
-                        .background(if (selected) colors.surface3 else colors.surfaceVariant, NoMoneyTheme.shapes.pill)
-                        .clickable { currency = code }
-                        .padding(horizontal = spacing.md, vertical = spacing.sm),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (selected) {
-                        Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
-                    }
-                    BasicText(
-                        text = code,
-                        style = typography.caption.copy(color = if (selected) colors.onSurface else colors.onSurfaceVariant),
-                    )
-                }
+                PixelCurrencyChoice(
+                    label = code,
+                    selected = currency == code,
+                    onClick = { currency = code },
+                )
             }
         }
 
@@ -645,28 +633,12 @@ private fun BaseCurrencyCard(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 listOf("USD", "VES", "USDT", "EUR").forEach { code ->
-                    val active = currency.code.equals(code, ignoreCase = true)
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(NoMoneyTheme.shapes.pill)
-                            .background(if (active) colors.surface3.copy(alpha = 0.70f) else colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-                            .clickable { onSelectCurrency(code) }
-                            .padding(vertical = spacing.sm),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (active) {
-                            Box(modifier = Modifier.size(6.dp).background(colors.primary, CircleShape))
-                        }
-                        BasicText(
-                            text = code,
-                            style = typography.monoLabel.copy(
-                                color = if (active) colors.onSurface else colors.onSurfaceVariant,
-                            ),
-                            maxLines = 1,
-                        )
-                    }
+                    PixelCurrencyChoice(
+                        label = code,
+                        selected = currency.code.equals(code, ignoreCase = true),
+                        modifier = Modifier.weight(1f),
+                        onClick = { onSelectCurrency(code) },
+                    )
                 }
             }
 

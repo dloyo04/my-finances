@@ -1,5 +1,6 @@
 package com.nomoney.feature.quickentry
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -361,29 +362,11 @@ fun QuickEntryScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         listOf("USD", "VES", "USDT").forEach { code ->
-                            val selected = state.currencyCode == code
-                            Column(
-                                modifier = Modifier.clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { onCurrencySelected(code) },
-                                ),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                BasicText(
-                                    text = code,
-                                    style = typography.monoLabel.copy(
-                                        fontSize = 10.sp,
-                                        color = if (selected) colors.onSurface else colors.onSurface3,
-                                    ),
-                                )
-                                if (selected) {
-                                    Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                                } else {
-                                    Spacer(modifier = Modifier.size(4.dp))
-                                }
-                            }
+                            PixelCurrencyChoice(
+                                label = code,
+                                selected = state.currencyCode == code,
+                                onClick = { onCurrencySelected(code) },
+                            )
                         }
                     }
 
