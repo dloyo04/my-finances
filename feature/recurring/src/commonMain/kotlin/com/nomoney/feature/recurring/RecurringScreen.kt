@@ -1,5 +1,6 @@
 package com.nomoney.feature.recurring
 
+import com.nomoney.ui.button.CompactActionButton
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
 import androidx.compose.foundation.background
@@ -680,26 +681,13 @@ private fun ActionPill(
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val colors = NoMoneyTheme.colors
-    val shapes = NoMoneyTheme.shapes
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Row(
-        modifier = modifier
-            .clip(shapes.pill)
-            .background(colors.surfaceVariant.copy(alpha = 0.40f))
-            .clickable(onClick = onClick)
-            .padding(vertical = spacing.sm),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NoMoneyIcon(icon = icon, contentDescription = null, tint = tint, size = 14.dp)
-        Spacer(modifier = Modifier.size(6.dp))
-        BasicText(text = label, style = typography.label.copy(color = tint))
-    }
-}
+) = CompactActionButton(
+    label = label,
+    icon = icon,
+    tint = tint,
+    onClick = onClick,
+    modifier = modifier,
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

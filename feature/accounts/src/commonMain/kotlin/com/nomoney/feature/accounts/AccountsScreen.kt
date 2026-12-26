@@ -1,5 +1,7 @@
 package com.nomoney.feature.accounts
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
+import com.nomoney.ui.button.CompactActionButton
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
 import com.nomoney.ui.chip.PixelChoiceChip
@@ -584,29 +586,11 @@ fun AccountsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             listOf("USD", "EUR", "USDT").forEach { code ->
-                                val active = displayCurrencyCode == code
-                                Column(
-                                    modifier = Modifier.clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = { displayCurrencyCode = code },
-                                    ),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    BasicText(
-                                        text = code,
-                                        style = typography.monoLabel.copy(
-                                            fontSize = 10.sp,
-                                            color = if (active) colors.onSurface else colors.onSurface3,
-                                        ),
-                                    )
-                                    if (active) {
-                                        Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                                    } else {
-                                        Spacer(modifier = Modifier.size(4.dp))
-                                    }
-                                }
+                                PixelCurrencyChoice(
+                                    label = code,
+                                    selected = displayCurrencyCode == code,
+                                    onClick = { displayCurrencyCode = code },
+                                )
                             }
                         }
                     }
@@ -705,31 +689,11 @@ fun AccountsScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.xs),
             ) {
                 AccountsCurrencyFilter.entries.forEach { filter ->
-                    val selected = currencyFilter == filter
-                    Column(
-                        modifier = Modifier
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { currencyFilter = filter },
-                            )
-                            .padding(vertical = spacing.xs),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        BasicText(
-                            text = filter.label.uppercase(),
-                            style = typography.monoLabel.copy(
-                                fontSize = 10.sp,
-                                color = if (selected) colors.onSurface else colors.onSurface3,
-                            ),
-                        )
-                        if (selected) {
-                            Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                        } else {
-                            Spacer(modifier = Modifier.size(4.dp))
-                        }
-                    }
+                    PixelCurrencyChoice(
+                        label = filter.label.uppercase(),
+                        selected = currencyFilter == filter,
+                        onClick = { currencyFilter = filter },
+                    )
                 }
             }
 
@@ -934,36 +898,13 @@ private fun DiscreetActionPill(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val colors = NoMoneyTheme.colors
-    val spacing = NoMoneyTheme.spacing
-    val typography = NoMoneyTheme.typography
-
-    Row(
-        modifier = modifier
-            .clip(NoMoneyTheme.shapes.pill)
-            .background(colors.surfaceVariant.copy(alpha = 0.70f), NoMoneyTheme.shapes.pill)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = spacing.sm, vertical = spacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(spacing.xs, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        NoMoneyIcon(
-            icon = icon,
-            contentDescription = null,
-            tint = if (enabled) colors.onSurface else colors.onSurface3,
-            size = 14.dp,
-        )
-        BasicText(
-            text = label,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = typography.caption.copy(
-                color = if (enabled) colors.onSurface else colors.onSurface3,
-            ),
-        )
-    }
-}
+) = CompactActionButton(
+    label = label,
+    icon = icon,
+    enabled = enabled,
+    onClick = onClick,
+    modifier = modifier,
+)
 
 /**
  * Vertical-hierarchy row inside the grouped accounts container:
@@ -1231,7 +1172,7 @@ private fun CreateAccountSheetContent(
             verticalArrangement = Arrangement.spacedBy(spacing.sm),
         ) {
             listOf("USD", "VES", "USDT", "EUR").forEach { code ->
-                NothingSelectablePill(
+                PixelCurrencyChoice(
                     label = code,
                     selected = currency == code,
                     onClick = {
@@ -1508,7 +1449,7 @@ private fun EditAccountSheetContent(
         BasicText(text = "MONEDA", style = typography.monoLabel.copy(color = colors.onSurfaceVariant))
         Row(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
             listOf("USD", "VES", "USDT", "EUR").forEach { code ->
-                NothingSelectablePill(
+                PixelCurrencyChoice(
                     label = code,
                     selected = currency == code,
                     onClick = { currency = code },

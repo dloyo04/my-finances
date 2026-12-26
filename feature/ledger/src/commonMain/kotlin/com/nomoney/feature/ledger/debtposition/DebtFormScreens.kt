@@ -1,5 +1,6 @@
 package com.nomoney.feature.ledger.debtposition
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import com.nomoney.ui.chip.PixelSelectionRow
 import com.nomoney.ui.chip.PixelSelectionList
 import com.nomoney.money.MoneyDisplayFormatter
@@ -161,10 +162,10 @@ fun DebtCreationFormScreen(
                 verticalArrangement = Arrangement.spacedBy(spacing.sm),
             ) {
                 CurrencyDefinition.all.forEach { currency ->
-                    val selected = currency.code == draft.currency.value
-                    Chip(
+                    PixelCurrencyChoice(
                         label = currency.code,
-                        selected = selected,
+                        selected = currency.code == draft.currency.value,
+                        enabled = !busy,
                         onClick = { if (!busy) onDraftChange(draft.copy(currency = CurrencyCode(currency.code))) },
                     )
                 }

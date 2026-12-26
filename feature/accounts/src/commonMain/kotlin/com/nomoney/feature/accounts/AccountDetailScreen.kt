@@ -1,5 +1,6 @@
 package com.nomoney.feature.accounts
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import com.nomoney.ui.format.spanishMonthName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,7 +57,7 @@ import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
 import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.TextButton
-import com.nomoney.ui.chip.Chip
+import com.nomoney.ui.button.CompactActionButton
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
 import com.nomoney.ui.divider.NothingDottedVerticalDivider
 import com.nomoney.ui.entry.EntryRow
@@ -350,31 +351,13 @@ internal fun AccountDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         currencyTabs.forEach { code ->
-                            val active = activeDisplayCode == code
-                            Column(
-                                modifier = Modifier.clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {
-                                        onSelectDisplayCurrency(if (code == nativeCode) null else code)
-                                    },
-                                ),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                BasicText(
-                                    text = code,
-                                    style = typography.monoLabel.copy(
-                                        fontSize = 10.sp,
-                                        color = if (active) colors.onSurface else colors.onSurface3,
-                                    ),
-                                )
-                                if (active) {
-                                    Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                                } else {
-                                    Spacer(modifier = Modifier.size(4.dp))
-                                }
-                            }
+                            PixelCurrencyChoice(
+                                label = code,
+                                selected = activeDisplayCode == code,
+                                onClick = {
+                                    onSelectDisplayCurrency(if (code == nativeCode) null else code)
+                                },
+                            )
                         }
                     }
                 }
@@ -409,11 +392,11 @@ internal fun AccountDetailScreen(
                 horizontalArrangement = Arrangement.spacedBy(spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Chip(
+                CompactActionButton(
                     label = "Transferir",
                     onClick = onTransfer,
                 )
-                Chip(
+                CompactActionButton(
                     label = "Ajustar saldo",
                     onClick = onReconcile,
                 )
@@ -734,35 +717,16 @@ private fun AccountCurrencyConversionSheet(
                     horizontalArrangement = Arrangement.spacedBy(spacing.lg),
                 ) {
                     targets.forEach { code ->
-                        val selected = targetCurrency == code
-                        Column(
-                            modifier = Modifier
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = {
-                                        targetCurrency = code
-                                        newAccountName = "${item.account.name} ($code)"
-                                        val suggested = suggestedConversionRateOrNull(nativeCode, code, verifiedBcvUsdRate, verifiedBcvEurRate, verifiedUsdtRate)
-                                        rateText = suggested?.toStringExpanded() ?: ""
-                                    },
-                                )
-                                .padding(vertical = spacing.xs),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            BasicText(
-                                text = code,
-                                style = typography.monoLabel.copy(
-                                    color = if (selected) colors.onSurface else colors.onSurface3,
-                                ),
-                            )
-                            if (selected) {
-                                Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                            } else {
-                                Spacer(modifier = Modifier.size(4.dp))
-                            }
-                        }
+                        PixelCurrencyChoice(
+                            label = code,
+                            selected = targetCurrency == code,
+                            onClick = {
+                                targetCurrency = code
+                                newAccountName = "${item.account.name} ($code)"
+                                val suggested = suggestedConversionRateOrNull(nativeCode, code, verifiedBcvUsdRate, verifiedBcvEurRate, verifiedUsdtRate)
+                                rateText = suggested?.toStringExpanded() ?: ""
+                            },
+                        )
                     }
                 }
                 NoMoneyTextField(

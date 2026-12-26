@@ -1,5 +1,6 @@
 package com.nomoney.android.shell
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -449,30 +450,11 @@ fun ShoppingListScreen(
                     horizontalArrangement = Arrangement.spacedBy(spacing.xl),
                 ) {
                     listOf("USD", "VES", "USDT", "EUR").forEach { code ->
-                        val selected = newListCurrency == code
-                        Column(
-                            modifier = Modifier
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { newListCurrency = code },
-                                )
-                                .padding(vertical = spacing.xs),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                        ) {
-                            BasicText(
-                                text = code,
-                                style = typography.monoLabel.copy(
-                                    color = if (selected) colors.onSurface else colors.onSurface3,
-                                ),
-                            )
-                            if (selected) {
-                                Box(modifier = Modifier.size(4.dp).background(colors.primary, CircleShape))
-                            } else {
-                                Spacer(modifier = Modifier.size(4.dp))
-                            }
-                        }
+                        PixelCurrencyChoice(
+                            label = code,
+                            selected = newListCurrency == code,
+                            onClick = { newListCurrency = code },
+                        )
                     }
                 }
                 PrimaryCtaButton(

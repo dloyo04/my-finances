@@ -1,6 +1,5 @@
 package com.nomoney.ui.chip
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -25,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -41,8 +39,6 @@ import com.nomoney.ui.icon.NoMoneyIcon
 
 /** A single subtle surface lets the background matrix remain visible behind long lists. */
 private const val selectionPanelOpacity = 0.40f
-/** A selected row is stronger than its containing panel without becoming a red pill. */
-private const val selectedSurfaceOpacity = 0.70f
 /** Bound long account lists to the same height as the inline picker. */
 private val pixelSelectionListMaxHeight = 220.dp
 
@@ -78,18 +74,6 @@ fun PixelSelectionList(modifier: Modifier = Modifier, content: @Composable Colum
     )
 }
 
-@Composable
-private fun pixelSurface(selected: Boolean): Color {
-    val colors = NoMoneyTheme.colors
-    val motion = NoMoneyTheme.motion
-    val fill by animateColorAsState(
-        if (selected) colors.surface3.copy(alpha = selectedSurfaceOpacity) else Color.Transparent,
-        tween(motion.quick, easing = if (selected) motion.enter else motion.exit),
-        label = "pixel selection tint",
-    )
-    return fill
-}
-
 private fun Modifier.pixelSelection(selected: Boolean, enabled: Boolean, multiple: Boolean, onClick: () -> Unit): Modifier =
     if (multiple) toggleable(value = selected, enabled = enabled, role = Role.Checkbox, onValueChange = { onClick() })
     else selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
@@ -109,12 +93,11 @@ fun PixelSelectionRow(
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing
     val typography = NoMoneyTheme.typography
-    val fill = pixelSurface(selected)
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = minimumTouchTargetSize)
                 .alpha(if (enabled) 1f else NoMoneyOpacity.disabled)
-                .clip(NoMoneyTheme.shapes.input).background(fill)
+                .clip(NoMoneyTheme.shapes.input)
                 .pixelSelection(selected, enabled, multiple, onClick)
                 .padding(horizontal = spacing.md, vertical = spacing.sm),
             horizontalArrangement = Arrangement.spacedBy(spacing.sm),
@@ -137,6 +120,37 @@ fun PixelSelectionRow(
     }
 }
 
+/** Stacked dots keep narrow currency rows readable even for four-letter codes. */
+@Composable
+fun PixelCurrencyChoice(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val colors = NoMoneyTheme.colors
+    val spacing = NoMoneyTheme.spacing
+    Column(
+        modifier.alpha(if (enabled) 1f else NoMoneyOpacity.disabled)
+            .clip(NoMoneyTheme.shapes.pill)
+            .pixelSelection(selected, enabled, multiple = false, onClick = onClick)
+            .padding(vertical = spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing.xs),
+    ) {
+        BasicText(
+            label,
+            style = NoMoneyTheme.typography.monoLabel.copy(
+                color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        PixelIndicator(selected)
+    }
+}
+
 @Composable
 fun PixelChoiceChip(
     label: String,
@@ -150,7 +164,7 @@ fun PixelChoiceChip(
     val spacing = NoMoneyTheme.spacing
     Row(
         modifier.alpha(if (enabled) 1f else NoMoneyOpacity.disabled)
-            .clip(NoMoneyTheme.shapes.pill).background(pixelSurface(selected))
+            .clip(NoMoneyTheme.shapes.pill)
             .pixelSelection(selected, enabled, multiple, onClick)
             .padding(horizontal = spacing.md, vertical = spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(spacing.xs),

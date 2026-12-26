@@ -29,7 +29,9 @@ Use when building or reviewing a screen, shared component, selector or surface.
 | Intent | Reuse |
 | --- | --- |
 | Button | NoMoneyButton variants with built-in Dot Flow; do not call internal drawing helpers |
-| Account or category choice | PixelSelectionList and PixelSelectionRow; single selection uses radio semantics, multiple uses checkbox semantics |
+| Inline action | CompactActionButton for Dot Flow in a narrow action row; keep icon, tint and enabled state |
+| Currency tab or pill | PixelCurrencyChoice with a single selection and three dots below the code. Do not redraw local currency tabs. |
+| Account or category choice | PixelSelectionList and PixelSelectionRow; single selection uses radio semantics, multiple uses checkbox semantics. Only the dots turn red; no gray selected fill. |
 | Choice vs action | PixelChoiceChip vs PixelActionChip; configured is not selected |
 | No exact match | Compose existing primitives before extending the kit; keep business state in the feature |
 

@@ -60,7 +60,7 @@ import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.ui.button.HeaderCreatePill
 import com.nomoney.ui.button.TextButton
-import com.nomoney.ui.chip.Chip
+import com.nomoney.ui.button.CompactActionButton
 import com.nomoney.ui.modal.AlertTone
 import com.nomoney.ui.modal.NoMoneyAlertDialog
 import com.nomoney.ui.divider.NothingDottedHorizontalDivider
@@ -645,7 +645,7 @@ fun DebtPositionDetailScreen(
                 label = if (isOwe) "Registrar pago" else "Registrar cobro",
                 onClick = { onRepayment(commitment.id) },
             )
-            Chip(
+            CompactActionButton(
                 label = "Registrar entrega",
                 onClick = { onDelivery(commitment.id) },
             )

@@ -1,5 +1,6 @@
 package com.nomoney.android.widget
 
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import com.nomoney.exchange.domain.VesQuoteTable
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -68,9 +69,6 @@ private const val DIALOG_SCRIM_ALPHA = 0.72f
 
 /** Header indicator dot matching [ConverterWidget]'s `6dp` indicator. */
 private val headerIndicatorDotSize = 6.dp
-
-/** Active currency dot indicator beneath the selected currency label. */
-private val activeTabDotSize = 4.dp
 
 /** Circular hardware confirm disc echoing the widget's circular swap disc. */
 private val confirmDiscSize = 44.dp
@@ -308,37 +306,12 @@ class ConverterAmountDialogActivity : ComponentActivity() {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             allCodes.forEach { code ->
-                                val selected = currencyCode == code
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            onClick = { currencyCode = code },
-                                        )
-                                        .padding(vertical = spacing.xs),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                                ) {
-                                    BasicText(
-                                        text = code,
-                                        style = typography.monoLabel.copy(
-                                            fontSize = 10.5.sp,
-                                            color = if (selected) palette.ink else palette.inkSubtle,
-                                        ),
-                                    )
-                                    if (selected) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(activeTabDotSize)
-                                                .clip(CircleShape)
-                                                .background(palette.accent),
-                                        )
-                                    } else {
-                                        Spacer(modifier = Modifier.size(activeTabDotSize))
-                                    }
-                                }
+                                PixelCurrencyChoice(
+                                    label = code,
+                                    selected = currencyCode == code,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { currencyCode = code },
+                                )
                             }
                         }
 

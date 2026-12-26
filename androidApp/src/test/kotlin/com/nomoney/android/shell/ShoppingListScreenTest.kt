@@ -5,6 +5,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -49,7 +52,11 @@ class ShoppingListScreenTest {
         compose.onNodeWithText("FALTA 1 PRECIO", substring = true).assertIsDisplayed()
 
         compose.onNodeWithContentDescription("Precio de Arroz").performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Campo precio en mercado").assertIsDisplayed().performTextReplacement("2,25")
+        compose.onNodeWithContentDescription("Campo precio en mercado").assertIsDisplayed()
+        compose.onNode(
+            hasSetTextAction() and hasAnyAncestor(hasContentDescription("Campo precio en mercado")),
+            useUnmergedTree = true,
+        ).assertIsDisplayed().performTextReplacement("2,25")
         compose.onNodeWithText("Guardar precio").performClick()
 
         compose.onNodeWithText("$ 8.00").assertIsDisplayed()

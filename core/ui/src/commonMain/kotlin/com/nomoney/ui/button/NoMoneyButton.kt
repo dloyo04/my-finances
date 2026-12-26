@@ -69,9 +69,11 @@ internal fun NoMoneyButton(
     tint: Color? = null,
     leadingIcon: ImageVector? = null,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val spacing = NoMoneyTheme.spacing
     val typography = NoMoneyTheme.typography
+    val labelStyle = if (compact) typography.caption else typography.body
     val large = variant.hasSurface()
     val shape = if (large) NoMoneyTheme.shapes.pill else NoMoneyTheme.shapes.button
     val paint = buttonPaint(variant, NoMoneyTheme.colors, NoMoneyTheme.semanticColors, tint)
@@ -129,10 +131,13 @@ internal fun NoMoneyButton(
         onClick = onClick,
     )
     if (large) {
-        buttonModifier = buttonModifier.heightIn(min = filledButtonHeight)
+        buttonModifier = buttonModifier.heightIn(min = if (compact) minimumTouchTargetSize else filledButtonHeight)
             .wrapContentHeight(Alignment.CenterVertically)
     }
-    buttonModifier = buttonModifier.padding(horizontal = spacing.lg, vertical = if (large) spacing.md else spacing.sm)
+    buttonModifier = buttonModifier.padding(
+        horizontal = if (compact) spacing.sm else spacing.lg,
+        vertical = if (large && !compact) spacing.md else spacing.sm,
+    )
 
     CompositionLocalProvider(LocalViewConfiguration provides buttonViewConfiguration) {
         if (leadingIcon != null) {
@@ -150,7 +155,7 @@ internal fun NoMoneyButton(
                     tint = paint.content,
                     size = compactGlyphIconSize,
                 )
-                BasicText(text = label, style = typography.body.copy(color = paint.content))
+                BasicText(text = label, style = labelStyle.copy(color = paint.content))
             }
         } else {
             BasicText(
@@ -163,11 +168,31 @@ internal fun NoMoneyButton(
                 // a Start-aligned label then sits against the left padding with
                 // empty fill trailing it. A no-op wherever the button hugs its
                 // content, which is every other call site in the kit.
-                style = typography.body.copy(color = paint.content, textAlign = TextAlign.Center),
+                style = labelStyle.copy(color = paint.content, textAlign = TextAlign.Center),
             )
         }
     }
 }
+
+/** Inline actions share the standard Dot Flow press and disabled behavior. */
+@Composable
+fun CompactActionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    tint: Color? = null,
+) = NoMoneyButton(
+    variant = ButtonVariant.Filled,
+    label = label,
+    onClick = onClick,
+    modifier = modifier,
+    leadingIcon = icon,
+    enabled = enabled,
+    tint = tint,
+    compact = true,
+)
 
 /**
  * Brand perimeter for ordinary filled actions. The surface role stays [SurfaceRole.Card];

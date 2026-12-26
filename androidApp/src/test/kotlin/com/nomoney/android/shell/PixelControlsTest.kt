@@ -19,7 +19,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.nomoney.designsystem.NoMoneyTheme
+import com.nomoney.ui.button.CompactActionButton
 import com.nomoney.ui.chip.PixelActionChip
+import com.nomoney.ui.chip.PixelCurrencyChoice
 import com.nomoney.ui.chip.PixelChoiceChip
 import com.nomoney.ui.chip.PixelSelectionList
 import com.nomoney.ui.chip.PixelSelectionRow
@@ -34,6 +36,44 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = Application::class)
 class PixelControlsTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun `currency selection moves once and disabled currencies stay inactive`() {
+        var currency by mutableStateOf("USD")
+        val events = mutableListOf<String>()
+        compose.setContent {
+            NoMoneyTheme {
+                androidx.compose.foundation.layout.Row {
+                    listOf("USD", "VES", "EUR").forEach { code ->
+                        PixelCurrencyChoice(code, code == currency, {
+                            events.add(code)
+                            currency = code
+                        }, enabled = code != "EUR")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("USD").assertIsDisplayed().assertIsSelected()
+        compose.onNodeWithText("VES").assertIsDisplayed().assertIsNotSelected().performClick()
+        compose.onNodeWithText("EUR").assertIsNotEnabled().performTouchInput { click() }
+        compose.onNodeWithText("VES").assertIsSelected()
+        compose.onNodeWithText("USD").assertIsNotSelected()
+        assertEquals(listOf("VES"), events)
+    }
+
+    @Test fun `compact actions dispatch once and respect disabled state`() {
+        var count = 0
+        compose.setContent {
+            NoMoneyTheme {
+                androidx.compose.foundation.layout.Row {
+                    CompactActionButton("Transferir", { count++ })
+                    CompactActionButton("Ajustar saldo", { count++ }, enabled = false)
+                }
+            }
+        }
+        compose.onNodeWithText("Transferir").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Ajustar saldo").assertIsNotEnabled().performTouchInput { click() }
+        assertEquals(1, count)
+    }
 
     @Test fun `selecting an account changes the selected row`() {
         var selected by mutableStateOf("Banco")
