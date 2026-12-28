@@ -1,10 +1,16 @@
 package com.nomoney.android.glyph
 
 import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -57,6 +63,8 @@ internal fun fallbackVoiceLocale(deviceLocale: Locale): String? =
  *   then CLIP shows an accepted draft or JAM shows an error. A draft never produces the VAULT saved animation.
  * - Shorter system long press (`EVENT_CHANGE`): cycles through active notifications on release.
  */
+private const val VOICE_FGS_NOTIFICATION_ID = 4209
+
 class NoMoneyGlyphToyService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -271,7 +279,46 @@ class NoMoneyGlyphToyService : Service() {
         voiceProfileId = GlobalContext.getOrNull()?.get<ActiveProfileConfig>()?.activeProfileId
         if (voiceProfileId == null) { clearVoiceSession(); return }
         liveVoiceRms = 0.30f
+        promoteVoiceForeground()
         startRecognition(session)
+    }
+
+    private fun promoteVoiceForeground() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channelId = "nomoney_glyph_voice"
+        if (manager.getNotificationChannel(channelId) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(channelId, "Dictado por voz Glyph", NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                },
+            )
+        }
+        val notification = Notification.Builder(this, channelId)
+            .setContentTitle("NoMoney · Escuchando")
+            .setContentText("Mantén pulsado para dictar tu movimiento")
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setOngoing(true)
+            .build()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                startForeground(VOICE_FGS_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } else {
+                startForeground(VOICE_FGS_NOTIFICATION_ID, notification)
+            }
+        } catch (e: RuntimeException) {
+            // Android 14+ may reject background microphone FGS; let SpeechRecognizer attempt fallback.
+            Log.w("NoMoneyGlyphVoice", "foreground microphone promotion rejected: ${e.javaClass.simpleName}")
+        }
+    }
+
+    private fun playRecReadyTone() {
+        runCatching {
+            val tone = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 55)
+            tone.startTone(ToneGenerator.TONE_PROP_BEEP, 90)
+            mainHandler.postDelayed({ runCatching { tone.release() } }, 200L)
+        }
     }
 
     private fun startRecognition(session: Long) {
@@ -285,7 +332,10 @@ class NoMoneyGlyphToyService : Service() {
                 override fun onReadyForSpeech(params: Bundle?) {
                     if (!current()) return
                     Log.d("NoMoneyGlyphVoice", "speech ready")
-                    if (!voiceReleased) isRecordingVoice = true
+                    if (!voiceReleased) {
+                        isRecordingVoice = true
+                        playRecReadyTone()
+                    }
                 }
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {
@@ -314,6 +364,10 @@ class NoMoneyGlyphToyService : Service() {
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
                 putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                // Prevent Android VAD from cutting off mid-sentence before the user releases the Glyph button.
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 10_000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 10_000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10_000L)
             }
             fun begin(language: String?, selection: String) {
                 if (!voiceActive || voiceReleased || voiceSession != session || listeningStarted) return
@@ -418,6 +472,14 @@ class NoMoneyGlyphToyService : Service() {
         supportTimeout?.let(mainHandler::removeCallbacks)
         supportTimeout = null
         listeningStarted = false
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+        }
         voiceProfileId = null
         val recognizer = speechRecognizer
         speechRecognizer = null
