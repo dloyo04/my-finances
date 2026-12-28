@@ -710,15 +710,6 @@ fun QuickEntryScreen(
                     }
                 }
 
-                if (state.isSuggestingCategories && state.mode != QuickEntryMode.TRANSFER) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-                        MatrixPulse(Modifier.size(spacing.xl).semantics {
-                            contentDescription = "Buscando categorías"
-                            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-                        })
-                        BasicText("Buscando sugerencias…", style = typography.caption.copy(color = colors.onSurfaceVariant))
-                    }
-                }
                 AnimatedVisibility(
                     visible = state.suggestedCategoryIds.isNotEmpty() && state.mode != QuickEntryMode.TRANSFER,
                     enter = expandVertically(tween(motion.standard, easing = motion.enter)) + fadeIn(tween(motion.quick)),
