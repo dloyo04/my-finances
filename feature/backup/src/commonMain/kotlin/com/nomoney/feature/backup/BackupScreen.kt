@@ -37,8 +37,9 @@ import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
 import com.nomoney.designsystem.dimension.dockClearance
 import com.nomoney.designsystem.surface.SurfaceRole
+import com.nomoney.ui.button.DestructiveButton
 import com.nomoney.ui.button.FilledButton
-import com.nomoney.ui.button.TonalButton
+import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.card.GroupedCard
 import com.nomoney.ui.icon.NoMoneyIcon
 import org.koin.compose.viewmodel.koinViewModel
@@ -141,15 +142,15 @@ fun BackupScreen(
                     style = typography.body.copy(color = colors.onSurface),
                 )
 
-                FilledButton(
-                    label = "EXPORTAR RESPALDO JSON",
+                PrimaryCtaButton(
+                    label = if (state.isBusy) "PROCESANDO..." else "EXPORTAR RESPALDO JSON",
                     leadingIcon = PhosphorIcons.Regular.CloudArrowUp,
                     enabled = !state.isBusy,
                     onClick = onExportClick,
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                TonalButton(
+                DestructiveButton(
                     label = "RESTAURAR DESDE ARCHIVO",
                     leadingIcon = PhosphorIcons.Regular.CloudArrowDown,
                     enabled = !state.isBusy,
@@ -172,7 +173,7 @@ fun BackupScreen(
                     style = typography.body.copy(color = colors.onSurface),
                 )
 
-                TonalButton(
+                FilledButton(
                     label = "EXPORTAR MOVIMIENTOS CSV",
                     leadingIcon = PhosphorIcons.Regular.CloudArrowUp,
                     enabled = !state.isBusy,

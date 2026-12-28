@@ -26,7 +26,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.sp
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.dimension.dockClearance
-import com.nomoney.ui.button.FilledButton
+import com.nomoney.ui.button.DestructiveButton
+import com.nomoney.ui.button.PrimaryCtaButton
 import com.nomoney.ui.button.TonalButton
 import com.nomoney.ui.modal.NoMoneyBottomSheet
 
@@ -85,7 +86,7 @@ fun ExportBackupEncryptionSheet(
                 )
             }
             val canEncrypt = passphrase.length >= 6 && confirm.length >= 6
-            FilledButton(
+            PrimaryCtaButton(
                 label = "EXPORTAR CIFRADO",
                 enabled = canEncrypt,
                 onClick = {
@@ -149,7 +150,7 @@ fun ImportBackupPassphraseSheet(
                 )
             }
             val canSubmit = passphrase.isNotEmpty()
-            FilledButton(
+            DestructiveButton(
                 label = "DESCIFRAR Y RESTAURAR",
                 enabled = canSubmit,
                 onClick = { onConfirmPassphrase(passphrase) },

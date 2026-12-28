@@ -63,7 +63,7 @@ fun FilledIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = NoMoneyTheme.colors.primary,
+    containerColor: Color = NoMoneyTheme.colors.surface3,
     size: Dp = iconButtonSize,
     glyphSize: Dp = smallGlyphIconSize,
 ) {

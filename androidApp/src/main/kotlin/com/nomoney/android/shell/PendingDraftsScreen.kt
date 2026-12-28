@@ -237,6 +237,7 @@ fun PendingDraftsScreen(
                                             )
                                             TextButton(
                                                 label = "Descartar",
+                                                tint = NoMoneyTheme.semanticColors.destructive.fg,
                                                 onClick = { onDiscard(draft.id) },
                                             )
                                         }
