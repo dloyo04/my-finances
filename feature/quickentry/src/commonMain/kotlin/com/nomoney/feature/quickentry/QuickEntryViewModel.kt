@@ -135,12 +135,12 @@ class QuickEntryViewModel(
                 val suggested = (listOfNotNull(current.categoryHint) + confirmed).filter { it in allowed }.distinct().take(3)
                 _state.update { it.copy(suggestedCategoryIds = suggested) }
                 if (suggested.isEmpty() && allowed.isNotEmpty() && localModel != null && current.note.trim().length >= 3) {
-                    // A local model is expensive; do not invoke it on every keystroke.
-                    delay(400)
+                    // A local model cold-load is expensive; wait for a clear typing pause before invoking it.
+                    delay(1_200)
                     _state.update { it.copy(isSuggestingCategories = true) }
                     val ids = try { localModel.suggestCategories(current.note, kind, context) }
                         catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { emptyList() }
+                        catch (_: Throwable) { emptyList() }
                         finally { _state.update { it.copy(isSuggestingCategories = false) } }
                     if (activeProfileConfig.activeProfileId == profile && _state.value.note == current.note &&
                         _state.value.mode == current.mode) {

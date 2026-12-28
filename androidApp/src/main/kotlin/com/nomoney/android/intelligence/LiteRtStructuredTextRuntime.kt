@@ -20,6 +20,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class LiteRtStructuredTextRuntime(
     private val model: File,
     private val cache: File,
+    private val maxNumTokens: Int = 2048,
+    private val timeoutMs: Long = 20_000L,
 ) : StructuredTextRuntime {
     override suspend fun generateJson(prompt: String, schema: String): String {
         // Cold loads cost time but avoid resident RAM, stale conversation state and
@@ -32,7 +34,7 @@ internal class LiteRtStructuredTextRuntime(
             EngineConfig(
                 modelPath = model.absolutePath,
                 backend = Backend.CPU(),
-                maxNumTokens = 4096,
+                maxNumTokens = maxNumTokens,
                 cacheDir = cache.absolutePath,
                 speculativeDecodingConfig = SpeculativeDecodingConfig(mode = SpeculativeDecodingMode.OFF),
             ),
@@ -47,12 +49,12 @@ internal class LiteRtStructuredTextRuntime(
                 ),
             ).use { conversation ->
                 val result = StringBuilder()
-                val complete = withTimeoutOrNull(45_000) {
+                val complete = withTimeoutOrNull(timeoutMs) {
                     conversation.sendMessageAsync(
                         constrainedPrompt,
                         responseFormat = ResponseFormat.json(schema),
                         thinkingConfig = ThinkingConfig(enableThinking = false),
-                        maxOutputToken = 512,
+                        maxOutputToken = 256,
                     ).collect { message ->
                         for (part in message.contents.contents) {
                             if (part is Content.Text) {

@@ -23,6 +23,7 @@ import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -177,25 +178,45 @@ internal class LocalIntelligenceManager(
         }
     }
 
-    private suspend fun <T> runModel(fallback: T, block: suspend (JsonFinancialModel) -> T): T =
+    private suspend fun <T> runModel(
+        fallback: T,
+        maxNumTokens: Int = 2048,
+        timeoutMs: Long = 20_000L,
+        block: suspend (JsonFinancialModel) -> T,
+    ): T =
         withContext(dispatcher) {
             // Voice must not wait behind a multi-gigabyte install or a concurrent category request.
             if (!lock.tryLock()) return@withContext fallback
             try {
                 val artifact = state.value.active ?: return@withContext fallback
-                if (!ready(artifact) || artifact !in support() || memoryInfo().lowMemory) return@withContext fallback
-                val runtime = LiteRtStructuredTextRuntime(modelFile(artifact), File(cache, artifact.name))
+                val mem = memoryInfo()
+                val availMb = mem.availMem / (1024 * 1024)
+                if (!ready(artifact) || artifact !in support() || mem.lowMemory || availMb < 1024L) {
+                    return@withContext fallback
+                }
+                val runtime = LiteRtStructuredTextRuntime(
+                    model = modelFile(artifact),
+                    cache = File(cache, artifact.name),
+                    maxNumTokens = maxNumTokens,
+                    timeoutMs = timeoutMs,
+                )
                 val model = JsonFinancialModel(artifact.id, runtime)
                 try {
-                    block(model)
+                    // Keep native Engine initialize/close lifecycle atomic against coroutine cancellation.
+                    withContext(NonCancellable) {
+                        block(model)
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
-                    mutableState.value = state.value.copy(problem = "El modelo no pudo responder; seguimos sin IA local.")
+                } catch (_: OutOfMemoryError) {
+                    mutableState.value = state.value.copy(problem = "Memoria insuficiente para el modelo local; seguimos sin IA.")
                     fallback
                 } catch (_: LinkageError) {
                     // Native libraries may be unsupported by a particular OS or device.
                     mutableState.value = state.value.copy(problem = "Motor local no compatible con este equipo.")
+                    fallback
+                } catch (_: Exception) {
+                    mutableState.value = state.value.copy(problem = "El modelo no pudo responder; seguimos sin IA local.")
                     fallback
                 }
             } finally {
@@ -230,10 +251,12 @@ internal class LocalIntelligenceManager(
     }
 
     override suspend fun extract(input: ExtractionInput, context: DraftContext): DraftCandidate? =
-        runModel<DraftCandidate?>(null) { it.extract(input, context) }
+        runModel<DraftCandidate?>(null, maxNumTokens = 2048, timeoutMs = 25_000L) { it.extract(input, context) }
 
     override suspend fun suggestCategories(description: String, kind: MovementKind, context: DraftContext): List<String> =
-        runModel(emptyList<String>()) { it.suggestCategories(description, kind, context) }
+        runModel(emptyList<String>(), maxNumTokens = 1024, timeoutMs = 12_000L) {
+            it.suggestCategories(description, kind, context)
+        }
 
     override suspend fun release() = Unit
 }

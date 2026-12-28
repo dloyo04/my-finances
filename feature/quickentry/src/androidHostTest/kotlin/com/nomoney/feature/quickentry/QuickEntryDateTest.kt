@@ -22,10 +22,17 @@ import com.nomoney.ledger.usecase.CreateTransactionUseCase
 import com.nomoney.ledger.usecase.CreateTransferUseCase
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
+import com.nomoney.ingestion.domain.DraftCandidate
+import com.nomoney.ingestion.domain.DraftContext
+import com.nomoney.ingestion.domain.ExtractionInput
+import com.nomoney.ingestion.domain.LocalFinancialModel
+import com.nomoney.ingestion.domain.LocalModelId
+import com.nomoney.ingestion.domain.MovementKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -91,12 +98,39 @@ class QuickEntryDateTest {
     @BeforeTest fun setup() = Dispatchers.setMain(dispatcher)
     @AfterTest fun teardown() = Dispatchers.resetMain()
 
-    private fun viewModel(profile: String? = null) = QuickEntryViewModel(
+    private fun viewModel(
+        profile: String? = null,
+        localModel: LocalFinancialModel? = null,
+    ) = QuickEntryViewModel(
         accountRepository, ledger, categories, quotes, ActiveProfileConfig(profile),
         CreateTransactionUseCase(ledger), CreateTransferUseCase(ledger),
         CreateCategoryUseCase(categories, CategoryTreeService()), clock,
+        localModel = localModel,
         historyDispatcher = dispatcher,
     )
+
+    @Test fun `local model category suggestion waits for typing pause and survives OOM`() = runTest(dispatcher) {
+        var calls = 0
+        val crashingModel = object : LocalFinancialModel {
+            override val id = LocalModelId.GEMMA_4_E2B
+            override suspend fun extract(input: ExtractionInput, context: DraftContext): DraftCandidate? = null
+            override suspend fun suggestCategories(description: String, kind: MovementKind, context: DraftContext): List<String> {
+                calls++
+                throw OutOfMemoryError("simulated native oom")
+            }
+            override suspend fun release() = Unit
+        }
+        val vm = viewModel(Profile.DEFAULT_PROFILE_ID, localModel = crashingModel)
+        advanceUntilIdle()
+        vm.setNote("almuerzo ejecutivo")
+        advanceTimeBy(600)
+        assertEquals(0, calls)
+        advanceTimeBy(700)
+        advanceUntilIdle()
+        assertEquals(1, calls)
+        assertEquals(emptyList(), vm.state.value.suggestedCategoryIds)
+        assertEquals(false, vm.state.value.isSuggestingCategories)
+    }
 
     @Test fun expenseKeepsSelectedDateAcrossMidnightAndResets() = verifySave(QuickEntryMode.EXPENSE, EntryType.EXPENSE)
     @Test fun incomeKeepsSelectedDateAcrossMidnightAndResets() = verifySave(QuickEntryMode.INCOME, EntryType.INCOME)
