@@ -46,6 +46,9 @@ data object DashboardRoute
 data object PendingDraftsRoute
 
 @Serializable
+data object StatementImportRoute
+
+@Serializable
 data object MovementsRoute
 
 /**
@@ -319,6 +322,7 @@ fun NoMoneyShell(
     recurring: @Composable (onBack: () -> Unit) -> Unit = {},
     goals: @Composable (onBack: () -> Unit) -> Unit = {},
     pendingDrafts: @Composable (onBack: () -> Unit, onConfirm: (QuickEntryNavRoute) -> Unit) -> Unit = { _, _ -> },
+    statementImport: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     debt: (@Composable (onBack: () -> Unit, onOpenLegacyMovements: () -> Unit, onEditEntry: (String) -> Unit) -> Unit)? = null,
     shoppingList: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     quickEntry: @Composable (
@@ -416,6 +420,9 @@ fun NoMoneyShell(
                     { navController.popBackStack() },
                     { route -> navController.navigate(route) { launchSingleTop = true } },
                 )
+            }
+            composable<StatementImportRoute> {
+                statementImport?.invoke { navController.popBackStack() }
             }
             composable<AccountsRoute> {
                 accounts(pendingAccountsCurrency) { pendingAccountsCurrency = null }
@@ -573,6 +580,7 @@ fun NoMoneyShell(
             entries = moreMenuEntries(
                 includeDebts = debt != null,
                 includeShoppingList = shoppingList != null,
+                includeStatementImport = statementImport != null,
             ),
             onSelect = { key ->
                 // Dismiss BEFORE navigating, never after: the sheet animates
@@ -593,6 +601,7 @@ fun NoMoneyShell(
                     ShellDestinationKey.RECURRING -> navController.navigate(RecurringRoute) { launchSingleTop = true }
                     ShellDestinationKey.GOALS -> navController.navigate(GoalsRoute) { launchSingleTop = true }
                     ShellDestinationKey.PENDING_DRAFTS -> navController.navigate(PendingDraftsRoute) { launchSingleTop = true }
+                    ShellDestinationKey.STATEMENT_IMPORT -> if (statementImport != null) navController.navigate(StatementImportRoute) { launchSingleTop = true }
                 }
             },
             onOpenSettings = {

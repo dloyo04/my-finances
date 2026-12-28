@@ -52,6 +52,7 @@ fun DashboardRoute(
     onSelectProfile: (String?) -> Unit = {},
     onCreateProfile: (name: String, defaultCurrency: String) -> Unit = { _, _ -> },
     onArchiveProfile: (String) -> Unit = {},
+    loadingContent: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = koinViewModel(),
 ) {
@@ -89,6 +90,7 @@ fun DashboardRoute(
         onSelectProfile = onSelectProfile,
         onCreateProfile = onCreateProfile,
         onArchiveProfile = onArchiveProfile,
+        loadingContent = loadingContent,
         modifier = modifier,
     )
 }

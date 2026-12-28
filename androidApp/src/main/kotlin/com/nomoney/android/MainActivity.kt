@@ -73,6 +73,7 @@ import com.nomoney.android.share.SharedReceiptParser
 import com.nomoney.android.shell.AccountsRoute as ShellAccountsRoute
 import com.nomoney.android.shell.NoMoneyShell
 import com.nomoney.android.shell.PendingDraftsScreen
+import com.nomoney.android.shell.StatementImportScreen
 import com.nomoney.android.shell.ConverterRoute as ShellConverterRoute
 import com.nomoney.android.shell.QuickEntryNavRoute
 import com.nomoney.android.startup.StartupState
@@ -625,6 +626,7 @@ class MainActivity : FragmentActivity() {
                                                     feedback.delete("Perfil archivado")
                                                 }
                                             },
+                                            loadingContent = { StartupLoading(active = true) },
                                             viewModel = dashboardViewModel,
                                         )
                                     },
@@ -953,7 +955,6 @@ class MainActivity : FragmentActivity() {
                                     pendingDrafts = { onBack, onConfirm ->
                                         PendingDraftsScreen(
                                             drafts = visibleDrafts,
-                                            statementImport = { StatementImportPanel(activeProfileId, bankDraftStore) },
                                             onBack = onBack,
                                             onConfirm = { draft ->
                                                 onConfirm(QuickEntryNavRoute(
@@ -964,6 +965,11 @@ class MainActivity : FragmentActivity() {
                                             },
                                             onDiscard = discardDraft,
                                         )
+                                    },
+                                    statementImport = { onBack ->
+                                        StatementImportScreen(onBack = onBack) {
+                                            StatementImportPanel(activeProfileId, bankDraftStore)
+                                        }
                                     },
                                     quickEntry = { route, onClose, onSaved ->
                                         val persisted = visibleDrafts.firstOrNull { it.id == route.draftId }

@@ -8,6 +8,7 @@ import com.adamglin.phosphoricons.regular.Bank
 import com.adamglin.phosphoricons.regular.ChartBar
 import com.adamglin.phosphoricons.regular.Clock
 import com.adamglin.phosphoricons.regular.CloudArrowUp
+import com.adamglin.phosphoricons.regular.FileArrowUp
 import com.adamglin.phosphoricons.regular.Handshake
 import com.adamglin.phosphoricons.regular.CurrencyCircleDollar
 import com.adamglin.phosphoricons.regular.Gear
@@ -33,6 +34,7 @@ import com.nomoney.designsystem.NoMoneyTheme
 enum class ShellDestinationKey {
     ACCOUNTS,
     PENDING_DRAFTS,
+    STATEMENT_IMPORT,
     CATEGORIES,
     INCOME_SOURCES,
     BUDGETS,
@@ -63,6 +65,7 @@ object ShellIcons {
 
     fun forDestination(key: ShellDestinationKey): ImageVector = when (key) {
         ShellDestinationKey.PENDING_DRAFTS -> PhosphorIcons.Regular.Clock
+        ShellDestinationKey.STATEMENT_IMPORT -> PhosphorIcons.Regular.FileArrowUp
         ShellDestinationKey.ACCOUNTS -> PhosphorIcons.Regular.Bank
         ShellDestinationKey.CATEGORIES -> PhosphorIcons.Regular.Tag
         ShellDestinationKey.INCOME_SOURCES -> PhosphorIcons.Regular.SealPercent
@@ -91,6 +94,7 @@ object ShellLabels {
 /** The title the placeholder screen shows for a destination that has no screen yet. */
 fun titleFor(key: ShellDestinationKey): String = when (key) {
     ShellDestinationKey.PENDING_DRAFTS -> "Por confirmar"
+    ShellDestinationKey.STATEMENT_IMPORT -> "Importar estados"
     ShellDestinationKey.ACCOUNTS -> ShellLabels.ACCOUNTS
     ShellDestinationKey.CATEGORIES -> MoreMenuLabels.CATEGORIES
     ShellDestinationKey.INCOME_SOURCES -> MoreMenuLabels.INCOME_SOURCES
@@ -116,6 +120,7 @@ fun titleFor(key: ShellDestinationKey): String = when (key) {
 fun moreMenuEntries(
     includeDebts: Boolean = false,
     includeShoppingList: Boolean = false,
+    includeStatementImport: Boolean = false,
 ): List<MoreMenuEntry> {
     val accents = NoMoneyTheme.navigationAccents
     return listOf(
@@ -129,6 +134,7 @@ fun moreMenuEntries(
         MoreMenuEntry(MoreMenuLabels.BACKUP, ShellDestinationKey.BACKUP, accent = null),
         MoreMenuEntry(MoreMenuLabels.SETTINGS, ShellDestinationKey.SETTINGS, accent = null),
     ) +
+        (if (includeStatementImport) listOf(MoreMenuEntry("Importar estados", ShellDestinationKey.STATEMENT_IMPORT, accent = null)) else emptyList()) +
         (if (includeDebts) listOf(MoreMenuEntry(MoreMenuLabels.DEBTS, ShellDestinationKey.DEBTS, accent = null)) else emptyList()) +
         (if (includeShoppingList) listOf(MoreMenuEntry(MoreMenuLabels.SHOPPING_LIST, ShellDestinationKey.SHOPPING_LIST, accent = null)) else emptyList())
 }

@@ -63,7 +63,7 @@ private val activeDotRadius = 1.8.dp
 private val diskDotRadius = 0.75.dp
 private val plusDotRadius = 1.55.dp
 /** Keep the underlying dot matrix visible without fading the navigation icons. */
-private const val dockSurfaceOpacity = 0.48f
+private const val dockSurfaceOpacity = 0.88f
 
 /** Bottom navigation exposes only destinations as tabs. The center action is its own control. */
 @Composable
@@ -125,30 +125,13 @@ fun NoMoneyDock(
                 .clip(shape)
                 .then(style.surfaceModifier(shape, SurfaceRole.Dock, tint = surface))
                 .drawWithContent {
-                    val pitch = spacing.xs.toPx()
-                    val inset = spacing.lg.toPx()
-                    val railY = pitch - railDotRadius.toPx()
-                    val innerY = railY + pitch
-                    if (size.height > innerY * 2f && size.width > inset * 2f) {
-                        val count = ((size.width - inset * 2f) / pitch).toInt()
-                        val start = (size.width - count * pitch) / 2f
-                        for (i in 0..count) {
-                            val x = start + i * pitch
-                            drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, railY))
-                            drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, size.height - railY))
-                            drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, innerY))
-                            drawCircle(colors.outlineStrong, railDotRadius.toPx(), Offset(x, size.height - innerY))
-                        }
-                    }
                     drawContent()
+                    val railY = spacing.xs.toPx() + activeDotRadius.toPx()
                     val x = scrubX ?: settleFrom ?: selectedCenter?.let {
                         if (initialized) animation.value else it
                     }
-                    if (x != null && x.isFinite() && size.height > innerY * 2f) {
-                        drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, railY))
+                    if (x != null && x.isFinite() && size.height > railY * 2f) {
                         drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, size.height - railY))
-                        drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, innerY))
-                        drawCircle(colors.primary, activeDotRadius.toPx(), Offset(x, size.height - innerY))
                     }
                 }
                 .pointerInput(items.size, center != null, selectedIndex) {

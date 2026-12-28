@@ -11,8 +11,11 @@ import com.nomoney.categorization.usecase.CreateCategoryUseCase
 import com.nomoney.exchange.repository.ExchangeRateQuoteRepository
 import com.nomoney.ledger.domain.ActiveProfileConfig
 import com.nomoney.ledger.domain.CategoryAllocation
+import com.nomoney.ledger.domain.DebtCommitment
 import com.nomoney.ledger.domain.DebtDirection
 import com.nomoney.ledger.domain.DebtInfo
+import com.nomoney.ledger.domain.DebtMovement
+import com.nomoney.ledger.domain.DebtMovementKind
 import com.nomoney.ledger.domain.DebtStatus
 import com.nomoney.ledger.domain.EntryType
 import com.nomoney.ledger.domain.LedgerEntry
@@ -25,6 +28,7 @@ import com.nomoney.ledger.domain.Account
 import com.nomoney.ledger.domain.SourceOfEntry
 import com.nomoney.ledger.domain.Posting
 import com.nomoney.ledger.repository.AccountRepository
+import com.nomoney.ledger.repository.DebtRepository
 import com.nomoney.ledger.repository.LedgerEntryRepository
 import com.nomoney.ledger.usecase.CreateTransactionUseCase
 import com.nomoney.ledger.usecase.CreateTransferResult
@@ -71,6 +75,7 @@ class QuickEntryViewModel(
     private val clock: Clock = Clock.System,
     private val localModel: LocalFinancialModel? = null,
     private val historyDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val debtRepository: DebtRepository? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(QuickEntryUiState())
@@ -767,7 +772,36 @@ class QuickEntryViewModel(
                 },
             )
 
-            runCatching { createTransactionUseCase(entry) }
+            runCatching {
+                if (debtInfo != null && debtRepository != null) {
+                    val commitmentId = Uuid.random().toString()
+                    val promised = Money(parsed, sourceAccount.currency)
+                    debtRepository.create(
+                        profileId = sourceAccount.profileId,
+                        commitment = DebtCommitment(
+                            id = commitmentId,
+                            direction = debtInfo.direction,
+                            counterpartyName = debtInfo.counterpartyName,
+                            promised = promised,
+                        ),
+                    )
+                    debtRepository.saveMovement(
+                        profileId = sourceAccount.profileId,
+                        movement = DebtMovement(
+                            id = Uuid.random().toString(),
+                            commitmentId = commitmentId,
+                            ledgerEntryId = entryId,
+                            kind = DebtMovementKind.DELIVERY,
+                            actualAmount = promised,
+                            commitmentAmount = promised,
+                        ),
+                        accountId = sourceAccount.id,
+                        occurredAt = occurredAt,
+                    )
+                } else {
+                    createTransactionUseCase(entry)
+                }
+            }
                 .onSuccess {
                     _state.update {
                         it.copy(

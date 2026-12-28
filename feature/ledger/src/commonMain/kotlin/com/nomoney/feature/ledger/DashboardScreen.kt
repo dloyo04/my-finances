@@ -191,6 +191,7 @@ fun DashboardScreen(
     onSelectProfile: (String?) -> Unit = {},
     onCreateProfile: (name: String, defaultCurrency: String) -> Unit = { _, _ -> },
     onArchiveProfile: (String) -> Unit = {},
+    loadingContent: (@Composable () -> Unit)? = null,
 ) {
     var profileSheetOpen by remember { mutableStateOf(false) }
     var pagoMovilSheetOpen by remember { mutableStateOf(false) }
@@ -199,7 +200,8 @@ fun DashboardScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         when (state) {
-            DashboardUiState.Loading -> MatrixLoading("Cargando inicio", Modifier.fillMaxSize())
+            DashboardUiState.Loading -> loadingContent?.invoke()
+                ?: MatrixLoading("Cargando inicio", Modifier.fillMaxSize())
             DashboardUiState.Empty -> DashboardEmptyState(
                 pendingCount = pendingBankDrafts.size,
                 onOpenPendingDrafts = onOpenPendingDrafts,
