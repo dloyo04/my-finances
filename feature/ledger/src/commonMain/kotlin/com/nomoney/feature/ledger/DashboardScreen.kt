@@ -75,6 +75,7 @@ import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
 import com.nomoney.money.MoneyDisplayFormatter
 import com.nomoney.money.MoneySign
+import com.nomoney.reporting.domain.BalanceForecast
 import com.nomoney.reporting.domain.DashboardHome
 import com.nomoney.reporting.domain.RecentEntry
 import com.nomoney.ui.button.FilledButton
@@ -216,6 +217,8 @@ fun DashboardScreen(
             )
             is DashboardUiState.Populated -> DashboardPopulatedState(
                 home = state.home,
+                forecast = state.forecast,
+                subscriptionSuggestionCount = state.subscriptionSuggestionCount,
                 onQuickAction = onQuickAction,
                 onOpenPagoMovil = { pagoMovilSheetOpen = true },
                 onOpenBalanceDetail = { balanceDetailOpen = true },
@@ -748,6 +751,8 @@ private fun DashboardFailedState(onRetry: () -> Unit, modifier: Modifier = Modif
 @Composable
 private fun DashboardPopulatedState(
     home: DashboardHome,
+    forecast: BalanceForecast? = null,
+    subscriptionSuggestionCount: Int = 0,
     onQuickAction: (mode: String) -> Unit,
     onOpenPagoMovil: () -> Unit,
     onOpenBalanceDetail: () -> Unit,
@@ -816,6 +821,95 @@ private fun DashboardPopulatedState(
             activeProfileId = activeProfileId,
             onOpenProfileSwitcher = onOpenProfileSwitcher,
         )
+
+        if (forecast != null || subscriptionSuggestionCount > 0) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(NoMoneyTheme.shapes.card)
+                    .background(colors.surface.copy(alpha = 0.40f), NoMoneyTheme.shapes.card)
+                    .padding(instrumentPanelPadding),
+                verticalArrangement = Arrangement.spacedBy(spacing.sm),
+            ) {
+                if (forecast != null) {
+                    val projected30 = forecast.balances[30]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                            BasicText(
+                                text = "DISPONIBLE HOY",
+                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                            )
+                            val availFmt = MoneyDisplayFormatter.format(forecast.availableToday)
+                            val availSign = if (availFmt.sign == MoneySign.NEGATIVE) "−" else ""
+                            BasicText(
+                                text = if (privacyHidden) {
+                                    "${availFmt.symbol} ${DashboardLabels.MASKED_BALANCE}"
+                                } else {
+                                    "$availSign${availFmt.symbol} ${availFmt.amount}"
+                                },
+                                style = typography.bodyStrong.copy(
+                                    fontSize = balanceRowAmountFontSize,
+                                    color = colors.onSurface,
+                                ),
+                            )
+                        }
+                        if (projected30 != null) {
+                            Column(
+                                horizontalAlignment = Alignment.End,
+                                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                            ) {
+                                BasicText(
+                                    text = "PROY. 30 DÍAS",
+                                    style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                                )
+                                val projFmt = MoneyDisplayFormatter.format(projected30)
+                                val projSign = if (projFmt.sign == MoneySign.NEGATIVE) "−" else ""
+                                BasicText(
+                                    text = if (privacyHidden) {
+                                        "${projFmt.symbol} ${DashboardLabels.MASKED_BALANCE}"
+                                    } else {
+                                        "$projSign${projFmt.symbol} ${projFmt.amount}"
+                                    },
+                                    style = typography.bodyStrong.copy(
+                                        fontSize = balanceRowAmountFontSize,
+                                        color = colors.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+                if (forecast != null && subscriptionSuggestionCount > 0) {
+                    NothingDottedHorizontalDivider()
+                }
+                if (subscriptionSuggestionCount > 0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(headerStatusDotSize)
+                                .clip(CircleShape)
+                                .background(colors.primary),
+                        )
+                        BasicText(
+                            text = if (subscriptionSuggestionCount == 1) {
+                                "1 suscripción detectada · Revisa en Recurrentes"
+                            } else {
+                                "$subscriptionSuggestionCount suscripciones detectadas · Revisa en Recurrentes"
+                            },
+                            style = typography.body.copy(color = colors.onSurface),
+                        )
+                    }
+                }
+            }
+        }
 
         // Low-balance alerts panel (BalanceAlertService)
         if (home.lowBalanceAlerts.isNotEmpty()) {

@@ -53,7 +53,10 @@ class RecurringViewModel(
     private val cancelTemplate: CancelRecurringTemplateUseCase,
     private val processDueTemplates: ProcessDueRecurringTemplatesUseCase,
     private val createTransaction: CreateTransactionUseCase,
+    private val detectedSubscriptionsLoader: DetectedSubscriptionsLoader? = null,
 ) : ViewModel() {
+
+    private val dismissedSubscriptionPayees = mutableSetOf<String>()
 
     private companion object {
         val MONTHLY_MODE = DecimalMode(decimalPrecision = 12, roundingMode = RoundingMode.ROUND_HALF_TO_EVEN, scale = 4L)
@@ -128,6 +131,11 @@ class RecurringViewModel(
                     )
                 }.sortedWith(compareByDescending<RecurringRowItem> { it.isDueNow }.thenBy { it.nextDate })
 
+                val detected = runCatching {
+                    detectedSubscriptionsLoader?.load().orEmpty()
+                }.getOrDefault(emptyList())
+                    .filterNot { it.payee.trim().lowercase() in dismissedSubscriptionPayees }
+
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -136,6 +144,7 @@ class RecurringViewModel(
                         monthlyIncomeEstimate = Money(monthlyIncome, baseCurrency),
                         items = rows,
                         dueCount = dueTemplates.size,
+                        detectedSubscriptions = detected,
                         activeAccounts = accounts,
                         activeCategories = categories,
                     )
@@ -452,6 +461,56 @@ class RecurringViewModel(
                 }
                 CancelRecurringTemplateUseCase.Result.InvalidStatusTransition -> {
                     _state.update { it.copy(statusMessage = null, errorMessage = "No se puede cancelar esta plantilla") }
+                }
+            }
+        }
+    }
+
+    fun dismissDetectedSubscription(payee: String) {
+        dismissedSubscriptionPayees += payee.trim().lowercase()
+        _state.update { current ->
+            current.copy(
+                detectedSubscriptions = current.detectedSubscriptions.filterNot {
+                    it.payee.trim().lowercase() in dismissedSubscriptionPayees
+                },
+            )
+        }
+    }
+
+    fun confirmDetectedSubscription(item: DetectedSubscription, onMutated: () -> Unit = {}) {
+        val current = _state.value
+        val account = current.activeAccounts.firstOrNull { it.currency == item.amount.currency }
+            ?: current.activeAccounts.firstOrNull()
+        if (account == null) {
+            _state.update { it.copy(errorMessage = "Crea una cuenta activa antes de confirmar la suscripción") }
+            return
+        }
+        viewModelScope.launch {
+            val now = Clock.System.now()
+            val today = todayLocalDate()
+            val formattedName = item.payee.replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+            }
+            val result = createTemplate(
+                id = "sub-${now.toEpochMilliseconds()}",
+                name = formattedName,
+                amount = Money(item.amount.amount, account.currency),
+                sourceId = account.id,
+                destinationId = null,
+                categoryId = null,
+                startDate = today,
+                frequency = RecurringFrequency.MONTHLY,
+                now = now,
+            )
+            when (result) {
+                is CreateRecurringTemplateUseCase.Result.Created -> {
+                    dismissedSubscriptionPayees += item.payee.trim().lowercase()
+                    _state.update { it.copy(statusMessage = "Suscripción confirmada: $formattedName", errorMessage = null) }
+                    refresh()
+                    onMutated()
+                }
+                else -> {
+                    _state.update { it.copy(errorMessage = "No se pudo confirmar la suscripción") }
                 }
             }
         }

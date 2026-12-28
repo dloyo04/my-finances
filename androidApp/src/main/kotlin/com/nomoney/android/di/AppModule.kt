@@ -1,6 +1,10 @@
 package com.nomoney.android.di
 
+import com.nomoney.android.planning.PlanningInsightsLoader
 import com.nomoney.android.preferences.AppPreferences
+import com.nomoney.feature.recurring.DetectedSubscriptionsLoader
+import com.nomoney.reporting.domain.BalanceForecastLoader
+import com.nomoney.reporting.domain.SubscriptionCountLoader
 import com.nomoney.android.intelligence.LocalIntelligenceManager
 import com.nomoney.ingestion.domain.LocalFinancialModel
 import com.nomoney.android.startup.StartupViewModel
@@ -37,6 +41,21 @@ val appModule = module {
     single { AppPreferences(androidContext()) }
     single { LocalIntelligenceManager(androidContext()) }
     single<LocalFinancialModel> { get<LocalIntelligenceManager>() }
+    single {
+        PlanningInsightsLoader(
+            activeProfileConfig = get(),
+            accountRepository = get(),
+            ledgerEntryRepository = get(),
+            balanceService = get(),
+            recurringTemplateRepository = get(),
+            budgetRepository = get(),
+            savingsGoalRepository = get(),
+            goalContributionRepository = get(),
+        )
+    }
+    single<BalanceForecastLoader> { get<PlanningInsightsLoader>() }
+    single<SubscriptionCountLoader> { get<PlanningInsightsLoader>() }
+    single<DetectedSubscriptionsLoader> { get<PlanningInsightsLoader>() }
     viewModel {
         val hasCompletedSetup: HasCompletedSetupUseCase = get()
         val hydrateBaseCurrency: HydrateBaseCurrencyUseCase = get()

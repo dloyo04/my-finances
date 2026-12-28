@@ -1,5 +1,6 @@
 package com.nomoney.feature.ledger
 
+import com.nomoney.reporting.domain.BalanceForecast
 import com.nomoney.reporting.domain.DashboardHome
 
 /**
@@ -23,6 +24,10 @@ import com.nomoney.reporting.domain.DashboardHome
 sealed interface DashboardUiState {
     data object Loading : DashboardUiState
     data object Empty : DashboardUiState
-    data class Populated(val home: DashboardHome) : DashboardUiState
+    data class Populated(
+        val home: DashboardHome,
+        val forecast: BalanceForecast? = null,
+        val subscriptionSuggestionCount: Int = 0,
+    ) : DashboardUiState
     data object Failed : DashboardUiState
 }

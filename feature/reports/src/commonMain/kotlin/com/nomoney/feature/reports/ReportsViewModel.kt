@@ -19,6 +19,7 @@ import com.nomoney.ledger.repository.ProfileRepository
 import com.nomoney.money.BaseCurrencyConfig
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
+import com.nomoney.reporting.domain.BalanceForecastLoader
 import com.nomoney.reporting.domain.CashFlowInterval
 import com.nomoney.reporting.domain.CashFlowService
 import com.nomoney.reporting.domain.CategoryBreakdownEntry
@@ -48,6 +49,7 @@ class ReportsViewModel(
     private val profitAndLossService: ProfitAndLossService,
     private val cashFlowService: CashFlowService,
     private val debtRepository: DebtRepository? = null,
+    private val balanceForecastLoader: BalanceForecastLoader? = null,
 ) : ViewModel() {
 
     private companion object {
@@ -216,6 +218,8 @@ class ReportsViewModel(
                 }
 
                 val leadingEmpty = (monthStart.dayOfWeek.isoDayNumber - 1).coerceIn(0, 6)
+                val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+                val forecast = runCatching { balanceForecastLoader?.invoke(currency, today) }.getOrNull()
 
                 _state.update {
                     it.copy(
@@ -231,6 +235,7 @@ class ReportsViewModel(
                         selectedHeatmapDay = heatmapCells.firstOrNull { cell -> cell.intensityLevel == 4 }
                             ?: heatmapCells.lastOrNull { cell -> cell.intensityLevel > 0 },
                         activeProfileLabel = profileName,
+                        forecast = forecast,
                     )
                 }
             }.onFailure { err ->

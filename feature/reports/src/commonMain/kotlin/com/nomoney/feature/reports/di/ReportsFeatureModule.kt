@@ -16,6 +16,7 @@ val reportsFeatureModule = module {
             profitAndLossService = get(),
             cashFlowService = get(),
             debtRepository = get(),
+            balanceForecastLoader = getOrNull(),
         )
     }
 }

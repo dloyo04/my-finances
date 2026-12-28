@@ -2,7 +2,9 @@ package com.nomoney.feature.ledger
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nomoney.reporting.domain.BalanceForecastLoader
 import com.nomoney.reporting.domain.DashboardHome
+import com.nomoney.reporting.domain.SubscriptionCountLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +50,8 @@ typealias LoadDashboardHome = suspend (LocalDate, LocalDate) -> DashboardHome
 class DashboardViewModel(
     private val loadDashboardHome: LoadDashboardHome,
     private val today: () -> LocalDate = { Clock.System.todayIn(TimeZone.currentSystemDefault()) },
+    private val loadBalanceForecast: BalanceForecastLoader? = null,
+    private val loadSubscriptionCount: SubscriptionCountLoader? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<DashboardUiState>(DashboardUiState.Loading)
@@ -76,7 +80,17 @@ class DashboardViewModel(
                 _state.value = if (home.hasNoEntries) {
                     DashboardUiState.Empty
                 } else {
-                    DashboardUiState.Populated(home)
+                    val forecast = runCatching {
+                        loadBalanceForecast?.invoke(home.summary.reportingCurrency, to)
+                    }.getOrNull()
+                    val subCount = runCatching {
+                        loadSubscriptionCount?.count() ?: 0
+                    }.getOrDefault(0)
+                    DashboardUiState.Populated(
+                        home = home,
+                        forecast = forecast,
+                        subscriptionSuggestionCount = subCount,
+                    )
                 }
             } catch (cancellation: CancellationException) {
                 throw cancellation

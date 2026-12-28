@@ -33,6 +33,16 @@ data class RecurringRowItem(
     val isDueNow: Boolean,
 )
 
+data class DetectedSubscription(
+    val payee: String,
+    val amount: Money,
+    val entryCount: Int,
+)
+
+fun interface DetectedSubscriptionsLoader {
+    suspend fun load(): List<DetectedSubscription>
+}
+
 data class RecurringUiState(
     val isLoading: Boolean = true,
     val filter: RecurringFilter = RecurringFilter.ACTIVE,
@@ -41,6 +51,7 @@ data class RecurringUiState(
     val monthlyIncomeEstimate: Money = Money.zero(CurrencyCode("USD")),
     val items: List<RecurringRowItem> = emptyList(),
     val dueCount: Int = 0,
+    val detectedSubscriptions: List<DetectedSubscription> = emptyList(),
     val activeAccounts: List<Account> = emptyList(),
     val activeCategories: List<Category> = emptyList(),
     val statusMessage: String? = null,

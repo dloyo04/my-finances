@@ -18,6 +18,7 @@ val recurringFeatureModule = module {
             cancelTemplate = get(),
             processDueTemplates = get(),
             createTransaction = get(),
+            detectedSubscriptionsLoader = getOrNull(),
         )
     }
 }

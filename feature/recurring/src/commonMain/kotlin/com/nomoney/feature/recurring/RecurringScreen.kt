@@ -142,6 +142,13 @@ fun RecurringRoute(
         onCancel = { id ->
             viewModel.cancel(id) { feedback.delete("Recurrente cancelado") }
         },
+        onConfirmSubscription = { item ->
+            viewModel.confirmDetectedSubscription(item) {
+                feedback.success("Suscripción agregada a recurrentes")
+                onMutated()
+            }
+        },
+        onDismissSubscription = viewModel::dismissDetectedSubscription,
         onClearMessage = viewModel::clearMessage,
     )
 }
@@ -184,6 +191,8 @@ fun RecurringScreen(
     onPause: (String) -> Unit,
     onResume: (String) -> Unit,
     onCancel: (String) -> Unit,
+    onConfirmSubscription: (DetectedSubscription) -> Unit = {},
+    onDismissSubscription: (String) -> Unit = {},
     onClearMessage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -303,6 +312,59 @@ fun RecurringScreen(
                         text = "Ingresos fijos estimados: +${formatPlainMoney(state.monthlyIncomeEstimate)} / mes",
                         style = typography.caption.copy(color = semantic.income.fg),
                     )
+                }
+            }
+
+            if (state.detectedSubscriptions.isNotEmpty()) {
+                item(key = "detected_subscriptions") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shapes.card)
+                            .background(colors.surface.copy(alpha = 0.40f))
+                            .padding(cardInternalPadding),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    ) {
+                        BasicText(
+                            text = "SUSCRIPCIONES DETECTADAS (${state.detectedSubscriptions.size})",
+                            style = typography.monoLabel.copy(color = colors.primary),
+                        )
+                        state.detectedSubscriptions.forEach { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
+                                ) {
+                                    BasicText(
+                                        text = item.payee.replaceFirstChar { ch ->
+                                            if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+                                        },
+                                        style = typography.bodyStrong.copy(color = colors.onSurface),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    BasicText(
+                                        text = "${formatPlainMoney(item.amount)} · ${item.entryCount} cargos mensuales",
+                                        style = typography.caption.copy(color = colors.onSurfaceVariant),
+                                    )
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                    CompactActionButton(
+                                        label = "Confirmar",
+                                        onClick = { onConfirmSubscription(item) },
+                                    )
+                                    CompactActionButton(
+                                        label = "Omitir",
+                                        onClick = { onDismissSubscription(item.payee) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 

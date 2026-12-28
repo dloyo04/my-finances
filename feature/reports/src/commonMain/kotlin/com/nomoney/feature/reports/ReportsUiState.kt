@@ -3,6 +3,7 @@ package com.nomoney.feature.reports
 import com.nomoney.ledger.domain.DebtFilter
 import com.nomoney.money.CurrencyCode
 import com.nomoney.money.Money
+import com.nomoney.reporting.domain.BalanceForecast
 import kotlinx.datetime.LocalDate
 
 enum class ReportKind {
@@ -61,5 +62,6 @@ data class ReportsUiState(
     val leadingEmptyDays: Int = 0,
     val selectedHeatmapDay: HeatmapDayCell? = null,
     val activeProfileLabel: String? = null,
+    val forecast: BalanceForecast? = null,
     val errorMessage: String? = null,
 )

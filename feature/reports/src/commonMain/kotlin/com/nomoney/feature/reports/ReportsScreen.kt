@@ -192,6 +192,57 @@ fun ReportsScreen(
                 }
             }
 
+            val forecast = state.forecast
+            if (forecast != null) {
+                item(key = "forecast") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(shapes.card)
+                            .background(colors.surface.copy(alpha = 0.40f))
+                            .padding(spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(spacing.md),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BasicText(
+                                text = "PROYECCIÓN DE SALDO",
+                                style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                            )
+                            val availFmt = MoneyDisplayFormatter.format(forecast.availableToday)
+                            BasicText(
+                                text = "DISPONIBLE: ${availFmt.symbol} ${availFmt.amount}",
+                                style = typography.monoLabel.copy(color = colors.primary),
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            listOf(7, 15, 30).forEach { days ->
+                                val projected = forecast.balances[days]
+                                if (projected != null) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                                        BasicText(
+                                            text = "${days}D",
+                                            style = typography.monoLabel.copy(color = colors.onSurfaceVariant),
+                                        )
+                                        val projFmt = MoneyDisplayFormatter.format(projected)
+                                        BasicText(
+                                            text = "${projFmt.symbol} ${projFmt.amount}",
+                                            style = typography.bodyStrong.copy(color = colors.onSurface),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
                     // Month selector

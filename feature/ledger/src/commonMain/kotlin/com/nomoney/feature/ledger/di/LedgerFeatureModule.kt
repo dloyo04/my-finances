@@ -52,7 +52,11 @@ import kotlin.time.Clock
 val ledgerFeatureModule = module {
     viewModel {
         val getDashboardHome: GetDashboardHomeUseCase = get()
-        DashboardViewModel(loadDashboardHome = { from, to -> getDashboardHome(from, to) })
+        DashboardViewModel(
+            loadDashboardHome = { from, to -> getDashboardHome(from, to) },
+            loadBalanceForecast = getOrNull(),
+            loadSubscriptionCount = getOrNull(),
+        )
     }
     viewModel {
         val getTransactionsList: GetTransactionsListUseCase = get()
