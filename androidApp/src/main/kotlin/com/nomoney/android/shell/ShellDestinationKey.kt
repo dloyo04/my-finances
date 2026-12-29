@@ -6,6 +6,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Bank
 import com.adamglin.phosphoricons.regular.ChartBar
+import com.adamglin.phosphoricons.regular.ChatCircleText
 import com.adamglin.phosphoricons.regular.Clock
 import com.adamglin.phosphoricons.regular.CloudArrowUp
 import com.adamglin.phosphoricons.regular.FileArrowUp
@@ -14,6 +15,7 @@ import com.adamglin.phosphoricons.regular.CurrencyCircleDollar
 import com.adamglin.phosphoricons.regular.Gear
 import com.adamglin.phosphoricons.regular.House
 import com.adamglin.phosphoricons.regular.PiggyBank
+import com.adamglin.phosphoricons.regular.PlugsConnected
 import com.adamglin.phosphoricons.regular.Repeat
 import com.adamglin.phosphoricons.regular.SealPercent
 import com.adamglin.phosphoricons.regular.ShoppingCart
@@ -35,6 +37,8 @@ enum class ShellDestinationKey {
     ACCOUNTS,
     PENDING_DRAFTS,
     STATEMENT_IMPORT,
+    ASSISTANT_CHAT,
+    MCP_SERVER,
     CATEGORIES,
     INCOME_SOURCES,
     BUDGETS,
@@ -66,6 +70,8 @@ object ShellIcons {
     fun forDestination(key: ShellDestinationKey): ImageVector = when (key) {
         ShellDestinationKey.PENDING_DRAFTS -> PhosphorIcons.Regular.Clock
         ShellDestinationKey.STATEMENT_IMPORT -> PhosphorIcons.Regular.FileArrowUp
+        ShellDestinationKey.ASSISTANT_CHAT -> PhosphorIcons.Regular.ChatCircleText
+        ShellDestinationKey.MCP_SERVER -> PhosphorIcons.Regular.PlugsConnected
         ShellDestinationKey.ACCOUNTS -> PhosphorIcons.Regular.Bank
         ShellDestinationKey.CATEGORIES -> PhosphorIcons.Regular.Tag
         ShellDestinationKey.INCOME_SOURCES -> PhosphorIcons.Regular.SealPercent
@@ -95,6 +101,8 @@ object ShellLabels {
 fun titleFor(key: ShellDestinationKey): String = when (key) {
     ShellDestinationKey.PENDING_DRAFTS -> "Por confirmar"
     ShellDestinationKey.STATEMENT_IMPORT -> "Importar estados"
+    ShellDestinationKey.ASSISTANT_CHAT -> "Asistente IA"
+    ShellDestinationKey.MCP_SERVER -> "Servidor MCP"
     ShellDestinationKey.ACCOUNTS -> ShellLabels.ACCOUNTS
     ShellDestinationKey.CATEGORIES -> MoreMenuLabels.CATEGORIES
     ShellDestinationKey.INCOME_SOURCES -> MoreMenuLabels.INCOME_SOURCES
@@ -121,6 +129,8 @@ fun moreMenuEntries(
     includeDebts: Boolean = false,
     includeShoppingList: Boolean = false,
     includeStatementImport: Boolean = false,
+    includeAssistantChat: Boolean = false,
+    includeMcpServer: Boolean = false,
 ): List<MoreMenuEntry> {
     val accents = NoMoneyTheme.navigationAccents
     return listOf(
@@ -134,6 +144,8 @@ fun moreMenuEntries(
         MoreMenuEntry(MoreMenuLabels.BACKUP, ShellDestinationKey.BACKUP, accent = null),
         MoreMenuEntry(MoreMenuLabels.SETTINGS, ShellDestinationKey.SETTINGS, accent = null),
     ) +
+        (if (includeAssistantChat) listOf(MoreMenuEntry("Asistente IA", ShellDestinationKey.ASSISTANT_CHAT, accent = null)) else emptyList()) +
+        (if (includeMcpServer) listOf(MoreMenuEntry("Servidor MCP", ShellDestinationKey.MCP_SERVER, accent = null)) else emptyList()) +
         (if (includeStatementImport) listOf(MoreMenuEntry("Importar estados", ShellDestinationKey.STATEMENT_IMPORT, accent = null)) else emptyList()) +
         (if (includeDebts) listOf(MoreMenuEntry(MoreMenuLabels.DEBTS, ShellDestinationKey.DEBTS, accent = null)) else emptyList()) +
         (if (includeShoppingList) listOf(MoreMenuEntry(MoreMenuLabels.SHOPPING_LIST, ShellDestinationKey.SHOPPING_LIST, accent = null)) else emptyList())

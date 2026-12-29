@@ -47,7 +47,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nomoney.android.assistant.AssistantChatScreen
+import com.nomoney.android.assistant.LocalFinancialChatService
 import com.nomoney.android.ingestion.StatementImportPanel
+import com.nomoney.android.mcp.McpServerController
+import com.nomoney.android.mcp.McpServerScreen
+import org.koin.core.context.GlobalContext
 import com.nomoney.feature.quickentry.QuickEntryReview
 import com.nomoney.android.feedback.AndroidNoMoneyFeedback
 import com.nomoney.android.feedback.NoMoneyFeedbackBanner
@@ -970,6 +975,27 @@ class MainActivity : FragmentActivity() {
                                         StatementImportScreen(onBack = onBack) {
                                             StatementImportPanel(activeProfileId, bankDraftStore)
                                         }
+                                    },
+                                    assistantChat = { onBack ->
+                                        val chatService = remember { GlobalContext.get().get<LocalFinancialChatService>() }
+                                        val intelState by GlobalContext.get().get<LocalIntelligenceManager>().state.collectAsStateWithLifecycle()
+                                        AssistantChatScreen(
+                                            activeProfileId = activeProfileId,
+                                            chatService = chatService,
+                                            hasActiveLocalModel = intelState.active != null,
+                                            onBack = onBack,
+                                        )
+                                    },
+                                    mcpServer = { onBack ->
+                                        val mcpController = remember { GlobalContext.get().get<McpServerController>() }
+                                        McpServerScreen(
+                                            controller = mcpController,
+                                            onCopyText = { text ->
+                                                val cm = getSystemService(android.content.ClipboardManager::class.java)
+                                                cm?.setPrimaryClip(android.content.ClipData.newPlainText("NoMoney MCP", text))
+                                            },
+                                            onBack = onBack,
+                                        )
                                     },
                                     quickEntry = { route, onClose, onSaved ->
                                         val persisted = visibleDrafts.firstOrNull { it.id == route.draftId }

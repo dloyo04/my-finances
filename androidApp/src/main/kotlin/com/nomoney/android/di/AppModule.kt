@@ -1,5 +1,10 @@
 package com.nomoney.android.di
 
+import com.nomoney.android.assistant.LocalFinancialChatService
+import com.nomoney.android.assistant.LocalReplyGenerator
+import com.nomoney.android.mcp.McpServerConfigStore
+import com.nomoney.android.mcp.McpServerController
+import com.nomoney.android.mcp.McpToolDispatcher
 import com.nomoney.android.planning.PlanningInsightsLoader
 import com.nomoney.android.preferences.AppPreferences
 import com.nomoney.feature.recurring.DetectedSubscriptionsLoader
@@ -56,6 +61,42 @@ val appModule = module {
     single<BalanceForecastLoader> { get<PlanningInsightsLoader>() }
     single<SubscriptionCountLoader> { get<PlanningInsightsLoader>() }
     single<DetectedSubscriptionsLoader> { get<PlanningInsightsLoader>() }
+    single {
+        val intelligence: LocalIntelligenceManager = get()
+        LocalFinancialChatService(
+            activeProfileConfig = get(),
+            baseCurrencyConfig = get(),
+            profileRepository = get(),
+            accountRepository = get(),
+            ledgerEntryRepository = get(),
+            categoryRepository = get(),
+            profitAndLossService = get(),
+            balanceService = get(),
+            recurringTemplateRepository = get(),
+            debtRepository = getOrNull(),
+            balanceForecastLoader = getOrNull(),
+            localReplyGenerator = LocalReplyGenerator { sys, usr -> intelligence.generateGroundedReply(sys, usr) },
+        )
+    }
+    single { McpServerConfigStore(androidContext()) }
+    single {
+        McpToolDispatcher(
+            activeProfileConfig = get(),
+            baseCurrencyConfig = get(),
+            accountRepository = get(),
+            ledgerEntryRepository = get(),
+            categoryRepository = get(),
+            balanceService = get(),
+            profitAndLossService = get(),
+            createTransaction = get(),
+            recurringTemplateRepository = getOrNull(),
+            budgetRepository = getOrNull(),
+            savingsGoalRepository = getOrNull(),
+            debtRepository = getOrNull(),
+            balanceForecastLoader = getOrNull(),
+        )
+    }
+    single { McpServerController(configStore = get(), dispatcher = get()) }
     viewModel {
         val hasCompletedSetup: HasCompletedSetupUseCase = get()
         val hydrateBaseCurrency: HydrateBaseCurrencyUseCase = get()

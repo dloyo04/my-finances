@@ -49,6 +49,12 @@ data object PendingDraftsRoute
 data object StatementImportRoute
 
 @Serializable
+data object AssistantChatRoute
+
+@Serializable
+data object McpServerRoute
+
+@Serializable
 data object MovementsRoute
 
 /**
@@ -323,6 +329,8 @@ fun NoMoneyShell(
     goals: @Composable (onBack: () -> Unit) -> Unit = {},
     pendingDrafts: @Composable (onBack: () -> Unit, onConfirm: (QuickEntryNavRoute) -> Unit) -> Unit = { _, _ -> },
     statementImport: (@Composable (onBack: () -> Unit) -> Unit)? = null,
+    assistantChat: (@Composable (onBack: () -> Unit) -> Unit)? = null,
+    mcpServer: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     debt: (@Composable (onBack: () -> Unit, onOpenLegacyMovements: () -> Unit, onEditEntry: (String) -> Unit) -> Unit)? = null,
     shoppingList: (@Composable (onBack: () -> Unit) -> Unit)? = null,
     quickEntry: @Composable (
@@ -423,6 +431,12 @@ fun NoMoneyShell(
             }
             composable<StatementImportRoute> {
                 statementImport?.invoke { navController.popBackStack() }
+            }
+            composable<AssistantChatRoute> {
+                assistantChat?.invoke { navController.popBackStack() }
+            }
+            composable<McpServerRoute> {
+                mcpServer?.invoke { navController.popBackStack() }
             }
             composable<AccountsRoute> {
                 accounts(pendingAccountsCurrency) { pendingAccountsCurrency = null }
@@ -581,6 +595,8 @@ fun NoMoneyShell(
                 includeDebts = debt != null,
                 includeShoppingList = shoppingList != null,
                 includeStatementImport = statementImport != null,
+                includeAssistantChat = assistantChat != null,
+                includeMcpServer = mcpServer != null,
             ),
             onSelect = { key ->
                 // Dismiss BEFORE navigating, never after: the sheet animates
@@ -602,6 +618,8 @@ fun NoMoneyShell(
                     ShellDestinationKey.GOALS -> navController.navigate(GoalsRoute) { launchSingleTop = true }
                     ShellDestinationKey.PENDING_DRAFTS -> navController.navigate(PendingDraftsRoute) { launchSingleTop = true }
                     ShellDestinationKey.STATEMENT_IMPORT -> if (statementImport != null) navController.navigate(StatementImportRoute) { launchSingleTop = true }
+                    ShellDestinationKey.ASSISTANT_CHAT -> if (assistantChat != null) navController.navigate(AssistantChatRoute) { launchSingleTop = true }
+                    ShellDestinationKey.MCP_SERVER -> if (mcpServer != null) navController.navigate(McpServerRoute) { launchSingleTop = true }
                 }
             },
             onOpenSettings = {

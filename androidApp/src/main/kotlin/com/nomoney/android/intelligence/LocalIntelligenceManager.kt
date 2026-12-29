@@ -258,5 +258,35 @@ internal class LocalIntelligenceManager(
             it.suggestCategories(description, kind, context)
         }
 
+    /** Generates a short grounded natural-language reply using the active local model, or null if unavailable. */
+    suspend fun generateGroundedReply(systemPrompt: String, userPrompt: String): String? =
+        withContext(dispatcher) {
+            val active = state.value.active ?: return@withContext null
+            val file = modelFile(active)
+            if (!ready(active)) return@withContext null
+            val memInfo = memoryInfo()
+            if (memInfo.lowMemory || memInfo.availMem < 1024L * 1024L * 1024L) return@withContext null
+            if (!lock.tryLock()) return@withContext null
+            try {
+                withContext(NonCancellable) {
+                    val runtime = LiteRtStructuredTextRuntime(
+                        model = file,
+                        cache = cache,
+                        maxNumTokens = 1536,
+                        timeoutMs = 20_000L,
+                    )
+                    val schema = """{"type":"object","properties":{"reply":{"type":"string"}},"required":["reply"]}"""
+                    val raw = runtime.generateJson("$systemPrompt\n\nPregunta del usuario: $userPrompt", schema)
+                    org.json.JSONObject(raw).optString("reply", "").trim().ifBlank { null }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            } finally {
+                lock.unlock()
+            }
+        }
+
     override suspend fun release() = Unit
 }
