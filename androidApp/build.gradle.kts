@@ -174,6 +174,8 @@ dependencies {
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.navigation.compose)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.litert.lm.android)
     implementation(libs.glance.appwidget)
     implementation(libs.androidx.biometric)

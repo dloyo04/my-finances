@@ -139,6 +139,8 @@ fun McpServerScreen(
             }
         }
 
+        item(key = "sites-remote") { McpRemotePanel() }
+
         item(key = "credentials") {
             Column(
                 modifier = Modifier
