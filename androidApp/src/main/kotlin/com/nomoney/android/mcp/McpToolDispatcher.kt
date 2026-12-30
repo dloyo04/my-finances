@@ -160,8 +160,23 @@ class McpToolDispatcher(
         }
     }
 
-    private suspend fun toolListAccounts(): JSONObject {
-        val profileId = activeProfileConfig.activeProfileId
+    internal fun remoteProfileId(): String? = activeProfileConfig.activeProfileId
+
+    /** Only explicitly profile-scoped tools are reachable from the Sites transport. */
+    internal suspend fun remoteRead(profileId: String, tool: String): JSONObject {
+        require(profileId.isNotBlank() && remoteProfileId() == profileId)
+        val payload = when (tool) {
+            "get_balances" -> toolGetBalances(profileId)
+            "list_accounts" -> toolListAccounts(profileId)
+            else -> error("Unsupported remote tool")
+        }
+        require(remoteProfileId() == profileId)
+        payload.put("observedAt", Clock.System.now().toString())
+        return JSONObject().put("structuredContent", payload).put(
+            "content", JSONArray().put(JSONObject().put("type", "text").put("text", payload.toString())),
+        )
+    }
+    private suspend fun toolListAccounts(profileId: String? = activeProfileConfig.activeProfileId): JSONObject {
         val accounts = accountRepository.getActive().first()
             .filter { profileId == null || it.profileId == profileId }
         val arr = JSONArray()
@@ -178,8 +193,7 @@ class McpToolDispatcher(
         return JSONObject().put("accounts", arr)
     }
 
-    private suspend fun toolGetBalances(): JSONObject {
-        val profileId = activeProfileConfig.activeProfileId
+    private suspend fun toolGetBalances(profileId: String? = activeProfileConfig.activeProfileId): JSONObject {
         val accounts = accountRepository.getActive().first()
             .filter { profileId == null || it.profileId == profileId }
         val entries = ledgerEntryRepository.getAll().first()

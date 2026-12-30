@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import com.nomoney.designsystem.NoMoneyTheme
 import com.nomoney.designsystem.LocalSurfaceStyle
 import com.nomoney.designsystem.surface.SolidSurfaceStyle
@@ -93,6 +94,7 @@ fun NoMoneyTextField(
      * copy — it just does not change.
      */
     readOnly: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val colors = NoMoneyTheme.colors
     val spacing = NoMoneyTheme.spacing
@@ -153,6 +155,7 @@ fun NoMoneyTextField(
                     .fillMaxWidth()
                     .semantics { contentDescription = label },
                 readOnly = readOnly,
+                visualTransformation = visualTransformation,
                 textStyle = typography.body.copy(color = colors.onSurface),
                 singleLine = true,
                 cursorBrush = SolidColor(colors.primary),
